@@ -1,0 +1,64 @@
+# Nawia
+
+**Where your bugs go to die.**
+
+Nawia is a small, statically typed, general purpose programming language with two goals:
+
+- **Error messages that teach.** The compiler shows your code, underlines the exact spot, explains the problem in plain words and suggests a fix.
+- **Everything in the browser.** The compiler itself will run as WebAssembly, so you can try the language without installing anything.
+
+> **Status: early design.** The language is being specified and the compiler is just starting. You can't run programs yet.
+
+```
+struct Point { x: Float, y: Float }
+
+enum Shape {
+  Circle(Point, Float),
+  Rect(Point, Point),
+}
+
+fn area(s: Shape) -> Float {
+  match s {
+    Circle(_, r) => 3.14159 * r * r,
+    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+  }
+}
+```
+
+No null, no exceptions, no semicolons. A `match` must cover every case, and a value never changes behind your back.
+
+This is the kind of error message we are building towards:
+
+```
+error[E0304]: Array<Int> has no method called `lenght`
+
+  scores.nwa:3:18
+
+  2 |   let scores = [12, 7, 30]
+  3 |   let n = scores.lenght()
+    |                  ^^^^^^ not a method of Array<Int>
+
+  help: did you mean `length`?
+```
+
+## Why Nawia?
+
+In Slavic folklore, Nawia (say "NAH-vya") is the land of the dead: the underworld at the roots of the world tree, ruled by the god Weles. This compiler catches your bugs and explains them before your program ever runs. So Nawia is where your bugs go to die.
+
+## Read more
+
+- [The language](docs/SPEC.md)
+- [How the compiler works](docs/DESIGN.md)
+
+## Building
+
+You need [Rust](https://rustup.rs).
+
+```sh
+cargo test --workspace
+cargo run -p nawia -- --help
+```
+
+## License
+
+[MIT](LICENSE). A [Zorza Labs](https://github.com/zorzalabs) project.
