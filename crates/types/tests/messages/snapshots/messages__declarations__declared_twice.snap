@@ -1,0 +1,51 @@
+---
+source: crates/types/tests/messages/declarations.rs
+expression: "crate ::\nshow(&\n[\"struct Point { x: Int }\\nenum Point { A }\\n\", \"struct Option { x: Int }\\n\",\n\"struct Point { x: Int, y: Int, x: Float }\\n\",\n\"enum Move { Left, Right, Left(Int) }\\n\",])"
+---
+error[E0204]: there are two types called `Point`
+
+  test.nwa:2:6
+
+  1 | struct Point { x: Int }
+    |        ----- the first one is here
+  2 | enum Point { A }
+    |      ^^^^^ this name is already taken
+
+  help: give one of them another name
+
+----------
+
+error[E0204]: Nawia already has a type called `Option`
+
+  test.nwa:1:8
+
+  1 | struct Option { x: Int }
+    |        ^^^^^^ this name is already taken
+
+  help: choose another name
+
+----------
+
+error[E0204]: there are two fields called `x`
+
+  test.nwa:1:32
+
+  1 | struct Point { x: Int, y: Int, x: Float }
+    |                -               ^ this name is already taken
+    |                |
+    |                the first one is here
+
+  help: give one of them another name
+
+----------
+
+error[E0204]: there are two variants called `Left`
+
+  test.nwa:1:26
+
+  1 | enum Move { Left, Right, Left(Int) }
+    |             ----         ^^^^ this name is already taken
+    |             |
+    |             the first one is here
+
+  help: give one of them another name

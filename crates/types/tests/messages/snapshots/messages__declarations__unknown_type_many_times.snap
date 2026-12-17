@@ -1,0 +1,19 @@
+---
+source: crates/types/tests/messages/declarations.rs
+expression: "crate ::\nshow(&\n[\"struct A { x: Colour }\\nstruct B { x: Colour, y: Array<Colour> }\\nenum Color { Red }\\n\",])"
+---
+error[E0202]: there is no type called `Colour`
+
+  test.nwa:1:15
+
+  1 | struct A { x: Colour }
+    |               ^^^^^^ not a type
+  2 | struct B { x: Colour, y: Array<Colour> }
+    |               ------           ------ not a type
+
+  help: did you mean `Color`?
+
+  1 | struct A { x: Color }
+    |               ~~~~~
+  2 | struct B { x: Color, y: Array<Color> }
+    |               ~~~~~           ~~~~~

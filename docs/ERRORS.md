@@ -635,3 +635,93 @@ fn middle() -> Point {
   Point { x: 1.0, y: 2.0 }
 }
 ```
+
+## Names
+
+### E0202: unknown type
+
+There is no type with this name. Often it is a typo, or the name that another language uses. The types that are always there are in the [specification](SPEC.md#3-types).
+
+```nawia
+struct Player {
+  name: Srting,
+}
+```
+
+```nawia
+struct Player {
+  name: String,
+}
+```
+
+### E0204: two things with the same name
+
+Types share one set of names, and functions and constants another. In each of them, a name can be used only once. The same goes for the fields of a struct, the variants of an enum, and the variables in one block. The names of built-in types are taken too.
+
+```nawia
+struct Move { from: Int, to: Int }
+
+enum Move { Left, Right }
+```
+
+```nawia
+struct Move { from: Int, to: Int }
+
+enum Direction { Left, Right }
+```
+
+### E0211: a struct that contains itself
+
+To build such a struct, you would first need another one, and so on without an end. With an `Option`, an `Array` or an enum in between, it can stop somewhere.
+
+```nawia
+struct Person {
+  name: String,
+  friend: Person,
+}
+```
+
+```nawia
+struct Person {
+  name: String,
+  friend: Option<Person>,
+}
+```
+
+## Types
+
+### E0308: wrong types in `< >`
+
+`Array` and `Option` take one type, and `Result` takes two. All other types take none.
+
+```nawia
+struct Team {
+  players: Array,
+}
+```
+
+```nawia
+struct Team {
+  players: Array<String>,
+}
+```
+
+### E0317: maps don't work yet
+
+Maps are part of the language, but this version of the compiler can't build them.
+
+```nawia
+struct Game {
+  scores: Map<String, Int>,
+}
+```
+
+Until then, use an array of structs with a key and a value.
+
+```nawia
+struct Score { player: String, points: Int }
+
+struct Game {
+  scores: Array<Score>,
+}
+```

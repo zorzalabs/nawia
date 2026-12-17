@@ -1,0 +1,42 @@
+//! Tests of the messages, the way a reader sees them.
+
+/// A test with a snapshot of the messages for some programs.
+macro_rules! snapshots {
+    ($($name:ident: $sources:expr;)*) => {
+        $(
+            #[test]
+            fn $name() {
+                insta::assert_snapshot!(crate::show(&$sources));
+            }
+        )*
+    };
+}
+
+mod declarations;
+mod docs;
+
+use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
+use nawia_syntax::parse;
+use nawia_types::check;
+
+/// Everything that is wrong with a program.
+fn diagnostics(source: &str) -> Vec<Diagnostic> {
+    check(source, &parse(source)).diagnostics
+}
+
+/// Renders everything that is wrong with each source.
+fn show(sources: &[&str]) -> String {
+    let mut out = String::new();
+    for source in sources {
+        let file = SourceFile::new("test.nwa", *source);
+        let diagnostics = diagnostics(source);
+        assert!(!diagnostics.is_empty(), "nothing is wrong with {source:?}");
+        for diagnostic in diagnostics {
+            if !out.is_empty() {
+                out.push_str("\n----------\n\n");
+            }
+            out.push_str(&render(&file, &diagnostic, Color::Off));
+        }
+    }
+    out
+}

@@ -134,6 +134,12 @@ dependencies = [
 [[package]]
 name = "nawia-types"
 version = "0.1.0"
+dependencies = [
+ "insta",
+ "nawia-diagnostics",
+ "nawia-syntax",
+ "proptest",
+]
 
 [[package]]
 name = "num-traits"

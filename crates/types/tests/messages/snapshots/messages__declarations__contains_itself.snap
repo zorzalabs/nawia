@@ -1,0 +1,37 @@
+---
+source: crates/types/tests/messages/declarations.rs
+expression: "crate ::\nshow(&\n[\"struct Node { value: Int, next: Node }\\n\",\n\"struct A { b: B }\\nstruct B { c: C, n: Int }\\nstruct C { a: A }\\n\",])"
+---
+error[E0211]: the struct `Node` contains itself
+
+  test.nwa:1:33
+
+  1 | struct Node { value: Int, next: Node }
+    |                                 ^^^^ each Node needs another Node here
+
+  To build one, you would first need another one, and so on without an end.
+
+  help: use an `Option`, so that it can stop somewhere
+
+  1 | struct Node { value: Int, next: Option<Node> }
+    |                                 ~~~~~~~    ~
+
+----------
+
+error[E0211]: the struct `A` contains itself
+
+  test.nwa:3:15
+
+  1 | struct A { b: B }
+    |               - this contains B
+  2 | struct B { c: C, n: Int }
+    |               - this contains C
+  3 | struct C { a: A }
+    |               ^ and this contains A again
+
+  To build one, you would first need another one, and so on without an end.
+
+  help: use an `Option`, so that it can stop somewhere
+
+  3 | struct C { a: Option<A> }
+    |               ~~~~~~~ ~

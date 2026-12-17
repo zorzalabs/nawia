@@ -8,3 +8,11 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
+nawia-syntax = { version = "0.1.0", path = "../syntax" }
+
+[dev-dependencies]
+insta = { version = "1.49", default-features = false }
+proptest = { version = "1.12", default-features = false, features = ["std"] }

@@ -1,0 +1,44 @@
+---
+source: crates/types/tests/messages/declarations.rs
+expression: "crate ::\nshow(&\n[\"struct A { x: Array, y: Int<Int>, z: Result<Int> }\\n\",\n\"struct A { x: B<Int> }\\nstruct B { x: Int }\\n\",])"
+---
+error[E0308]: Array needs to know what is in it
+
+  test.nwa:1:15
+
+  1 | struct A { x: Array, y: Int<Int>, z: Result<Int> }
+    |               ^^^^^ something is missing here
+
+  help: write it like this: `Array<Int>`
+
+----------
+
+error[E0308]: Int takes no types in `< >`
+
+  test.nwa:1:25
+
+  1 | struct A { x: Array, y: Int<Int>, z: Result<Int> }
+    |                         ^^^^^^^^ too many types
+
+----------
+
+error[E0308]: Result takes 2 types in `< >`, but this has 1
+
+  test.nwa:1:38
+
+  1 | struct A { x: Array, y: Int<Int>, z: Result<Int> }
+    |                                      ^^^^^^^^^^^ something is missing here
+
+  help: write the type of the value and the type of the error: `Result<Int,
+  String>`
+
+----------
+
+error[E0308]: B takes no types in `< >`
+
+  test.nwa:1:15
+
+  1 | struct A { x: B<Int> }
+    |               ^^^^^^ too many types
+
+  Only built-in types such as `Array<Int>` take other types in this version.
