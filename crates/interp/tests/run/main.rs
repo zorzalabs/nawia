@@ -7,6 +7,7 @@ macro_rules! body {
     };
 }
 
+mod closures;
 mod control;
 mod copies;
 mod data;

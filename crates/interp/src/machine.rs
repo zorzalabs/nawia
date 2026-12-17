@@ -8,7 +8,7 @@ use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Program, Stmt, StmtKind
 use nawia_types::{BuiltIn, FunctionId, LocalId, Type};
 
 use crate::places::position;
-use crate::value::{Items, Owner, Shared, Value};
+use crate::value::{Function, Items, Owner, Shared, Value};
 use crate::{Host, panics};
 
 /// Why the normal flow of the code was left.
@@ -342,6 +342,20 @@ impl<'h> Machine<'h> {
                 let args = self.values(args)?;
                 return self.call_built_in(*function, args, span);
             }
+            ExprKind::CallValue { callee, args } => {
+                let callee = self.eval(callee)?;
+                let args = self.values(args)?;
+                return self.call_value(&callee, args, span);
+            }
+            ExprKind::Function(id) => Value::function(Function::Named(*id)),
+            ExprKind::BuiltIn(function) => Value::function(Function::BuiltIn(*function)),
+            ExprKind::VariantFunction(index) => {
+                let Type::Function(_, result) = &expr.ty else {
+                    unreachable!("a variant with values is a function");
+                };
+                Value::function(Function::of_variant(owner(result), *index))
+            }
+            ExprKind::Closure(code) => self.closure(code),
             ExprKind::Block(block) => return self.block(block),
             ExprKind::If {
                 condition,
@@ -365,7 +379,9 @@ impl<'h> Machine<'h> {
             }
             ExprKind::Break => return Err(Stop::Break),
             ExprKind::Continue => return Err(Stop::Continue),
-            _ => return Err(panics::not_yet("this", span).into()),
+            ExprKind::CallMethod { .. } | ExprKind::ChangeInPlace { .. } => {
+                return Err(panics::not_yet("this", span).into());
+            }
         })
     }
 

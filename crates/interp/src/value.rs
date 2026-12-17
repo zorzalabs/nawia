@@ -100,8 +100,11 @@ impl Value {
     }
 
     pub(crate) fn variant(owner: Owner, index: usize, values: Vec<Value>) -> Self {
-        let index = u32::try_from(index).expect("no enum has so many variants");
-        Value::Variant(owner, index, Items::new(values))
+        Value::Variant(owner, variant_index(index), Items::new(values))
+    }
+
+    pub(crate) fn function(function: Function) -> Self {
+        Value::Function(Rc::new(function))
     }
 
     /// What `==` says. It uses a list of pairs instead of recursion, because
@@ -126,6 +129,17 @@ impl Value {
             todo.extend(left.iter().zip(right.iter()));
         }
         true
+    }
+}
+
+fn variant_index(index: usize) -> u32 {
+    u32::try_from(index).expect("no enum has so many variants")
+}
+
+impl Function {
+    /// A variant as a function that builds it.
+    pub(crate) fn of_variant(owner: Owner, index: usize) -> Self {
+        Function::Variant(owner, variant_index(index))
     }
 }
 

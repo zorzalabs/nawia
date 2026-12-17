@@ -4,6 +4,7 @@
 //! code over fast code. The program comes from the type checker, so it makes
 //! sense: there is no check here whether both sides of a `+` are numbers.
 
+mod closures;
 mod machine;
 mod operators;
 mod panics;
