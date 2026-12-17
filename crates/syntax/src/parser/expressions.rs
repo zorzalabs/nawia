@@ -61,6 +61,51 @@ fn error(parts: Vec<Expr>, span: Span) -> Expr {
     }
 }
 
+/// `a && b = c && d` was meant as `a && (b == c) && d`, and not as a
+/// comparison of the two halves.
+fn compare_inside(left: Expr, operator: Span, right: Expr) -> Expr {
+    let is_logic = |op: BinaryOp| matches!(op, BinaryOp::And | BinaryOp::Or);
+    match (left.kind, right.kind) {
+        (
+            ExprKind::Binary {
+                op,
+                op_span,
+                left: first,
+                right: inner,
+            },
+            kind,
+        ) if is_logic(op) => {
+            let span = right.span;
+            let inner = compare_inside(*inner, operator, Expr { kind, span });
+            join(*first, op, op_span, inner)
+        }
+        (
+            kind,
+            ExprKind::Binary {
+                op,
+                op_span,
+                left: inner,
+                right: last,
+            },
+        ) if is_logic(op) => {
+            let span = left.span;
+            let inner = compare_inside(Expr { kind, span }, operator, *inner);
+            join(inner, op, op_span, *last)
+        }
+        (left_kind, right_kind) => {
+            let left = Expr {
+                kind: left_kind,
+                span: left.span,
+            };
+            let right = Expr {
+                kind: right_kind,
+                span: right.span,
+            };
+            join(left, BinaryOp::Equal, operator, right)
+        }
+    }
+}
+
 impl Parser<'_> {
     /// Reads an expression that stands anywhere but at the start of a
     /// statement.
@@ -127,6 +172,16 @@ impl Parser<'_> {
         if self.at_line_start() {
             return left;
         }
+        // In `n > 1 ? a : b`, all of `n > 1` is the question. So the value is
+        // not the comparison.
+        let is_ternary = |span: Span| span.end == left.span.end;
+        let left = match self.ternary.take().is_some_and(is_ternary) {
+            true => {
+                let span = left.span;
+                error(vec![left], span)
+            }
+            false => left,
+        };
         let operator = self.span();
         match self.peek() {
             TokenKind::DotDot | TokenKind::DotDotEqual => {
@@ -152,7 +207,22 @@ impl Parser<'_> {
                 self.bump();
                 let right = self.binary(WEAKEST);
                 match op {
-                    None => join(left, BinaryOp::Equal, operator, right),
+                    None => {
+                        let mut value = compare_inside(left, operator, right);
+                        // Often there is another one: `a = 1 || b = 2`. Each
+                        // one makes the tree deeper, so there is a limit.
+                        for _ in 0..8 {
+                            if *self.peek() != TokenKind::Equal {
+                                break;
+                            }
+                            let operator = self.span();
+                            self.report(errors::assign_for_equal(operator));
+                            self.bump();
+                            let right = self.binary(WEAKEST);
+                            value = compare_inside(value, operator, right);
+                        }
+                        value
+                    }
                     Some(_) => {
                         let span = left.span.to(right.span);
                         error(vec![left, right], span)
@@ -658,7 +728,9 @@ impl Parser<'_> {
         if self.eat(&TokenKind::Colon).is_some() {
             parts.push(self.expr());
         }
-        Err(Box::new(error(parts, self.since(start))))
+        let span = self.since(start);
+        self.ternary = Some(span);
+        Err(Box::new(error(parts, span)))
     }
 
     // Values.

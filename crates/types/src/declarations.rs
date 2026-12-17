@@ -290,7 +290,7 @@ impl Globals {
     /// could never be called like that is most likely a surprise.
     fn report_hidden(&self, signature: &Signature, reports: &mut Reports) {
         if let Some(first) = signature.params.first()
-            && first.ty != Type::Error
+            && !self.has_error(&first.ty)
             && methods_of(&first.ty).any(|info| info.name == signature.name)
         {
             let ty = self.show(&first.ty);
@@ -431,6 +431,11 @@ impl Globals {
             }
         }
         false
+    }
+
+    /// Whether a part of the type was not understood.
+    fn has_error(&self, ty: &Type) -> bool {
+        *ty == Type::Error || ty.parts().iter().any(|part| self.has_error(part))
     }
 
     /// The name of a type, the way a program writes it.

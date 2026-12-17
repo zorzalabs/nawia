@@ -141,6 +141,8 @@ struct Parser<'s> {
     before_block: bool,
     /// Whether this is the condition of a match arm, which ends with a `=>`.
     in_guard: bool,
+    /// The last `a ? b : c` that was read.
+    ternary: Option<Span>,
 
     /// How many `nested` calls we are in.
     depth: usize,
@@ -190,6 +192,7 @@ impl<'s> Parser<'s> {
             newlines: true,
             before_block: false,
             in_guard: false,
+            ternary: None,
             depth: 0,
             height: 0,
             is_too_deep: false,
