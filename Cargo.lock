@@ -132,6 +132,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nawia-runtime"
+version = "0.1.0"
+
+[[package]]
 name = "nawia-syntax"
 version = "0.1.0"
 dependencies = [

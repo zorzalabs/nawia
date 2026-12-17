@@ -43,3 +43,11 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --exclude nawia --target wasm32-unknown-unknown --locked
+
+  runtime:
+    name: The runtime fits its source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: crates/runtime/build.sh
+      - run: git diff --exit-code --stat
