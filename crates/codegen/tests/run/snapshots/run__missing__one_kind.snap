@@ -1,0 +1,19 @@
+---
+source: crates/codegen/tests/run/missing.rs
+expression: "messages(\"fn greet(name: String) {\\n  print(\\\"hello \\\" + name + \\\"!\\\")\\n}\\n\\n\\\n         fn main() {\\n  greet(\\\"Ala\\\")\\n}\\n\")"
+---
+error[E0501]: Strings can't be compiled to WebAssembly yet
+
+  test.nwa:1:10
+
+  1 | fn greet(name: String) {
+    |          ^^^^ this is a String
+  2 |   print("hello " + name + "!")
+    |         --------------------- this is a String
+  ...
+  6 |   greet("Ala")
+    |         ----- this is a String
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: use `nawia run`, which runs the program without compiling it

@@ -14,3 +14,10 @@ nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
 nawia-interp = { version = "0.1.0", path = "../interp" }
 nawia-types = { version = "0.1.0", path = "../types" }
 wasm-encoder = { version = "0.264", default-features = false }
+
+[dev-dependencies]
+insta = { version = "1.49", default-features = false }
+nawia-syntax = { version = "0.1.0", path = "../syntax" }
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["std", "runtime", "cranelift"] }

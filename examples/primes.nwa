@@ -1,0 +1,57 @@
+// Numbers only: prime numbers, and two ways to come closer to pi. It also runs
+// as WebAssembly, with `nawia build`.
+
+fn is_prime(n: Int) -> Bool {
+  if n < 2 { return false }
+  var divisor = 2
+  while divisor * divisor <= n {
+    if n % divisor == 0 { return false }
+    divisor += 1
+  }
+  true
+}
+
+fn count_primes(limit: Int) -> Int {
+  var count = 0
+  for n in 0..limit {
+    if is_prime(n) { count += 1 }
+  }
+  count
+}
+
+/// 4 - 4/3 + 4/5 - 4/7 and so on. It takes many steps to get close.
+fn slow_pi(steps: Int) -> Float {
+  var sum = 0.0
+  var sign = 4.0
+  for step in 0..steps {
+    sum += sign / (2 * step + 1).to_float()
+    sign = -sign
+  }
+  sum
+}
+
+/// The method of Gauss and Legendre. It doubles the right digits in each step.
+fn fast_pi(steps: Int) -> Float {
+  var a = 1.0
+  var b = 1.0 / 2.0.sqrt()
+  var t = 0.25
+  var p = 1.0
+  for _ in 0..steps {
+    let next = (a + b) / 2.0
+    b = (a * b).sqrt()
+    t -= p * (a - next) * (a - next)
+    a = next
+    p *= 2.0
+  }
+  (a + b) * (a + b) / (4.0 * t)
+}
+
+fn main() {
+  for n in 0..30 {
+    if is_prime(n) { print(n) }
+  }
+  print(count_primes(10_000))
+  print(slow_pi(1000))
+  print(fast_pi(3))
+  print(pi)
+}

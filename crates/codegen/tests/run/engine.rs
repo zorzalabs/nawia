@@ -1,0 +1,198 @@
+//! Runs a program in the interpreter and as compiled WebAssembly.
+
+use std::ops::ControlFlow;
+use std::sync::LazyLock;
+
+use nawia_codegen::compile;
+use nawia_diagnostics::{Color, SourceFile, render};
+use nawia_interp::{Ending, Host, STACK_PER_LEVEL, run};
+use nawia_syntax::parse;
+use nawia_types::tree::Program;
+use nawia_types::{Options, check};
+use wasmtime::{Caller, Config, Engine, Extern, Linker, Module, OptLevel, Store};
+
+/// What can be seen of a program from outside.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Seen {
+    pub output: String,
+    pub errors: String,
+    pub code: i32,
+}
+
+/// Runs a program in both ways, and checks that nobody can see a difference.
+pub fn both(source: &str) -> Seen {
+    let file = SourceFile::new("test.nwa", source);
+    let module = compile(&checked(&file), &file).unwrap_or_else(|missing| {
+        let messages = missing.iter().map(|d| render(&file, d, Color::Off));
+        panic!("{}", messages.collect::<Vec<_>>().join("\n"))
+    });
+    let compiled = run_module(&module, Closed::Never);
+    let interpreted = interpret(&file);
+    assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
+    compiled
+}
+
+/// The output of a program that comes to its end in both ways.
+pub fn output(source: &str) -> String {
+    let seen = both(source);
+    assert_eq!((seen.errors.as_str(), seen.code), ("", 0), "{source}");
+    seen.output
+}
+
+/// The message of a program that stops with a panic in both ways.
+pub fn panic_message(source: &str) -> String {
+    let seen = both(source);
+    assert_eq!(seen.code, 101, "{source}");
+    seen.errors
+}
+
+pub fn checked(file: &SourceFile) -> Program {
+    let checked = check(file.text(), &parse(file.text()), Options::default());
+    checked.program.unwrap_or_else(|| {
+        let messages = checked.diagnostics.iter();
+        let messages: Vec<_> = messages.map(|d| render(file, d, Color::Off)).collect();
+        panic!("{}", messages.join("\n"))
+    })
+}
+
+/// Enough for calls that are nested deeply, as in the command line tool.
+const STACK: usize = 256 << 20;
+
+struct Recorder(String);
+
+impl Host for Recorder {
+    fn print(&mut self, line: &str) -> ControlFlow<()> {
+        self.0.push_str(line);
+        self.0.push('\n');
+        ControlFlow::Continue(())
+    }
+
+    fn max_depth(&self) -> usize {
+        STACK / 2 / STACK_PER_LEVEL
+    }
+}
+
+/// Does the same as `nawia run`.
+fn interpret(file: &SourceFile) -> Seen {
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new().stack_size(STACK);
+        let thread = thread.spawn_scoped(scope, || {
+            let mut host = Recorder(String::new());
+            let (errors, code) = match run(checked(file), &mut host).ending {
+                Ending::Done => (String::new(), 0),
+                Ending::Failed(error) => (format!("error: {error}\n"), 1),
+                Ending::Panic(panic) => (render(file, &panic, Color::Off), 101),
+                Ending::Closed => unreachable!("this host takes everything"),
+            };
+            Seen {
+                output: host.0,
+                errors,
+                code,
+            }
+        });
+        let seen = thread.expect("a thread").join();
+        seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
+/// When writing starts to fail, and with which error of WASI.
+#[derive(Clone, Copy)]
+pub enum Closed {
+    Never,
+    After(usize, i32),
+}
+
+struct World {
+    seen: Seen,
+    closed: Closed,
+}
+
+/// Stops a program that calls `proc_exit`.
+#[derive(Debug)]
+struct Exit;
+
+impl std::fmt::Display for Exit {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("the program wants to stop")
+    }
+}
+
+impl std::error::Error for Exit {}
+
+/// The programs are short, so it isn't worth it to make them fast.
+static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
+    let mut config = Config::new();
+    config.cranelift_opt_level(OptLevel::None);
+    Engine::new(&config).expect("an engine")
+});
+
+/// Runs a module with the two functions of WASI that it needs.
+pub fn run_module(module: &[u8], closed: Closed) -> Seen {
+    wasmparser::validate(module).expect("the module should be valid");
+    let module = Module::new(&ENGINE, module).expect("the module should load");
+    let mut linker = Linker::new(&ENGINE);
+    linker
+        .func_wrap("wasi_snapshot_preview1", "fd_write", fd_write)
+        .expect("a new function");
+    linker
+        .func_wrap(
+            "wasi_snapshot_preview1",
+            "proc_exit",
+            |mut caller: Caller<World>, code: i32| -> wasmtime::Result<()> {
+                caller.data_mut().seen.code = code;
+                Err(wasmtime::Error::new(Exit))
+            },
+        )
+        .expect("a new function");
+    let mut store = Store::new(
+        &ENGINE,
+        World {
+            seen: Seen {
+                output: String::new(),
+                errors: String::new(),
+                code: 0,
+            },
+            closed,
+        },
+    );
+    let instance = linker.instantiate(&mut store, &module).expect("it starts");
+    let start = instance.get_typed_func::<(), ()>(&mut store, "_start");
+    let result = start.expect("a start").call(&mut store, ());
+    if let Err(error) = result
+        && !error.is::<Exit>()
+    {
+        panic!("the engine stopped the program: {error:?}");
+    }
+    store.into_data().seen
+}
+
+fn fd_write(mut caller: Caller<World>, file: i32, pieces: i32, count: i32, written: i32) -> i32 {
+    let Some(Extern::Memory(memory)) = caller.get_export("memory") else {
+        panic!("every program exports its memory");
+    };
+    let (memory, world) = memory.data_and_store_mut(&mut caller);
+    if let (1, Closed::After(length, error)) = (file, world.closed)
+        && world.seen.output.len() >= length
+    {
+        return error;
+    }
+    let number = |at: usize| {
+        let bytes = memory[at..at + 4].try_into().expect("four bytes");
+        u32::from_le_bytes(bytes) as usize
+    };
+    let mut total = 0;
+    for piece in 0..count as usize {
+        let at = pieces as usize + piece * 8;
+        let (start, length) = (number(at), number(at + 4));
+        let text = std::str::from_utf8(&memory[start..start + length]).expect("UTF-8");
+        match file {
+            1 => world.seen.output.push_str(text),
+            2 => world.seen.errors.push_str(text),
+            _ => panic!("there is no file {file}"),
+        }
+        total += length as u32;
+    }
+    let written = written as usize;
+    memory[written..written + 4].copy_from_slice(&total.to_le_bytes());
+    0
+}
