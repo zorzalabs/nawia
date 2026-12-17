@@ -5,6 +5,7 @@
 //! sense: there is no check here whether both sides of a `+` are numbers.
 
 mod closures;
+mod interactive;
 mod machine;
 mod methods;
 mod operators;
@@ -20,6 +21,7 @@ use std::rc::Rc;
 use nawia_diagnostics::Diagnostic;
 use nawia_types::tree::Program;
 
+pub use interactive::{Interactive, Reply};
 use machine::{Machine, Stop};
 use value::{Owner, Value};
 

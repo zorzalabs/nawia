@@ -49,7 +49,7 @@ pub(crate) enum Slot {
 pub(crate) struct Machine<'h> {
     program: Rc<Program>,
     host: &'h mut dyn Host,
-    constants: Vec<Value>,
+    pub constants: Vec<Value>,
     /// The variables of all functions that are running, one after the other.
     pub slots: Vec<Slot>,
     /// Where the variables of the current function start.

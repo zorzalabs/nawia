@@ -1,6 +1,8 @@
 //! The `nawia` command.
 
 mod debug;
+mod output;
+mod repl;
 mod run;
 
 use std::ffi::OsString;
@@ -14,11 +16,13 @@ const HELP: &str = "\
 Nawia. Where your bugs go to die.
 
 Usage: nawia run FILE
+       nawia repl
        nawia check FILE
        nawia [OPTION]
 
 Commands:
   run FILE       Run a program
+  repl           Type code and see at once what it does
   check FILE     Look for mistakes in a program, without running it
 
 Options:
@@ -60,6 +64,10 @@ fn command() -> ExitCode {
         ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
         ["run", _] => return run::run(&args[1]),
         ["run", ..] => return fail("`run` needs one file\n\nhelp: nawia run FILE"),
+        ["repl"] => return repl::repl(),
+        ["repl", ..] => {
+            return fail("`repl` takes no file\n\nhelp: to run a file, write `nawia run FILE`");
+        }
         ["check", _] => return check(&args[1]),
         ["check", ..] => return fail("`check` needs one file\n\nhelp: nawia check FILE"),
         // For working on the compiler, so the help doesn't mention it.
@@ -127,12 +135,21 @@ fn read_source(path: &OsString) -> Result<SourceFile, String> {
 
 /// Prints messages to standard error, with an empty line between them.
 fn show(file: &SourceFile, diagnostics: &[Diagnostic]) {
+    let color = color(std::io::stderr().is_terminal());
+    eprint!("{}", messages(file, diagnostics, color));
+}
+
+fn messages(file: &SourceFile, diagnostics: &[Diagnostic], color: Color) -> String {
+    let messages: Vec<String> = diagnostics.iter().map(|d| render(file, d, color)).collect();
+    messages.join("\n")
+}
+
+/// Colours are for terminals, and only if the person there wants them.
+fn color(is_terminal: bool) -> Color {
     // https://no-color.org: any value that isn't empty turns colours off.
     let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
-    let color = match std::io::stderr().is_terminal() && !no_color {
+    match is_terminal && !no_color {
         true => Color::On,
         false => Color::Off,
-    };
-    let messages: Vec<String> = diagnostics.iter().map(|d| render(file, d, color)).collect();
-    eprint!("{}", messages.join("\n"));
+    }
 }
