@@ -672,6 +672,22 @@ struct Player {
 }
 ```
 
+### E0203: unknown variant
+
+No enum has a variant with this name. To build a struct, its fields are needed as well: `Point { x: 1.0, y: 2.0 }`.
+
+```nawia
+enum Shape { Circle(Float), Square(Float) }
+
+fn unit() -> Shape { Cirle(1.0) }
+```
+
+```nawia
+enum Shape { Circle(Float), Square(Float) }
+
+fn unit() -> Shape { Circle(1.0) }
+```
+
 ### E0204: two things with the same name
 
 Types share one set of names, and functions and constants another. In each of them, a name can be used only once. The same goes for the fields of a struct, the variants of an enum, and the variables in one block. The names of built-in types are taken too.
@@ -686,6 +702,26 @@ enum Move { Left, Right }
 struct Move { from: Int, to: Int }
 
 enum Direction { Left, Right }
+```
+
+### E0205: several variants with the same name
+
+Two enums have a variant with this name. Write the full name, so that it is clear which one is meant. Patterns don't need that, because there the type is known.
+
+```nawia
+enum Light { Red, Green }
+
+enum Wine { Red, White }
+
+fn stop() -> Light { Red }
+```
+
+```nawia
+enum Light { Red, Green }
+
+enum Wine { Red, White }
+
+fn stop() -> Light { Light.Red }
 ```
 
 ### E0207: this can't change

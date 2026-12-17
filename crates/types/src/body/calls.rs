@@ -20,8 +20,18 @@ pub(super) struct Callee {
 }
 
 impl Body<'_> {
-    pub(super) fn call(&mut self, callee: &ast::Expr, args: &[ast::Expr], span: Span) -> Expr {
+    pub(super) fn call(
+        &mut self,
+        callee: &ast::Expr,
+        args: &[ast::Expr],
+        want: Option<&Want>,
+        span: Span,
+    ) -> Expr {
         match &callee.kind {
+            ast::ExprKind::Variant { enum_name, name } => {
+                let callee = (enum_name.as_ref(), name, callee.span);
+                self.variant_call(callee, args, want, span)
+            }
             ast::ExprKind::Name(name) if self.find_variable(name).is_none() => {
                 match self.globals.values.get(name) {
                     Some(&Value::Function(id)) => self.call_function(id, args, span),

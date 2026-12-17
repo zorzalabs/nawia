@@ -1,0 +1,99 @@
+---
+source: crates/types/tests/messages/variants.rs
+expression: "crate ::\nshow(&\n[shapes!(\"fn f() -> Shape { Cirle(f(), 1.0) }\"),\nshapes!(\"fn f() -> Shape { Shape.Square }\"),\nshapes!(\"fn f() -> Point { Point(1.0, 2.0) }\"),\nshapes!(\"fn f() -> Shape { Shape }\"),\nshapes!(\"fn f() -> Point { Point.Empty }\"),\nshapes!(\"fn f() -> Shape { empty }\"), body!(\"  let x = True\"),\nbody!(\"  let x: Option<Int> = Null\"),])"
+---
+error[E0203]: there is no variant called `Cirle`
+
+  test.nwa:3:19
+
+  3 | fn f() -> Shape { Cirle(f(), 1.0) }
+    |                   ^^^^^ no enum has this variant
+
+  help: did you mean `Circle`?
+
+  3 | fn f() -> Shape { Circle(f(), 1.0) }
+    |                   ~~~~~~
+
+----------
+
+error[E0203]: Shape has no variant called `Square`
+
+  test.nwa:3:25
+
+  3 | fn f() -> Shape { Shape.Square }
+    |                         ^^^^^^ not a variant of Shape
+
+  help: it has `Circle` and `Empty`
+
+----------
+
+error[E0203]: `Point` is not a value, but the name of a type
+
+  test.nwa:3:19
+
+  3 | fn f() -> Point { Point(1.0, 2.0) }
+    |                   ^^^^^ this is the struct itself
+
+  help: to build one, write `Point { x: ..., y: ... }`
+
+----------
+
+error[E0203]: `Shape` is not a value, but the name of a type
+
+  test.nwa:3:19
+
+  3 | fn f() -> Shape { Shape }
+    |                   ^^^^^ this is the enum itself
+
+  help: use one of its variants: `Circle`, `Empty`
+
+----------
+
+error[E0203]: Point is a struct, so it has no variants
+
+  test.nwa:3:19
+
+  3 | fn f() -> Point { Point.Empty }
+    |                   ^^^^^ only enums have variants
+
+----------
+
+error[E0201]: there is nothing called `empty` here
+
+  test.nwa:3:19
+
+  3 | fn f() -> Shape { empty }
+    |                   ^^^^^ not a known name
+
+  help: did you mean `Empty`?
+
+  3 | fn f() -> Shape { Empty }
+    |                   ~~~~~
+
+----------
+
+error[E0203]: there is no variant called `True`
+
+  test.nwa:2:11
+
+  2 |   let x = True
+    |           ^^^^ no enum has this variant
+
+  help: did you mean `true`?
+
+  2 |   let x = true
+    |           ~~~~
+
+----------
+
+error[E0203]: there is no variant called `Null`
+
+  test.nwa:2:24
+
+  2 |   let x: Option<Int> = Null
+    |                        ^^^^ no enum has this variant
+
+  help: did you mean `None`?
+
+  2 |   let x: Option<Int> = None
+    |                        ~~~~

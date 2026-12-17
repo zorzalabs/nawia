@@ -76,10 +76,16 @@ impl Body<'_> {
         if is_explained {
             return;
         }
+        // `circle` for `Circle`
+        let mut variants = globals.variants.keys().map(String::as_str);
+        let variant = variants.find(|variant| variant.eq_ignore_ascii_case(name));
         let locals = self.scopes.iter().flat_map(|scope| scope.keys());
         let names = (locals.chain(globals.values.keys())).map(String::as_str);
         let error = errors::unknown_name(span, name);
-        let error = match foreign_value(name).or_else(|| similar(name, names)) {
+        let error = match foreign_value(name)
+            .or(variant)
+            .or_else(|| similar(name, names))
+        {
             Some(better) => errors::did_you_mean(error, span, better),
             None => error,
         };

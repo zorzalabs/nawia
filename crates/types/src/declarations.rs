@@ -46,11 +46,30 @@ pub(crate) struct Param {
     pub ty_span: Span,
 }
 
+/// What a variant belongs to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Owner {
+    Option,
+    Result,
+    Enum(EnumId),
+}
+
+/// A variant, by its number.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct VariantRef {
+    pub owner: Owner,
+    pub index: usize,
+}
+
 /// Everything that is declared outside of functions.
 #[derive(Debug, Default)]
 pub(crate) struct Globals {
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
+    /// For each type in each variant of each enum, where it is written.
+    pub type_spans: Vec<Vec<Vec<Span>>>,
+    /// For each name of a variant, all variants that are called like that.
+    pub variants: HashMap<String, Vec<VariantRef>>,
     pub functions: Vec<Signature>,
     pub values: HashMap<String, Value>,
     types: HashMap<String, Declared>,
@@ -120,6 +139,9 @@ impl Globals {
             globals.declare_type(name, declared, reports);
         }
 
+        for owner in [Owner::Option, Owner::Result] {
+            globals.name_variants(owner);
+        }
         let mut structs = 0;
         let mut enums = 0;
         let mut fields_of = Vec::new();
@@ -132,6 +154,12 @@ impl Globals {
                 }
                 ast::ItemKind::Enum(item) => {
                     globals.enums[enums].variants = globals.variants(&item.variants, reports);
+                    let spans = item.variants.iter().map(|variant| {
+                        let types = variant.types.iter();
+                        types.map(|ty| ty.span).collect()
+                    });
+                    globals.type_spans.push(spans.collect());
+                    globals.name_variants(Owner::Enum(EnumId(enums)));
                     enums += 1;
                 }
                 ast::ItemKind::Function(item) => {
@@ -163,6 +191,50 @@ impl Globals {
             return reports.add(error);
         }
         self.types.insert(name.text.clone(), declared);
+    }
+
+    fn name_variants(&mut self, owner: Owner) {
+        let names = self.variant_names(owner).into_iter().map(str::to_string);
+        let names: Vec<String> = names.collect();
+        for (index, name) in names.into_iter().enumerate() {
+            let same = self.variants.entry(name).or_default();
+            // A repeated name in one enum is already reported.
+            if same.iter().all(|variant| variant.owner != owner) {
+                same.push(VariantRef { owner, index });
+            }
+        }
+    }
+
+    /// The names of all variants of an enum, in order.
+    pub fn variant_names(&self, owner: Owner) -> Vec<&str> {
+        match owner {
+            Owner::Option => vec!["Some", "None"],
+            Owner::Result => vec!["Ok", "Err"],
+            Owner::Enum(id) => {
+                let variants = self.enums[id.0].variants.iter();
+                variants.map(|variant| variant.name.as_str()).collect()
+            }
+        }
+    }
+
+    pub fn owner_name(&self, owner: Owner) -> &str {
+        match owner {
+            Owner::Option => "Option",
+            Owner::Result => "Result",
+            Owner::Enum(id) => &self.enums[id.0].name,
+        }
+    }
+
+    /// Where a variant is declared, if the program does that.
+    pub fn variant_span(&self, variant: VariantRef) -> Option<Span> {
+        match variant.owner {
+            Owner::Enum(id) => Some(self.enums[id.0].variants[variant.index].span),
+            _ => None,
+        }
+    }
+
+    pub fn struct_names(&self) -> impl Iterator<Item = &str> {
+        self.structs.iter().map(|item| item.name.as_str())
     }
 
     fn signature(&self, item: &ast::Function, reports: &mut Reports) -> Signature {

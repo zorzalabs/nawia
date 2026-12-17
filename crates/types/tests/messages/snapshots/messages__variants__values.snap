@@ -1,0 +1,65 @@
+---
+source: crates/types/tests/messages/variants.rs
+expression: "crate ::\nshow(&\n[shapes!(\"fn f(p: Point) -> Shape { Circle(p, 1) }\"),\nshapes!(\"fn f(p: Point) -> Shape { Circle(p) }\"),\nshapes!(\"fn f() -> Shape { Empty() }\"),\nshapes!(\"fn f() -> Shape { Empty(1) }\"),\nshapes!(\"fn f() -> Shape { Circle }\"),])"
+---
+error[E0301]: this should be a Float, but it is an Int
+
+  test.nwa:3:37
+
+  2 | enum Shape { Circle(Point, Float), Empty }
+    |                            ----- `Circle` holds a Float here
+  3 | fn f(p: Point) -> Shape { Circle(p, 1) }
+    |                                     ^ this is an Int
+
+  help: write `1.0`
+
+  3 | fn f(p: Point) -> Shape { Circle(p, 1.0) }
+    |                                      ~~
+
+----------
+
+error[E0306]: `Circle` takes 2 values, but gets 1
+
+  test.nwa:3:35
+
+  2 | enum Shape { Circle(Point, Float), Empty }
+    |              -------------------- it is declared here
+  3 | fn f(p: Point) -> Shape { Circle(p) }
+    |                                   ^ something is missing here
+
+----------
+
+error[E0306]: `Empty` holds nothing, so it has no `( )`
+
+  test.nwa:3:24
+
+  3 | fn f() -> Shape { Empty() }
+    |                        ^^ not needed
+
+  help: leave them out
+
+  3 | fn f() -> Shape { Empty }
+
+----------
+
+error[E0306]: `Empty` takes no values, but gets 1
+
+  test.nwa:3:25
+
+  2 | enum Shape { Circle(Point, Float), Empty }
+    |                                    ----- it is declared here
+  3 | fn f() -> Shape { Empty(1) }
+    |                         ^ this one is too much
+
+----------
+
+error[E0301]: this should be a Shape, but it is a function `fn(Point, Float) -> Shape`
+
+  test.nwa:3:19
+
+  3 | fn f() -> Shape { Circle }
+    |           -----   ^^^^^^ this is a function `fn(Point, Float) -> Shape`
+    |           |
+    |           `f` says it returns a Shape
+
+  help: it needs a Point and a Float in `( )`

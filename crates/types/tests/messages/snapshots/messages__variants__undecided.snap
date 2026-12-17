@@ -1,0 +1,43 @@
+---
+source: crates/types/tests/messages/variants.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x = None\"), body!(\"  let x = Ok(1)\"),\nbody!(\"  let x = Err(1)\"),])"
+---
+error[E0302]: what could be in this Option?
+
+  test.nwa:2:11
+
+  2 |   let x = None
+    |           ^^^^ the type of the missing value is not clear
+
+  Nothing in this function decides it.
+
+  help: write the type, for example like this: `let winner: Option<String> =
+  None`
+
+----------
+
+error[E0302]: what is the error type of this Result?
+
+  test.nwa:2:11
+
+  2 |   let x = Ok(1)
+    |           ^^^^^ the type of a possible error is not clear
+
+  Nothing in this function decides it.
+
+  help: write the type, for example like this: `let answer: Result<Int,
+  String> = Ok(1)`
+
+----------
+
+error[E0302]: what is the value type of this Result?
+
+  test.nwa:2:11
+
+  2 |   let x = Err(1)
+    |           ^^^^^^ the type of a good value is not clear
+
+  Nothing in this function decides it.
+
+  help: write the type, for example like this: `let answer: Result<Int,
+  String> = Err("no")`

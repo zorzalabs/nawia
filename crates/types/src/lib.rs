@@ -1,11 +1,5 @@
 //! Name resolution and type checking. Turns a syntax tree into a typed tree.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the checker is not complete yet")
-)]
-#![cfg_attr(test, allow(dead_code))]
-
 mod body;
 mod declarations;
 mod errors;

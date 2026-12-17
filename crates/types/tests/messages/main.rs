@@ -26,6 +26,7 @@ mod docs;
 mod operators;
 mod structs;
 mod values;
+mod variants;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 use nawia_syntax::parse;

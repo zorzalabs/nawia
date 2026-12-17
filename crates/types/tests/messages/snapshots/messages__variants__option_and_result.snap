@@ -1,0 +1,56 @@
+---
+source: crates/types/tests/messages/variants.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x: Option<Int> = Some(\\\"a\\\")\"),\nbody!(\"  let x: Result<Int, String> = Err(1)\"),\nbody!(\"  let x: Int = Some(1)\"), body!(\"  let x: Int = Ok(1)\"),])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:29
+
+  2 |   let x: Option<Int> = Some("a")
+    |          -----------        ^^^ this is a String
+    |          |
+    |          the type Option<Int> is written here
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:36
+
+  2 |   let x: Result<Int, String> = Err(1)
+    |          -------------------       ^ this is an Int
+    |          |
+    |          the type Result<Int, String> is written here
+
+  help: turn it into text
+
+  2 |   let x: Result<Int, String> = Err(1.to_string())
+    |                                     ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is an Option<Int>
+
+  test.nwa:2:16
+
+  2 |   let x: Int = Some(1)
+    |          ---   ^^^^^^^ this is an Option<Int>
+    |          |
+    |          the type Int is written here
+
+  help: there may be no value. Use `match` to handle both cases, or
+  `unwrap_or` to say what to use instead
+
+----------
+
+error[E0301]: this should be an Int, but it is a Result<Int, _>
+
+  test.nwa:2:16
+
+  2 |   let x: Int = Ok(1)
+    |          ---   ^^^^^ this is a Result<Int, _>
+    |          |
+    |          the type Int is written here
+
+  help: this can fail. Use `match` to handle both cases, or `?` to hand the
+  error to the caller

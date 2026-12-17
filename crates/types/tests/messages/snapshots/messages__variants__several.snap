@@ -1,0 +1,51 @@
+---
+source: crates/types/tests/messages/variants.rs
+expression: "crate ::\nshow(&\n[\"enum A { X, Y }\\nenum B { X, Z }\\nfn f() -> B { X }\\nfn g() {\\n  let x = X\\n}\\n\",\n\"enum Tree { None, Node(Int) }\\nfn f() -> Option<Int> { None }\\n\",])"
+---
+error[E0205]: there are 2 variants called `X`
+
+  test.nwa:3:15
+
+  1 | enum A { X, Y }
+    |          - this is `A.X`
+  2 | enum B { X, Z }
+    |          - this is `B.X`
+  3 | fn f() -> B { X }
+    |               ^ which one is meant?
+
+  help: write the full name
+
+  3 | fn f() -> B { B.X }
+    |               ~~~
+
+----------
+
+error[E0205]: there are 2 variants called `X`
+
+  test.nwa:5:11
+
+  1 | enum A { X, Y }
+    |          - this is `A.X`
+  2 | enum B { X, Z }
+    |          - this is `B.X`
+  ...
+  5 |   let x = X
+    |           ^ which one is meant?
+
+  help: write the full name: `A.X` or `B.X`
+
+----------
+
+error[E0205]: there are 2 variants called `None`
+
+  test.nwa:2:25
+
+  1 | enum Tree { None, Node(Int) }
+    |             ---- this is `Tree.None`
+  2 | fn f() -> Option<Int> { None }
+    |                         ^^^^ which one is meant?
+
+  help: write the full name
+
+  2 | fn f() -> Option<Int> { Option.None }
+    |                         ~~~~~~~~~~~

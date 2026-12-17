@@ -38,10 +38,13 @@ impl Body<'_> {
             ast::ExprKind::Return(value) => self.return_expr(value.as_deref(), span),
             ast::ExprKind::Break => self.jump(ExprKind::Break, span),
             ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
-            ast::ExprKind::Call { callee, args } => self.call(callee, args, span),
+            ast::ExprKind::Call { callee, args } => self.call(callee, args, want, span),
             ast::ExprKind::Struct { name, fields } => self.struct_literal(name, fields, span),
             ast::ExprKind::Field { base, name } => self.field(base, name, span),
             ast::ExprKind::Index { base, index } => self.index(base, index, span),
+            ast::ExprKind::Variant { enum_name, name } => {
+                self.variant(enum_name.as_ref(), name, want, span)
+            }
             ast::ExprKind::Int(value) => Expr {
                 kind: ExprKind::Int(*value),
                 ty: Type::Int,

@@ -132,6 +132,12 @@ impl Body<'_> {
                 let end = Span::at(value.span.end);
                 ("call the function".to_string(), vec![Edit::new(end, "()")])
             }
+            (Type::Function(params, result), _) if **result == *wanted => {
+                let params: Vec<String> =
+                    params.iter().map(|param| self.globals.one(param)).collect();
+                let message = format!("it needs {} in `( )`", errors::listed(&params));
+                (message, Vec::new())
+            }
             _ => return None,
         })
     }

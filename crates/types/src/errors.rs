@@ -7,7 +7,9 @@ use nawia_diagnostics::{Diagnostic, Edit, Span};
 pub const CHECKER_CODES: &[&str] = &[
     UNKNOWN_NAME,
     UNKNOWN_TYPE,
+    UNKNOWN_VARIANT,
     DECLARED_TWICE,
+    SEVERAL_VARIANTS,
     CANT_CHANGE,
     OUTSIDE_OF_LOOP,
     CONTAINS_ITSELF,
@@ -28,7 +30,9 @@ pub const CHECKER_CODES: &[&str] = &[
 
 const UNKNOWN_NAME: &str = "E0201";
 const UNKNOWN_TYPE: &str = "E0202";
+const UNKNOWN_VARIANT: &str = "E0203";
 const DECLARED_TWICE: &str = "E0204";
+const SEVERAL_VARIANTS: &str = "E0205";
 const CANT_CHANGE: &str = "E0207";
 const OUTSIDE_OF_LOOP: &str = "E0208";
 const CONTAINS_ITSELF: &str = "E0211";
@@ -499,4 +503,64 @@ pub(crate) fn no_index(span: Span, one: &str) -> Diagnostic {
         span,
         format!("this is {one}"),
     )
+}
+
+// Variants.
+
+pub(crate) fn unknown_variant(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_VARIANT,
+        format!("there is no variant called `{name}`"),
+        span,
+        "no enum has this variant",
+    )
+}
+
+pub(crate) fn no_such_variant(span: Span, name: &str, of: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_VARIANT,
+        format!("{of} has no variant called `{name}`"),
+        span,
+        format!("not a variant of {of}"),
+    )
+}
+
+/// `Point` without fields, or `Shape` without a variant.
+pub(crate) fn type_as_value(span: Span, name: &str, what: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_VARIANT,
+        format!("`{name}` is not a value, but the name of a type"),
+        span,
+        format!("this is the {what} itself"),
+    )
+}
+
+/// `Point.Circle`
+pub(crate) fn struct_has_no_variants(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_VARIANT,
+        format!("{name} is a struct, so it has no variants"),
+        span,
+        "only enums have variants",
+    )
+}
+
+pub(crate) fn several_variants(span: Span, name: &str, number: usize) -> Diagnostic {
+    Diagnostic::error(
+        SEVERAL_VARIANTS,
+        format!("there are {number} variants called `{name}`"),
+        span,
+        "which one is meant?",
+    )
+}
+
+/// `None()`
+pub(crate) fn empty_variant(name: &str, parentheses: Span) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_COUNT,
+        format!("`{name}` holds nothing, so it has no `( )`"),
+        parentheses,
+        "not needed",
+    )
+    .with_fix("leave them out", vec![Edit::new(parentheses, "")])
 }
