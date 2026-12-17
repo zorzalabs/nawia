@@ -25,6 +25,7 @@ All stages are plain functions from data to data. Nothing outside the command li
 | `nawia-types` | name resolution, type checker, typed tree |
 | `nawia-interp` | tree walking interpreter |
 | `nawia-codegen` | WebAssembly backend |
+| `nawia-runtime` | the part of compiled programs that is written in Rust (§6). It never becomes part of the compiler |
 | `nawia` (in `crates/cli`) | the `nawia` command |
 | `nawia-wasm` (later) | browser bindings |
 | `nawia-lsp` (later) | language server |
@@ -82,7 +83,7 @@ We write our own renderer, although crates like `ariadne` and `miette` exist. Th
 
 A panic of a running program is a diagnostic too, with the same layout but without a code (SPEC §9).
 
-Codes are grouped: `E00xx` lexer, `E01xx` parser, `E02xx` names, `E03xx` types, `E04xx` patterns, `W` for warnings.
+Codes are grouped: `E00xx` lexer, `E01xx` parser, `E02xx` names, `E03xx` types, `E04xx` patterns, `E05xx` compiling to WebAssembly, `W` for warnings.
 
 Spans are byte offsets into the UTF-8 source. Lines and columns are worked out only for display, because terminals, browsers and editors count columns differently.
 
@@ -229,7 +230,11 @@ A map keeps its entries in an array, in the order they were added, plus a hash i
 
 Both backends must print `0.1 + 0.2` as `0.30000000000000004`. Shortest float printing is hard to write by hand in WebAssembly, so a small Rust runtime does it, with the same code the interpreter uses.
 
-The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. A first test module with only float printing was 19 KB, had no imports, and gave the same text as native Rust for the six tricky values we tried. Adding a program to it is designed but not yet tested, so that is the first job of the WebAssembly work.
+The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. Sections of a module are lists, so adding to one means a new length and more bytes at the end.
+
+The runtime has the printing of numbers, the checks for `Int` multiplication and division, `%` on `Float`s, panics, and the calls to WASI. It is 26 KB, two thirds of it for printing floats, and every program carries all of it. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
+
+`Int` addition and subtraction are checked right in the code of the program, because they are in every loop. The check looks only at the signs of the numbers and of the result.
 
 `sin`, `exp` and friends come from the `libm` crate in both the interpreter and the runtime. The versions built into operating systems differ in the last digit.
 
@@ -245,7 +250,15 @@ A panic message underlines the exact expression that failed, in the same layout 
 - For each site, the compiler renders the position, source line and underline with the normal renderer, without colour, and stores the text in the program. Sites on the same line share the source line.
 - At run time the program passes the site's number and the values involved, such as the index and the length. The runtime fills them in, writes the message to standard error and exits with code 101.
 
-The interpreter builds the same message from the same parts. Differential tests compare the full text, so a wrong span in either backend fails a test. Running out of stack has no single site; it gives a message without a source line if the engine reports none.
+The interpreter builds the same message from the same parts: the compiler calls its functions, with a placeholder for each number. Differential tests compare the full text, so a wrong span in either backend fails a test.
+
+Whether a number is too big or too small is known only at run time, so such a site has both messages. Each line of text is stored once, and messages refer to it, so this costs little.
+
+Running out of stack has no single site. The engine notices it and stops the program with its own message and exit code. wasmtime says "call stack exhausted", lists the functions by name, and exits with 134.
+
+### What can't be compiled yet
+
+Before any code is made, the compiler looks for everything that the backend doesn't know. Each kind of thing gives one error (E0501) with all its places, so a program never becomes a broken module. Right now it knows `Int`, `Float` and `Bool`, functions, constants, `if` and loops. Everything else is next.
 
 ## 7. Interpreter and differential testing
 
@@ -259,7 +272,7 @@ The interpreter is the reference: simple code that follows the spec line by line
 
 **Known limit:** a closure that captures the `var` that holds it is never freed, because values are counted references. WebAssembly has a real garbage collector.
 
-Every example and many generated programs run in both the interpreter and compiled WebAssembly under wasmtime. Standard output, exit code and panic message must be the same. If they differ, the spec decides who is right.
+Every example and many generated programs run in both the interpreter and compiled WebAssembly under wasmtime. Standard output, exit code and panic message must be the same. If they differ, the spec decides who is right. The tests also check that each module is valid, and try every operator with every pair of numbers from a list of edge cases.
 
 ## 8. Tools on top
 
@@ -276,4 +289,4 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. Planned: `wasm-encoder` to write modules, `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. Planned: `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).
