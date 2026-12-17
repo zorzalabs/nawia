@@ -1,0 +1,465 @@
+# The Nawia language
+
+Status: **draft 0.1, under review.** Nothing here is final until version 1.0.
+
+Nawia is a small, statically typed, general purpose language. This document says what programs mean. [DESIGN.md](DESIGN.md) says how the compiler works.
+
+Three ideas guide the choices:
+
+1. **If a mistake can be caught, catch it, and explain it.** When two designs are equally nice to write, we take the one with better error messages.
+2. **No surprises.** No null, no exceptions, no hidden conversions, and a value never changes behind your back.
+3. **Small.** One obvious way to do a thing.
+
+## 1. A quick look
+
+```nawia
+struct Point { x: Float, y: Float }
+
+enum Shape {
+  Circle(Point, Float),
+  Rect(Point, Point),
+}
+
+fn area(s: Shape) -> Float {
+  match s {
+    Circle(_, r) => 3.14159 * r * r,
+    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+  }
+}
+
+fn main() {
+  let shapes = [
+    Circle(Point { x: 0.0, y: 0.0 }, 2.0),
+    Rect(Point { x: 0.0, y: 0.0 }, Point { x: 3.0, y: 4.0 }),
+  ]
+  var total = 0.0
+  for s in shapes {
+    total += area(s)
+  }
+  print("total: {total}")
+}
+```
+
+## 2. Source text
+
+A program is one UTF-8 file with the extension `.nwa`. There are no modules in version 1.
+
+**Comments** start with `//` and run to the end of the line. `///` before a declaration is its documentation, which editors show on hover. There are no block comments.
+
+**Names.** Values (variables, functions, fields) start with a lowercase letter or `_`. Types and enum variants start with an uppercase letter. This is a rule, not a style tip. It lets the compiler see that a misspelled variant in a `match` is a mistake and not a new variable that matches everything. Names use ASCII letters, digits and `_`. Strings and comments can hold any Unicode.
+
+**Keywords:** `break` `continue` `else` `enum` `false` `fn` `for` `if` `in` `let` `match` `return` `struct` `true` `var` `while`
+
+**Numbers.** `42`, `1_000_000`, `0xff`, `0b1010` are `Int`. `3.14`, `1.0`, `2.5e-3`, `1e9` are `Float`. A decimal point needs a digit on both sides, so `0..10` is always a range.
+
+**Strings** use double quotes and stay on one line. Escapes: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`. A `{` starts an interpolation: any expression, up to the matching `}`, including one with its own strings. A `}` with no opening brace is an ordinary character.
+
+```nawia
+fn greet(names: Array<String>) {
+  print("hello {names.join(", ")}, you are {names.length()} people")
+}
+```
+
+### Newlines
+
+There are no semicolons. A newline ends a statement, with these exceptions:
+
+1. Inside `( )` and `[ ]` newlines mean nothing. A `{ }` block inside them brings the normal rules back.
+2. A statement continues if the line ends where it can't be complete, for example after an operator, a comma or `=`.
+3. A statement continues if the next line starts with `.`, `else`, or a binary operator other than `-`.
+
+A line that starts with `-`, `(` or `[` always begins a new statement. When that was not the intention, the first line's value is unused, and that is an error (§6), so the mistake can't go unnoticed.
+
+```nawia
+fn adults(people: Array<Person>) -> Array<String> {
+  people
+    .filter(fn(p) { p.age >= 18 })
+    .map(fn(p) { p.name })
+}
+
+struct Person { name: String, age: Int }
+```
+
+Two statements on one line are an error. `return` takes a value only if it starts on the same line.
+
+## 3. Types
+
+| Type | Values |
+|---|---|
+| `Int` | 64-bit signed whole numbers |
+| `Float` | 64-bit IEEE 754 numbers |
+| `Bool` | `true`, `false` |
+| `String` | Unicode text, immutable |
+| `Unit` | only `()`, the result of code that has nothing to return |
+| `Array<T>` | a growable list of `T` |
+| `Option<T>` | `Some(value)` or `None` |
+| `Result<T, E>` | `Ok(value)` or `Err(error)` |
+| `fn(A, B) -> C` | functions and closures |
+| structs and enums | declared by the program |
+
+There is no null. Something that may be missing is an `Option`. Something that may fail is a `Result`.
+
+Types never convert by themselves. `1 + 2.0` is an error that suggests `1.to_float()`.
+
+Only the built-in types take type parameters in version 1. Generic functions, structs and enums are planned for later. `<` and `>` appear as type brackets only where a type is expected, so they never clash with comparison.
+
+### Structs
+
+```nawia
+struct Account { owner: String, balance: Int }
+
+fn open(owner: String) -> Account {
+  Account { owner: owner, balance: 0 }
+}
+```
+
+A struct has at least one field. A literal names every field once, in any order. There is no `{ owner }` short form in literals: `Name { field:` then always means a struct literal, and an `if` condition can hold one without extra rules.
+
+### Enums
+
+A variant has no data, or one or more unnamed values. Enums may be recursive.
+
+```nawia
+enum Json {
+  Null,
+  Boolean(Bool),
+  Number(Float),
+  Text(String),
+  List(Array<Json>),
+  Object(Array<Member>),
+}
+
+struct Member { key: String, value: Json }
+```
+
+A variant is used by its bare name (`Number(1.0)`) or its full name (`Json.Number(1.0)`). If two enums share a variant name, the bare name is an error outside patterns, and the message shows the full names. In a pattern the type is known, so the bare name always works. A variant with data is also a function: `numbers.map(Number)`.
+
+A struct that contains itself directly could never be built, so it is an error. Go through `Option`, `Array` or an enum.
+
+## 4. Declarations
+
+A program is a list of `fn`, `struct`, `enum` and constant declarations, in any order. Names of types share one scope, and names of functions and constants another. Declaring a name twice is an error.
+
+**Functions** always state their parameter types. `-> T` states the result type, and leaving it out means `Unit`. The body's last expression is the result.
+
+```nawia
+fn gcd(a: Int, b: Int) -> Int {
+  if b == 0 { a } else { gcd(b, a % b) }
+}
+```
+
+Parameters can't be assigned to.
+
+**Constants** are top level `let`s. Their value is a literal, or operators on literals and other constants.
+
+```nawia
+let width = 40
+let cells = width * 20
+```
+
+**Entry point.** Running a program calls `main`. It takes no parameters and returns `Unit` or `Result<Unit, E>`.
+
+## 5. Expressions
+
+Almost everything is an expression: blocks, `if` and `match` have values.
+
+### Operators
+
+From tightest to loosest:
+
+| Level | Operators | Notes |
+|---|---|---|
+| 8 | `f(x)` `a[i]` `a.b` `a?` | postfix |
+| 7 | `-a` `!a` | prefix |
+| 6 | `*` `/` `%` | left to right |
+| 5 | `+` `-` | left to right |
+| 4 | `<` `<=` `>` `>=` `==` `!=` | can't be chained |
+| 3 | `&&` | short circuit |
+| 2 | `\|\|` | short circuit |
+| 1 | `a..b` `a..=b` | only in `for` and patterns |
+
+- `+ - * /` work on two `Int`s or two `Float`s, `%` likewise. `+` also joins two `String`s.
+- `Int` `/` rounds toward zero, and `%` takes the sign of the left side.
+- `< <= > >=` work on two `Int`s, `Float`s or `String`s. Strings compare by Unicode code point.
+- `==` and `!=` work on two values of the same type and compare contents, through arrays, structs and enums. Functions can't be compared. `Float` follows IEEE 754, so NaN is not equal to itself.
+- `a < b < c` is an error that suggests `a < b && b < c`.
+
+**`Int` overflow and dividing an `Int` by zero stop the program** with a panic (§9). They never wrap around silently. `Float` maths never panics.
+
+### Order of evaluation
+
+Left to right, always: the function before its arguments, arguments in order, the left operand before the right.
+
+### Blocks
+
+`{ ... }` runs its statements and has the value of its last expression, or `()` if it ends with a statement or is empty.
+
+### if, while, for
+
+```nawia
+fn collatz(start: Int) -> Int {
+  var n = start
+  var steps = 0
+  while n != 1 {
+    n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+    steps += 1
+  }
+  steps
+}
+
+fn countdown() {
+  for i in 0..3 { print(3 - i) }
+  for word in ["lift", "off"] { print(word) }
+}
+```
+
+Conditions must be `Bool`; there is no "truthy". Braces are required, parentheses are not. An `if` without `else` has the value `()`.
+
+`a..b` stops before `b`, and `a..=b` includes it. `for` over an array walks the array as it was when the loop started. `break` and `continue` work in both loops. Loops have the value `()`.
+
+### match
+
+```nawia
+fn describe(n: Int) -> String {
+  match n {
+    0 => "zero",
+    1 | 2 | 3 => "a few",
+    4..=99 => "many",
+    n if n < 0 => "less than nothing",
+    _ => "too many to count",
+  }
+}
+```
+
+Arms are tried from top to bottom. They are separated by a comma or a newline.
+
+Patterns:
+
+| Pattern | Matches |
+|---|---|
+| `_` | anything |
+| `name` | anything, and names it |
+| `42` `-1` `"hi"` `true` | an equal `Int`, `String` or `Bool` |
+| `1..10` `1..=10` | an `Int` in the range |
+| `Circle(p, r)` `None` | that variant |
+| `Point { x: px, y }` | a struct; `y` is short for `y: y`; end with `..` to skip the other fields |
+| `A \| B` | either; both sides must bind the same names with the same types |
+
+**A `match` must cover every case.** If it doesn't, the error names a value that was missed. An arm that can never run is a warning. An arm with a guard (`if ...`) doesn't count as covering anything. `Float` patterns are not allowed, because equality on floats is rarely what you want.
+
+### Closures
+
+```nawia
+fn make_adder(n: Int) -> fn(Int) -> Int {
+  fn(x) { x + n }
+}
+
+fn count_long(words: Array<String>) -> Int {
+  var count = 0
+  words.each(fn(w) {
+    if w.length() > 8 { count += 1 }
+  })
+  count
+}
+```
+
+A closure is `fn(params) { body }`, with an optional `-> T`. Parameter types may be left out when the context decides them, as in `words.each(...)`. Otherwise write them: `let double = fn(x: Int) { x * 2 }`.
+
+A closure can use the variables around it. It shares a captured `var` with the code around it: both see each other's changes. This is the only shared mutable state in the language. `return` in a closure returns from the closure.
+
+### The `?` operator
+
+`e?` on a `Result` gives the value inside `Ok`, or returns the `Err` from the current function at once. The function must return a `Result` with the same error type; use `map_err` to convert. In the same way, `?` on an `Option` returns `None` early from a function that returns an `Option`.
+
+```nawia
+enum BankError {
+  NotEnough(Int),
+  BadAmount(Int),
+}
+
+fn withdraw(account: Account, amount: Int) -> Result<Account, BankError> {
+  if amount <= 0 { return Err(BadAmount(amount)) }
+  if amount > account.balance {
+    return Err(NotEnough(amount - account.balance))
+  }
+  var updated = account
+  updated.balance -= amount
+  Ok(updated)
+}
+
+fn pay_twice(account: Account, amount: Int) -> Result<Account, BankError> {
+  let once = withdraw(account, amount)?
+  withdraw(once, amount)
+}
+```
+
+## 6. Statements
+
+**`let name = value`** names a value for good. **`var name = value`** makes a variable that can change. Both accept a type: `let names: Array<String> = []`. To run something and drop the value, write `let _ = value`.
+
+The type of a local is worked out from its value and, when that isn't enough, from how it is used later in the function. `var xs = []` followed by `xs.push(1)` makes `xs` an `Array<Int>`. If nothing decides the type, the compiler asks for one. Inference never crosses function boundaries.
+
+Declaring the same name twice in one scope is an error. An inner block may reuse an outer name. A function's parameters and its body are one scope.
+
+**Assignment** is a statement, not an expression, so `if x = 5` is an error that suggests `==`. The target is a `var`, or a field or element reached from one: `grid[y][x] = true`, `player.pos.x += 1.0`. Also: `+=` `-=` `*=` `/=` `%=`. The index expressions run first, then the right side, then the write with its bounds check. For `a += b` the old value of `a` is read before `b` runs, and index expressions run once.
+
+**An unused value is an error.** A statement that is an expression must have type `()`. This catches a forgotten `return`, a `==` meant as `=`, and above all an ignored `Result`.
+
+**Warnings:** a local that is never used (start its name with `_` to say it's on purpose), a `var` that never changes, and code that can never run. Warnings don't stop the program.
+
+### Calls with a dot
+
+`value.name(args)` is looked up in this order:
+
+1. A built-in method of the value's type, such as `length` on arrays.
+2. A function called `name` whose first parameter has the value's type. Then `value.name(args)` means `name(value, args)`.
+
+So any function can be used like a method, and there is no separate syntax for methods:
+
+```nawia
+fn deposit(account: Account, amount: Int) -> Account {
+  var updated = account
+  updated.balance += amount
+  updated
+}
+
+fn demo() -> Account {
+  open("Weles").deposit(50).deposit(20)
+}
+```
+
+Declaring a function that a built-in method would always hide is an error. To call a closure kept in a field, use parentheses: `(button.on_click)()`.
+
+## 7. Values and copies
+
+**Structs, arrays and every other value behave as if they were copied** when they are assigned, passed, returned, or put in another value. Changing one never changes another:
+
+```nawia
+fn copies() {
+  let before = [1, 2, 3]
+  var after = before
+  after.push(4)
+  print(before)  // [1, 2, 3]
+  print(after)   // [1, 2, 3, 4]
+}
+```
+
+It follows that `let` means the whole value is fixed, not just the name, and that a function can't change its caller's data. It returns a new value instead.
+
+The compiler shares the memory and copies only when a shared value is about to change, so passing a big array costs nothing.
+
+Memory is managed automatically. Programs can't see when it is freed.
+
+## 8. Standard library
+
+Functions:
+
+| Name | What it does |
+|---|---|
+| `print(value)` | writes any printable value and a newline |
+| `panic(message)` | stops the program (§9) |
+| `min(a, b)` `max(a, b)` | on two `Int`s or two `Float`s |
+
+Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
+
+Methods. A star marks the ones that change the array in place, so they need a `var`:
+
+| Type | Methods |
+|---|---|
+| `Int` | `abs` `pow` `to_float` `to_string` |
+| `Float` | `abs` `floor` `ceil` `round` `trunc` `sqrt` `pow` `exp` `ln` `sin` `cos` `tan` `atan2` `is_nan` `to_int` `to_string` `to_fixed(digits)` |
+| `Bool` | `to_string` |
+| `String` | `length` `is_empty` `chars` `slice(from, to)` `contains` `starts_with` `ends_with` `index_of` `split` `trim` `replace` `repeat` `to_upper` `to_lower` `lines` `parse_int` `parse_float` `code_point` |
+| `Array<T>` | `length` `is_empty` `get` `first` `last` `push`* `pop`* `insert`* `remove`* `clear`* `map` `filter` `each` `fold` `any` `all` `find` `index_of` `contains` `slice` `concat` `reversed` `sorted` `sorted_by` `join` |
+| `Option<T>` | `is_some` `is_none` `unwrap_or` `map` `and_then` `ok_or` `expect(message)` |
+| `Result<T, E>` | `is_ok` `is_err` `unwrap_or` `map` `map_err` `and_then` `ok` `expect(message)` |
+
+Constant: `pi`.
+
+A program may declare a function or constant with the same name as one of these. Its own version wins.
+
+Notes:
+
+- `a[i]` panics if `i` is outside the array. `a.get(i)` returns an `Option<T>` instead. Indexes start at 0.
+- Strings have no `s[i]`. `length`, `slice` and `index_of` count Unicode code points, and `chars()` gives an array of one-character strings. `"a".code_point()` is 97, and it panics on an empty string.
+- `parse_int`, `parse_float`, `index_of`, `find`, `first`, `last` and `pop` return an `Option`.
+- `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
+- `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
+
+## 9. Panics and exit codes
+
+A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It prints a message with the source line to standard error and stops the program.
+
+| How the program ends | Exit code |
+|---|---|
+| `main` returns `()` or `Ok` | 0 |
+| `main` returns `Err(e)`; prints `error: {e}` to standard error | 1 |
+| the program has compile errors | 2 |
+| panic | 101 |
+
+How deep calls can nest depends on the machine, and is the only behaviour that may differ between ways of running a program.
+
+## 10. Grammar
+
+`x*` is zero or more, `x?` optional, and `list(x)` is `(x ("," x)* ","?)?`. The newline rules of §2 apply on top: `end` is a newline that ends a statement, or the point before a closing `}`.
+
+```ebnf
+program     = item* ;
+item        = function | struct | enum | constant ;
+function    = "fn" lower "(" list(param) ")" ("->" type)? block ;
+param       = lower ":" type ;
+struct      = "struct" Upper "{" field ("," field)* ","? "}" ;
+field       = lower ":" type ;
+enum        = "enum" Upper "{" variant ("," variant)* ","? "}" ;
+variant     = Upper ("(" type ("," type)* ","? ")")? ;
+constant    = "let" lower (":" type)? "=" expr end ;
+
+type        = Upper ("<" type ("," type)* ">")?
+            | "fn" "(" list(type) ")" ("->" type)? ;
+
+block       = "{" statement* expr? "}" ;
+statement   = ("let" | "var") (lower | "_") (":" type)? "=" expr end
+            | place assign_op expr end
+            | "while" expr block end
+            | "for" (lower | "_") "in" (expr | range) block end
+            | expr end ;
+assign_op   = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+place       = lower ("." lower | "[" expr "]")* ;
+range       = expr (".." | "..=") expr ;
+
+expr        = or ;
+or          = and ("||" and)* ;
+and         = compare ("&&" compare)* ;
+compare     = sum (("==" | "!=" | "<" | "<=" | ">" | ">=") sum)? ;
+sum         = product (("+" | "-") product)* ;
+product     = prefix (("*" | "/" | "%") prefix)* ;
+prefix      = ("-" | "!") prefix | postfix ;
+postfix     = primary ( "(" list(expr) ")" | "[" expr "]" | "." lower | "?" )* ;
+primary     = number | string | "true" | "false" | "(" ")" | "(" expr ")"
+            | lower
+            | (Upper ".")? Upper
+            | Upper "{" lower ":" expr ("," lower ":" expr)* ","? "}"
+            | "[" list(expr) "]"
+            | block
+            | "if" expr block ("else" (block | if_expr))?
+            | "match" expr "{" arm* "}"
+            | "fn" "(" list(lower (":" type)?) ")" ("->" type)? block
+            | "return" expr? | "break" | "continue" ;
+if_expr     = "if" expr block ("else" (block | if_expr))? ;
+
+arm         = pattern ("if" expr)? "=>" expr ("," | end) ;
+pattern     = single ("|" single)* ;
+single      = "_" | lower | "true" | "false" | string_no_interpolation
+            | int | int (".." | "..=") int
+            | (Upper ".")? Upper ("(" pattern ("," pattern)* ","? ")")?
+            | Upper "{" (lower (":" pattern)? ",")* (lower (":" pattern)? | "..")? "}" ;
+int         = "-"? number ;
+```
+
+`return`, `break` and `continue` are expressions so that they fit in a `match` arm. They have no value, and are accepted where any type is expected.
+
+`-9223372036854775808` is read as one literal, so the smallest `Int` can be written down.
+
+## 11. Not in version 1
+
+User defined generics, modules and imports, maps and sets, tuples, reading input, files, concurrency, operator overloading, bitwise operators, multi-line strings. Some will come later. The syntax leaves room for all of them.
