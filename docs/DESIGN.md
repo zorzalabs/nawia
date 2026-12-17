@@ -1,0 +1,210 @@
+# How the Nawia compiler works
+
+Status: **draft, under review.** [SPEC.md](SPEC.md) says what programs mean. This document says how the compiler gets there, and why it is built this way.
+
+## 1. Overview
+
+```
+source ─▶ lexer ─▶ parser ─▶ names and types ─▶ typed tree ─┬─▶ interpreter
+            │         │             │                        └─▶ WebAssembly
+            └─────────┴──────┬──────┘
+                             ▼
+                        diagnostics ─▶ terminal, playground, editor
+```
+
+Every stage always produces a result, plus a list of diagnostics. A broken file still gives a tree, so later stages can find more mistakes and the editor keeps working while you type. Programs run only when there are no errors.
+
+All stages are plain functions from data to data. Nothing outside the command line tool touches files, clocks, threads or processes, so the same code runs in a browser.
+
+## 2. Crates
+
+| Crate | Job |
+|---|---|
+| `nawia-diagnostics` | source files, spans, the diagnostic type, the renderer |
+| `nawia-syntax` | lexer, AST, parser, later the formatter |
+| `nawia-types` | name resolution, type checker, typed tree |
+| `nawia-interp` | tree walking interpreter |
+| `nawia-codegen` | WebAssembly backend |
+| `nawia` (in `crates/cli`) | the `nawia` command |
+| `nawia-wasm` (later) | browser bindings |
+| `nawia-lsp` (later) | language server |
+
+Dependencies point one way, from the bottom of this table to the top. CI builds the library crates for `wasm32-unknown-unknown`, so nothing that can't run in a browser slips in.
+
+## 3. Diagnostics
+
+Good errors are the point of the project, so they are a library of their own and not an afterthought. A diagnostic holds:
+
+- a severity and a stable code, such as `E0301`
+- a title: what is wrong, in one line
+- labels: a main span, and other spans that explain it ("the function says it returns `Int` here")
+- an explanation in plain words, when the title isn't enough
+- help, with exact edits when we know the fix
+
+The renderer aims for this:
+
+```
+error[E0304]: Array<Int> has no method called `lenght`
+
+  scores.nwa:3:18
+
+  2 |   let scores = [12, 7, 30]
+  3 |   let n = scores.lenght()
+    |                  ^^^^^^ not a method of Array<Int>
+
+  help: did you mean `length`?
+
+  3 |   let n = scores.length()
+    |                  ~~~~~~
+```
+
+Rules:
+
+- **Say what was found, what was expected, and why it was expected.** A type mismatch points at the place that set the expectation.
+- **One mistake, one error.** Broken code becomes an error node with an error type. That type fits everywhere, so it causes no follow-up errors.
+- **Point at the smallest span that is wrong.**
+- **Suggest only when fairly sure.** Names are compared by edit distance, and only names that would work in that place are candidates.
+- **Never blame the reader**, and avoid compiler jargon.
+
+The exact edits also drive quick fixes in editors. The browser and the editor get the same data as JSON. Every message has a snapshot test, so wording changes show up in review.
+
+We write our own renderer, although crates like `ariadne` and `miette` exist. The layout is our main feature, and we want full control over it.
+
+Codes are grouped: `E00xx` lexer, `E01xx` parser, `E02xx` names, `E03xx` types, `E04xx` patterns, `W` for warnings.
+
+Spans are byte offsets into the UTF-8 source. Lines and columns are worked out only for display, because terminals, browsers and editors count columns differently.
+
+## 4. Lexer and parser
+
+**The lexer** is a hand written state machine. Most Nawia tokens form a regular language, so a finite automaton is enough. String interpolation is the exception. In `"a {f("b {x}")} c"` strings and code nest to any depth, and no finite automaton can count nesting. So the lexer keeps a stack of modes, which makes it a small pushdown automaton:
+
+| Mode | On | Does |
+|---|---|---|
+| code | `"` | push string |
+| code | `{` | push code |
+| code | `}` | pop, back to the string or the block around it |
+| string | `{` | push code |
+| string | `"` | pop |
+
+Each token records whether a newline came before it. The lexer doesn't decide what newlines mean, because that depends on context, which the parser knows. Comments are kept on the side for the formatter and for documentation.
+
+**The parser** is recursive descent, with Pratt parsing for expressions. Each operator has a binding power from the table in SPEC §5. Hand written parsers give the best errors, because at every point the code knows what it was trying to read.
+
+**Recovery.** After an error, the parser puts an error node in the tree and skips to a token where it can safely go on: a newline that ends a statement, a closing brace of an open block, or a keyword that starts a declaration. The set depends on the rule being parsed. Every loop must consume a token or stop, and depth is limited, so bad input can't hang or crash it.
+
+**Struct literals** need no special case in conditions. `Name { field:` can't start a block, so two tokens of lookahead decide it.
+
+## 5. Types
+
+Checking runs in two steps. First collect all declarations, so order doesn't matter. Then check each function body on its own.
+
+Inside a body, types flow both ways. Where the context expects a type, it is pushed down, which gives closure parameters their types and gives better errors. Otherwise a type is worked out from the parts, with unification variables for the unknown ones, such as the element type of `[]`. Since signatures are always written, inference never leaves the function, and errors stay near their cause.
+
+The generic built-in types are ordinary type constructors inside the checker, so user defined generics can come later without a rewrite.
+
+Exhaustiveness uses Maranget's "usefulness" algorithm. The same algorithm finds missing cases, builds an example of one for the error message, and finds arms that can never run.
+
+The result is a typed tree: every node has its type, names are resolved, dot calls are turned into plain calls, and captured variables are listed. Both backends start from it, so they can't disagree about what the program says.
+
+## 6. The WebAssembly backend
+
+### WasmGC or our own memory?
+
+**Decision: WasmGC.** Strings, arrays, structs, enums and closures are garbage collected WebAssembly objects. We don't write an allocator or a collector.
+
+| | WasmGC | Linear memory |
+|---|---|---|
+| Memory management | done by the engine | we write an allocator and reference counts or a collector, and ship them in every program |
+| Our types | map almost directly to WasmGC structs and arrays | need hand made layouts |
+| Bugs | a bad cast traps, a wrong type fails validation | silent memory corruption |
+| Program size | small | larger |
+| Where it runs | newer engines only | everywhere |
+| Reading strings from outside | must be copied out first | direct |
+
+The risk was support, so we checked it in December 2026.
+
+On by default since:
+
+| Feature | Chrome | Firefox | Safari | wasmtime |
+|---|---|---|---|---|
+| Garbage collection | 119 | 120 | 18.2 | 47 |
+| Typed function references | 119 | 120 | 18 | on in 51, which we tested |
+
+The numbers come from the [WebAssembly feature table](https://webassembly.org/features/). GC has been in every major browser [since December 2024](https://web.dev/blog/wasmgc-wasm-tail-call-optimizations-baseline).
+
+We also tested it, with a module that has the shapes Nawia needs: enum variants as subtypes, closures called through typed references, byte arrays, and two-object cycles that become garbage.
+
+| Engine | Result |
+|---|---|
+| wasmtime 51.0.1, default settings | correct; 20 GB of cyclic garbage in 1.1 s, using 9 MB of memory |
+| wasmtime 51.0.1, `drc` collector | correct until it runs out of memory, because it can't free cycles |
+| Node 26 (V8 14.6) | correct; the same 20 GB in 6.9 s, using 76 MB |
+| Chrome 159 | correct; 2 GB of the same garbage |
+
+Firefox and Safari were not run; the playground tests will cover them. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
+
+We would reconsider if a target without WasmGC became important. Only `nawia-codegen` would change.
+
+**JS string builtins** are not used. They exist only in JavaScript engines, and wasmtime is a main target. Strings are our own UTF-8 byte arrays.
+
+### Types
+
+Each concrete type in the program gets its own WasmGC type, so `Array<Int>` holds raw 64-bit numbers with no boxing.
+
+| Nawia | WebAssembly |
+|---|---|
+| `Int`, `Float`, `Bool` | `i64`, `f64`, `i32` |
+| `Unit` | nothing |
+| `String` | immutable use of `(array (mut i8))` |
+| `Array<T>` | struct: shared flag, length, backing array |
+| struct | struct: shared flag, fields |
+| enum, `Option`, `Result` | base struct with a tag, one subtype for each variant |
+| closure | base struct with a typed function reference, one subtype for each set of captures |
+| captured `var` | a one-field box |
+
+### Copies
+
+Arrays and structs are values (SPEC §7), but copying on every assignment would be slow. The usual answer, copy on write, needs a reference count to know if a value is shared, and WasmGC has none. So each array and struct has a one-bit version of the count, a **shared flag**:
+
+- A new object is not shared.
+- When a value is read out of a variable, field or element to be kept somewhere else, it is marked as shared. Reading through it (`a[i]`, `p.x`, `xs.length()`) doesn't count.
+- Before a write, each object on the path from the variable to the target is checked. If it is shared, it is replaced by a fresh copy that isn't.
+- Copying an object marks the arrays and structs directly inside it as shared, because now two parents hold them. Enum values never change in place, but they can hold arrays and structs, so the mark must pass through them too: a value taken out of an enum counts as shared.
+
+The flag never goes back to "not shared". So a value that was shared once may be copied one time too many. That costs time, never correctness. The interpreter gets the same behaviour from Rust's `Rc::make_mut`. Random programs that copy and change nested values compare the two.
+
+### Printing floats, and the runtime
+
+Both backends must print `0.1 + 0.2` as `0.30000000000000004`. Shortest float printing is hard to write by hand in WebAssembly, so a small Rust runtime does it, with the same code the interpreter uses.
+
+The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. A first test module with only float printing was 19 KB, had no imports, and gave the same text as native Rust for the six tricky values we tried. Adding a program to it is designed but not yet tested, so that is the first job of the WebAssembly work.
+
+`sin`, `exp` and friends come from the `libm` crate in both the interpreter and the runtime. The versions built into operating systems differ in the last digit.
+
+### The output
+
+`nawia build` writes a `.wasm` file that uses WASI preview 1 for output and exit codes, so `wasmtime program.wasm` runs it. The playground supplies the same few functions in JavaScript. To print, the program copies a string from the GC heap to a buffer in linear memory and passes that on. That is linear memory's only use.
+
+`Int` operations check for overflow. A panic writes its message and source position, then exits with code 101.
+
+## 7. Interpreter and differential testing
+
+The interpreter is the reference: simple code that follows the spec line by line, slow but easy to trust. Output goes through a trait, so tests and the browser can capture it. It limits call depth, so endless recursion gives a Nawia error and not a crash.
+
+Every example and many generated programs run in both the interpreter and compiled WebAssembly under wasmtime. Standard output, exit code and panic message must be the same. If they differ, the spec decides who is right.
+
+## 8. Tools on top
+
+- **Formatter:** one style, no options. It works on the tree and puts the saved comments back by position. Tests: formatting twice changes nothing, and the tree and comments stay the same.
+- **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter.
+- **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs.
+
+## 9. Names
+
+Checked in December 2026. `nawia` was free on crates.io, npm, PyPI and the VS Code marketplace, and we found no programming language with that name. So the packages are `nawia` and `nawia-*`, and the command is `nawia`.
+
+Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations, OpenNWA automata), but no programming language known to GitHub does. `.nw` was not an option, since noweb uses it.
+
+## 10. Dependencies
+
+Few, and each for a reason. Planned: `wasm-encoder` to write modules, `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).
