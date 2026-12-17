@@ -1,0 +1,19 @@
+---
+source: crates/types/tests/messages/question.rs
+expression: "crate :: show(& [\"fn f() -> Option<Int> {\\n  Some(1?)\\n}\\n\"])"
+---
+error[E0320]: `?` doesn't work on an Int
+
+  test.nwa:2:9
+
+  2 |   Some(1?)
+    |        -^ not needed here
+    |        |
+    |        this is an Int
+
+  `?` gets the value out of an Option or a Result. If there is none, it
+  returns from the function.
+
+  help: leave it out
+
+  2 |   Some(1)

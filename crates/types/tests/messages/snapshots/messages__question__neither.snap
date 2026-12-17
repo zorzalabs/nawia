@@ -1,0 +1,42 @@
+---
+source: crates/types/tests/messages/question.rs
+expression: "crate ::\nshow(&\n[&[PROBLEM, \"fn f() -> Int {\\n  read()?\\n}\\n\"].concat(),\n&[PROBLEM, \"fn main() {\\n  let x = find()?\\n}\\n\"].concat(),\n&[PROBLEM,\n\"fn f() -> Option<Int> {\\n  [1].each(fn(x) { print(find()?) })\\n  None\\n}\\n\"].concat(),])"
+---
+error[E0320]: `?` can't return the error, because the result has to be an Int
+
+  test.nwa:5:9
+
+  4 | fn f() -> Int {
+    |           --- `f` says it returns an Int
+  5 |   read()?
+    |         ^ this is on a Result<Int, String>
+
+  help: handle it here with `match` or `unwrap_or`, or let the function return
+  a Result<Int, String>
+
+----------
+
+error[E0320]: `?` can't return `None`, because the result has to be `()`
+
+  test.nwa:5:17
+
+  4 | fn main() {
+    |    ---- `main` has no result type, so it returns nothing
+  5 |   let x = find()?
+    |                 ^ this is on an Option<Int>
+
+  help: handle it here with `match` or `unwrap_or`
+
+----------
+
+error[E0320]: `?` can't return `None`, because the result has to be `()`
+
+  test.nwa:5:32
+
+  5 |   [1].each(fn(x) { print(find()?) })
+    |                                ^ this is on an Option<Int>
+
+  Inside of a closure, `?` returns from the closure, and not from the function
+  around it.
+
+  help: handle it here with `match` or `unwrap_or`

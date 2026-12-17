@@ -23,6 +23,7 @@ pub const CHECKER_CODES: &[&str] = &[
     NOT_A_FUNCTION,
     TYPE_ARGUMENTS,
     FIELDS,
+    MIXED_QUESTION,
     FIELD_OVER_FUNCTION,
     PRINT_FUNCTION,
     COMPARE_FUNCTIONS,
@@ -31,6 +32,8 @@ pub const CHECKER_CODES: &[&str] = &[
     NO_MAPS,
     ENDLESS,
     WRONG_ITEMS,
+    NO_WAY_OUT,
+    OTHER_ERROR,
     PATTERN_TYPE,
     PATTERN_COUNT,
     NAMES_IN_PATTERN,
@@ -54,6 +57,7 @@ const WRONG_COUNT: &str = "E0306";
 const NOT_A_FUNCTION: &str = "E0307";
 const TYPE_ARGUMENTS: &str = "E0308";
 const FIELDS: &str = "E0309";
+const MIXED_QUESTION: &str = "E0311";
 const FIELD_OVER_FUNCTION: &str = "E0312";
 const PRINT_FUNCTION: &str = "E0313";
 const COMPARE_FUNCTIONS: &str = "E0314";
@@ -62,6 +66,8 @@ const NO_INDEX: &str = "E0316";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
 const WRONG_ITEMS: &str = "E0319";
+const NO_WAY_OUT: &str = "E0320";
+const OTHER_ERROR: &str = "E0321";
 const PATTERN_TYPE: &str = "E0402";
 const PATTERN_COUNT: &str = "E0403";
 const NAMES_IN_PATTERN: &str = "E0404";
@@ -841,5 +847,52 @@ pub(crate) fn missing_in_pattern(span: Span, missing: &[&str]) -> Diagnostic {
         format!("this pattern says nothing about {names}"),
         span,
         "some fields are missing",
+    )
+}
+
+// The `?` operator.
+
+pub(crate) fn mixed_question(span: Span, found: &str, result: &str) -> Diagnostic {
+    Diagnostic::error(
+        MIXED_QUESTION,
+        format!("this `?` is on {found}, but the result has to be {result}"),
+        span,
+        "this can't return early from here",
+    )
+}
+
+pub(crate) fn no_way_out(span: Span, found: &str, result: &str) -> Diagnostic {
+    let kind = match found.contains("Option") {
+        true => "`None`",
+        false => "the error",
+    };
+    Diagnostic::error(
+        NO_WAY_OUT,
+        format!("`?` can't return {kind}, because the result has to be {result}"),
+        span,
+        format!("this is on {found}"),
+    )
+}
+
+pub(crate) fn question_on_other(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        NO_WAY_OUT,
+        format!("`?` doesn't work on {one}"),
+        span,
+        "not needed here",
+    )
+    .with_explanation(
+        "`?` gets the value out of an Option or a Result. If there is none, it returns from the \
+         function.",
+    )
+    .with_fix("leave it out", vec![Edit::new(span, "")])
+}
+
+pub(crate) fn other_error(span: Span, found: &str, wanted: &str) -> Diagnostic {
+    Diagnostic::error(
+        OTHER_ERROR,
+        format!("this `?` would return {found} as the error, but it has to be {wanted}"),
+        span,
+        format!("the error here is {found}"),
     )
 }

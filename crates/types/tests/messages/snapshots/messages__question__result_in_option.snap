@@ -1,0 +1,17 @@
+---
+source: crates/types/tests/messages/question.rs
+expression: "crate ::\nshow(&\n[&[PROBLEM, \"fn f() -> Option<Int> {\\n  Some(read()?)\\n}\\n\"].concat(),])"
+---
+error[E0311]: this `?` is on a Result<Int, String>, but the result has to be an Option<Int>
+
+  test.nwa:5:14
+
+  4 | fn f() -> Option<Int> {
+    |           ----------- `f` says it returns an Option<Int>
+  5 |   Some(read()?)
+    |              ^ this can't return early from here
+
+  help: turn the Result into an Option. This drops the error
+
+  5 |   Some(read().ok()?)
+    |              ~~~~~

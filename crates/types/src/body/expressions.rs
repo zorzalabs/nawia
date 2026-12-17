@@ -39,11 +39,7 @@ impl Body<'_> {
             ast::ExprKind::Match { subject, arms } => {
                 return self.match_expr(subject, arms, want, span);
             }
-            ast::ExprKind::Try(value) => {
-                self.reports.count += 1;
-                self.expr(value, None);
-                self.error(span)
-            }
+            ast::ExprKind::Try(value) => self.question(value, span),
             ast::ExprKind::Map(entries) => {
                 for (key, value) in entries {
                     self.expr(key, None);

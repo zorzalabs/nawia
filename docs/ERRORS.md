@@ -946,6 +946,26 @@ fn start() -> Point {
 }
 ```
 
+### E0311: `?` on an Option in a function with a Result, or the other way round
+
+`?` returns early from the function, so what it returns has to fit. It doesn't turn one kind into the other by itself.
+
+```nawia
+fn double(text: String) -> Result<Int, String> {
+  let number = text.parse_int()?
+  Ok(number * 2)
+}
+```
+
+`ok_or` turns an Option into a Result, and `ok` turns a Result into an Option and drops the error.
+
+```nawia
+fn double(text: String) -> Result<Int, String> {
+  let number = text.parse_int().ok_or("not a number")?
+  Ok(number * 2)
+}
+```
+
 ### E0312: a field and a function with the same name
 
 After a dot, a field comes before a function with the same name. Here the field can't be called like this, but the function can. Write the function in front of its values.
@@ -1086,6 +1106,48 @@ fn line(numbers: Array<Int>) -> String { numbers.join(", ") }
 ```nawia
 fn line(numbers: Array<Int>) -> String {
   numbers.map(fn(n) { n.to_string() }).join(", ")
+}
+```
+
+### E0320: `?` where it can't work
+
+`?` gets the value out of an Option or a Result. If there is none, it returns the `None` or the `Err` from the function. So the function has to return an Option or a Result too. In a closure, the result of the closure counts.
+
+```nawia
+fn double(text: String) -> Int {
+  text.parse_int()? * 2
+}
+```
+
+```nawia
+fn double(text: String) -> Option<Int> {
+  Some(text.parse_int()? * 2)
+}
+```
+
+### E0321: `?` with another error type
+
+The function returns a Result, but its error type is not the one of this value. Use `map_err` to turn one error into the other.
+
+```nawia
+enum Problem { Missing, Broken(String) }
+
+fn read() -> Result<Int, String> { Err("no file") }
+
+fn start() -> Result<Int, Problem> {
+  let number = read()?
+  Ok(number)
+}
+```
+
+```nawia
+enum Problem { Missing, Broken(String) }
+
+fn read() -> Result<Int, String> { Err("no file") }
+
+fn start() -> Result<Int, Problem> {
+  let number = read().map_err(Broken)?
+  Ok(number)
 }
 ```
 

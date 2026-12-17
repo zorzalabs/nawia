@@ -1,0 +1,14 @@
+---
+source: crates/types/tests/messages/question.rs
+expression: "crate ::\nshow(&\n[&[PROBLEM,\n\"fn f() -> Result<Int, Problem> {\\n  Ok(read()?)\\n}\\n\"].concat(),])"
+---
+error[E0321]: this `?` would return a String as the error, but it has to be a Problem
+
+  test.nwa:5:12
+
+  4 | fn f() -> Result<Int, Problem> {
+    |           -------------------- `f` says it returns a Result<Int, Problem>
+  5 |   Ok(read()?)
+    |            ^ the error here is a String
+
+  help: turn one error into the other: `value.map_err(fn(error) { ... })?`
