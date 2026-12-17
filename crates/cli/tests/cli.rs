@@ -194,3 +194,55 @@ fn run_needs_a_file() {
     assert_eq!(nawia(&["run"]).status.code(), Some(2));
     assert_eq!(nawia(&["run", "missing.nwa"]).status.code(), Some(2));
 }
+
+#[test]
+fn build_writes_a_module() {
+    let path = file("build_good", b"fn main() { print(1 + 2) }\n");
+    let wanted = path.replace(".nwa", ".wasm");
+    let _ = std::fs::remove_file(&wanted);
+    let out = nawia(&["build", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+    let module = std::fs::read(&wanted).expect("a file next to the program");
+    assert!(module.starts_with(b"\0asm"));
+
+    let other = path.replace("test.nwa", "other.wasm");
+    assert_eq!(
+        nawia(&["build", "-o", &other, &path]).status.code(),
+        Some(0)
+    );
+    assert_eq!(std::fs::read(&other).expect("the other file"), module);
+}
+
+#[test]
+fn build_says_what_is_missing() {
+    let path = file("build_missing", b"fn main() { print(\"hi\") }\n");
+    let out = nawia(&["build", &path]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0501]"));
+    assert!(!std::path::Path::new(&path.replace(".nwa", ".wasm")).exists());
+}
+
+#[test]
+fn build_needs_good_arguments() {
+    let path = file("build_arguments", b"fn main() { }\n");
+    for (args, message) in [
+        (&["build"][..], "needs one file"),
+        (&["build", &path, &path], "needs one file"),
+        (&["build", &path, "-o"], "`-o` needs the name of a file"),
+        (&["build", &path, "-O2"], "doesn't know `-O2`"),
+        (&["build", &path, "-o", &path], "would be lost"),
+        (
+            &["build", &path, "-o", "no/such/folder/x.wasm"],
+            "can't write",
+        ),
+        (&["build", "missing.nwa"], "there is no file"),
+    ] {
+        let out = nawia(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(message), "{args:?}: {err}");
+    }
+    let source = std::fs::read(&path).expect("the program is still there");
+    assert_eq!(source, b"fn main() { }\n");
+}

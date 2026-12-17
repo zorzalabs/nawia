@@ -1,5 +1,6 @@
 //! The `nawia` command.
 
+mod build;
 mod debug;
 mod output;
 mod repl;
@@ -16,12 +17,14 @@ const HELP: &str = "\
 Nawia. Where your bugs go to die.
 
 Usage: nawia run FILE
+       nawia build FILE [-o OUT]
        nawia repl
        nawia check FILE
        nawia [OPTION]
 
 Commands:
   run FILE       Run a program
+  build FILE     Compile a program to WebAssembly
   repl           Type code and see at once what it does
   check FILE     Look for mistakes in a program, without running it
 
@@ -29,7 +32,8 @@ Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage. Maps and parts of the library are still missing.
+Nawia is at an early stage. Maps and parts of the library are still missing,
+and `build` can compile only numbers, functions, `if` and loops.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
@@ -64,6 +68,7 @@ fn command() -> ExitCode {
         ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
         ["run", _] => return run::run(&args[1]),
         ["run", ..] => return fail("`run` needs one file\n\nhelp: nawia run FILE"),
+        ["build", ..] => return build::build(&args[1..]),
         ["repl"] => return repl::repl(),
         ["repl", ..] => {
             return fail("`repl` takes no file\n\nhelp: to run a file, write `nawia run FILE`");

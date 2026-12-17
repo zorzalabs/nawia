@@ -581,6 +581,7 @@ dependencies = [
 name = "nawia"
 version = "0.1.0"
 dependencies = [
+ "nawia-codegen",
  "nawia-diagnostics",
  "nawia-interp",
  "nawia-syntax",

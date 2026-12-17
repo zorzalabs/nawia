@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+nawia-codegen = { version = "0.1.0", path = "../codegen" }
 nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
 nawia-interp = { version = "0.1.0", path = "../interp" }
 nawia-syntax = { version = "0.1.0", path = "../syntax" }
