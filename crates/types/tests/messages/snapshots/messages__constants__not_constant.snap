@@ -1,0 +1,57 @@
+---
+source: crates/types/tests/messages/constants.rs
+expression: "crate ::\nshow(&\n[\"let a = print(1)\\n\", \"let a = 1\\nlet b = \\\"a is {a}\\\"\\n\",\n\"fn f() -> Int { 1 }\\nlet g = f\\n\", \"let a = if true { 1 } else { 2 }\\n\",])"
+---
+error[E0210]: a call can't be in a constant
+
+  test.nwa:1:9
+
+  1 | let a = print(1)
+    |         ^^^^^^^^ this has to be a fixed value
+
+  A `let` outside of functions is a constant. It can have fixed values,
+  operators on them, and other constants.
+
+  help: move the `let` into the function that needs it, or write a function
+
+----------
+
+error[E0210]: a text with values in it can't be in a constant
+
+  test.nwa:2:9
+
+  2 | let b = "a is {a}"
+    |         ^^^^^^^^^^ this has to be a fixed value
+
+  A `let` outside of functions is a constant. It can have fixed values,
+  operators on them, and other constants.
+
+  help: move the `let` into the function that needs it, or write a function
+
+----------
+
+error[E0210]: a function can't be in a constant
+
+  test.nwa:2:9
+
+  2 | let g = f
+    |         ^ this has to be a fixed value
+
+  A `let` outside of functions is a constant. It can have fixed values,
+  operators on them, and other constants.
+
+  help: move the `let` into the function that needs it, or write a function
+
+----------
+
+error[E0210]: this can't be in a constant
+
+  test.nwa:1:9
+
+  1 | let a = if true { 1 } else { 2 }
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^ this has to be a fixed value
+
+  A `let` outside of functions is a constant. It can have fixed values,
+  operators on them, and other constants.
+
+  help: move the `let` into the function that needs it, or write a function

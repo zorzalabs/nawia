@@ -1,0 +1,100 @@
+---
+source: crates/types/tests/messages/constants.rs
+expression: "crate ::\nshow(&\n[\"let a: String = 1 + 1\\n\", \"let a = 1\\nlet b = a + 1.5\\n\",\n\"let a = 1\\nfn f() -> String { a }\\n\", \"let a = 1\\nfn f() { a = 2 }\\n\",\n\"let a = 1\\nfn f() { a(2) }\\n\", \"let a = 1\\nlet a = 2\\n\",\n\"fn a() { }\\nlet a = 2\\n\", \"let empty = []\\n\",])"
+---
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:1:17
+
+  1 | let a: String = 1 + 1
+    |        ------   ^^^^^ this is an Int
+    |        |
+    |        the type String is written here
+
+----------
+
+error[E0303]: `+` doesn't work on an Int and a Float
+
+  test.nwa:2:11
+
+  2 | let b = a + 1.5
+    |         - ^ --- this is a Float
+    |         |
+    |         this is an Int
+
+  Types never convert by themselves, not even numbers.
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:20
+
+  2 | fn f() -> String { a }
+    |           ------   ^ this is an Int
+    |           |
+    |           `f` says it returns a String
+
+  help: turn it into text
+
+  2 | fn f() -> String { a.to_string() }
+    |                     ~~~~~~~~~~~~
+
+----------
+
+error[E0207]: `a` can't change, because it is declared outside of functions
+
+  test.nwa:2:10
+
+  2 | fn f() { a = 2 }
+    |          ^ this would change it
+
+  help: variables that change live inside of functions
+
+----------
+
+error[E0307]: this can't be called, because it is an Int
+
+  test.nwa:2:10
+
+  2 | fn f() { a(2) }
+    |          ^ this is not a function
+
+----------
+
+error[E0204]: there are two constants called `a`
+
+  test.nwa:2:5
+
+  1 | let a = 1
+    |     - the first one is here
+  2 | let a = 2
+    |     ^ this name is already taken
+
+  help: give one of them another name
+
+----------
+
+error[E0204]: there are two declarations called `a`
+
+  test.nwa:2:5
+
+  1 | fn a() { }
+    |    - the first one is here
+  2 | let a = 2
+    |     ^ this name is already taken
+
+  help: give one of them another name
+
+----------
+
+error[E0302]: what does this array hold?
+
+  test.nwa:1:13
+
+  1 | let empty = []
+    |             ^^ the type of its items is not clear
+
+  Nothing in the code around it decides that.
+
+  help: write the type, for example like this: `let names: Array<String> = []`

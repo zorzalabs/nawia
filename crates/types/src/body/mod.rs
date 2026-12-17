@@ -36,7 +36,7 @@ use crate::built_in::Needs;
 use crate::declarations::Globals;
 use crate::infer::Unknowns;
 use crate::reports::Reports;
-use crate::{FunctionId, LocalId, Options, Type, tree};
+use crate::{ConstantId, FunctionId, LocalId, Options, Type, tree};
 
 /// The type that the context needs, and why.
 #[derive(Debug, Clone)]
@@ -258,6 +258,28 @@ impl<'a> Body<'a> {
             body,
         };
         (function, self.reports)
+    }
+
+    /// Checks a constant, and gives back its value, its type and all messages
+    /// so far. The type is `Error` if there is a mistake.
+    pub fn constant(mut self, id: ConstantId, item: &ast::Constant) -> (tree::Expr, Reports) {
+        let info = &self.globals.constants[id.0];
+        let want = info.ty_span.map(|span| Want {
+            ty: info.ty.clone(),
+            why: Why::new(
+                span,
+                format!("the type {} is written here", self.globals.show(&info.ty)),
+            ),
+        });
+        let mut value = self.expr(&item.value, want.as_ref());
+        self.check_later();
+        self.finish_expr(&mut value);
+        (value, self.reports)
+    }
+
+    /// Whether this is the value of a constant, where nothing can be called.
+    fn is_in_constant(&self) -> bool {
+        self.frames.is_empty()
     }
 
     /// Whether this function has a mistake that could be the cause of others.

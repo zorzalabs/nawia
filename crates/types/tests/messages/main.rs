@@ -21,6 +21,7 @@ macro_rules! body {
 
 mod calls;
 mod closures;
+mod constants;
 mod control;
 mod declarations;
 mod docs;

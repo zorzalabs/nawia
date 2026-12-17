@@ -777,6 +777,19 @@ fn main() {
 }
 ```
 
+### E0210: a constant without a fixed value
+
+A `let` outside of functions is a constant. Its value has to be known before the program runs. So it can have fixed values, operators on them and other constants, but no calls. It also can't need its own value, not even through other constants.
+
+```nawia
+let start = "Nawia".length()
+```
+
+```nawia
+let seconds = 60
+let hour = 60 * seconds
+```
+
 ### E0211: a struct that contains itself
 
 To build such a struct, you would first need another one, and so on without an end. With an `Option`, an `Array` or an enum in between, it can stop somewhere.
@@ -796,6 +809,20 @@ struct Person {
 ```
 
 ## Types
+
+### E0212: a constant that can't be worked out
+
+It divides by zero, or the result is too big for an Int.
+
+```nawia
+let parts = 0
+let size = 100 / parts
+```
+
+```nawia
+let parts = 4
+let size = 100 / parts
+```
 
 ### E0301: wrong type
 

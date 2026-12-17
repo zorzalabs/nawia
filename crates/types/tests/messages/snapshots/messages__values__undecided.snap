@@ -9,6 +9,6 @@ error[E0302]: what does this array hold?
   2 |   let xs = []
     |            ^^ the type of its items is not clear
 
-  Nothing in this function decides it.
+  Nothing in the code around it decides that.
 
   help: write the type, for example like this: `let names: Array<String> = []`

@@ -13,7 +13,9 @@ pub const CHECKER_CODES: &[&str] = &[
     HIDDEN,
     CANT_CHANGE,
     OUTSIDE_OF_LOOP,
+    NOT_CONSTANT,
     CONTAINS_ITSELF,
+    BAD_NUMBER,
     MISMATCH,
     UNDECIDED,
     OPERATOR,
@@ -54,7 +56,9 @@ const SEVERAL_VARIANTS: &str = "E0205";
 const HIDDEN: &str = "E0206";
 const CANT_CHANGE: &str = "E0207";
 const OUTSIDE_OF_LOOP: &str = "E0208";
+const NOT_CONSTANT: &str = "E0210";
 const CONTAINS_ITSELF: &str = "E0211";
+const BAD_NUMBER: &str = "E0212";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
@@ -270,7 +274,7 @@ pub(crate) fn endless_type(span: Span) -> Diagnostic {
 
 fn unknown_part(span: Span, title: &str, label: &str, example: &str) -> Diagnostic {
     Diagnostic::error(UNDECIDED, title, span, label)
-        .with_explanation("Nothing in this function decides it.")
+        .with_explanation("Nothing in the code around it decides that.")
         .with_help(format!(
             "write the type, for example like this: `{example}`"
         ))
@@ -1038,4 +1042,64 @@ pub(crate) fn unreachable(span: Span, end: Span) -> Diagnostic {
         "the program never gets here",
     )
     .with_label(end, "because this never goes on to the next line")
+}
+
+// Constants.
+
+pub(crate) fn not_constant(what: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        NOT_CONSTANT,
+        format!("{what} can't be in a constant"),
+        span,
+        "this has to be a fixed value",
+    )
+    .with_explanation(
+        "A `let` outside of functions is a constant. It can have fixed values, operators on them, \
+         and other constants.",
+    )
+    .with_help("move the `let` into the function that needs it, or write a function")
+}
+
+/// Each step is a constant, and where the one before it uses it.
+pub(crate) fn constant_circle(steps: &[(&str, Span)]) -> Diagnostic {
+    let (name, span) = steps[steps.len() - 1];
+    let mut error = Diagnostic::error(
+        NOT_CONSTANT,
+        format!("the constant `{name}` needs its own value"),
+        span,
+        match steps.len() {
+            1 => format!("this is `{name}` again"),
+            _ => format!("and this needs `{name}` again"),
+        },
+    );
+    for &(inner, span) in &steps[..steps.len() - 1] {
+        error = error.with_label(span, format!("this needs `{inner}`"));
+    }
+    error
+        .with_explanation("To work it out, you would first need to know it.")
+        .with_help("write a fixed value for one of them")
+}
+
+pub(crate) fn constant_by_zero(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        BAD_NUMBER,
+        "this constant divides by zero",
+        span,
+        "there is no such number",
+    )
+}
+
+pub(crate) fn constant_too_big(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        BAD_NUMBER,
+        "this number doesn't fit into an Int",
+        span,
+        "the result is too far from zero",
+    )
+    .with_explanation(format!(
+        "An Int holds whole numbers from {} to {}.",
+        i64::MIN,
+        i64::MAX
+    ))
+    .with_help("a Float can hold bigger numbers, but not all of them exactly")
 }

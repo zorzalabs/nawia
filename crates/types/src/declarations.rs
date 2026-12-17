@@ -11,7 +11,7 @@ use crate::reports::Reports;
 use crate::similar::similar;
 use crate::tree::{Enum, Field, Struct, Variant};
 use crate::types::BUILT_IN;
-use crate::{EnumId, FunctionId, StructId, Type, errors};
+use crate::{ConstantId, EnumId, FunctionId, StructId, Type, errors};
 
 /// What a name of a type stands for, if the program declares it.
 #[derive(Debug, Clone, Copy)]
@@ -24,6 +24,18 @@ pub(crate) enum Declared {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
     Function(FunctionId),
+    Constant(ConstantId),
+}
+
+/// What other code needs to know about a constant.
+#[derive(Debug)]
+pub(crate) struct ConstantInfo {
+    pub name: String,
+    pub span: Span,
+    /// `Error` until its value is checked, if no type is written.
+    pub ty: Type,
+    /// Where the type is written.
+    pub ty_span: Option<Span>,
 }
 
 /// What other code needs to know about a function.
@@ -72,6 +84,7 @@ pub(crate) struct Globals {
     /// For each name of a variant, all variants that are called like that.
     pub variants: HashMap<String, Vec<VariantRef>>,
     pub functions: Vec<Signature>,
+    pub constants: Vec<ConstantInfo>,
     pub values: HashMap<String, Value>,
     types: HashMap<String, Declared>,
     /// Types whose declaration is broken in a way that makes their uses look
@@ -170,7 +183,19 @@ impl Globals {
                     globals.functions.push(signature);
                     globals.declare_value(source, &item.name, Value::Function(id), reports);
                 }
-                ast::ItemKind::Constant(_) => {}
+                ast::ItemKind::Constant(item) => {
+                    let id = ConstantId(globals.constants.len());
+                    globals.constants.push(ConstantInfo {
+                        name: item.name.text.clone(),
+                        span: item.name.span,
+                        ty: match &item.ty {
+                            Some(ty) => globals.read_type(ty, reports),
+                            None => Type::Error,
+                        },
+                        ty_span: item.ty.as_ref().map(|ty| ty.span),
+                    });
+                    globals.declare_value(source, &item.name, Value::Constant(id), reports);
+                }
             }
         }
         globals.find_endless_structs(&fields_of, reports);
@@ -289,9 +314,17 @@ impl Globals {
                 .insert(written.to_string(), name.text.clone());
         }
         if let Some(first) = self.values.get(&name.text) {
-            let Value::Function(id) = first;
-            let first = self.functions[id.0].span;
-            let error = errors::declared_twice("functions", &name.text, name.span, first);
+            let (what, first) = match (*first, value) {
+                (Value::Function(id), Value::Function(_)) => {
+                    ("functions", self.functions[id.0].span)
+                }
+                (Value::Constant(id), Value::Constant(_)) => {
+                    ("constants", self.constants[id.0].span)
+                }
+                (Value::Function(id), _) => ("declarations", self.functions[id.0].span),
+                (Value::Constant(id), _) => ("declarations", self.constants[id.0].span),
+            };
+            let error = errors::declared_twice(what, &name.text, name.span, first);
             return reports.add(error);
         }
         self.values.insert(name.text.clone(), value);
@@ -438,6 +471,17 @@ impl Globals {
             (_, true) => format!("an {name}"),
             (_, false) => format!("a {name}"),
         }
+    }
+
+    pub fn function_called(&self, name: &str) -> Option<FunctionId> {
+        match self.values.get(name) {
+            Some(Value::Function(id)) => Some(*id),
+            _ => None,
+        }
+    }
+
+    pub fn is_constant(&self, name: &str) -> bool {
+        matches!(self.values.get(name), Some(Value::Constant(_)))
     }
 
     pub fn type_called(&self, name: &str) -> Option<Declared> {

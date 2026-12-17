@@ -7,7 +7,6 @@ use super::calls::Callee;
 use super::operators::works_on;
 use super::{Body, Later, Want, Why};
 use crate::built_in::{BuiltIn, MethodInfo, Needs, methods_of};
-use crate::declarations::Value;
 use crate::infer::Origin;
 use crate::similar::similar;
 use crate::tree::{Expr, ExprKind, Place, Step, StepKind};
@@ -67,7 +66,7 @@ impl Body<'_> {
         if let Some(id) = self.function_for(&name.text, &ty) {
             return self.call_function_on(id, base, args, span);
         }
-        let is_hidden = self.globals.values.contains_key(&name.text);
+        let is_hidden = self.globals.function_called(&name.text).is_some();
         if let Some(function) = BuiltIn::called(&name.text).filter(|_| !is_hidden) {
             return self.call_built_in(function, Some(base), args, name.span, span);
         }
@@ -78,7 +77,7 @@ impl Body<'_> {
     /// The function of the program with this name, if its first parameter
     /// takes a value of this type.
     fn function_for(&self, name: &str, ty: &Type) -> Option<FunctionId> {
-        let &Value::Function(id) = self.globals.values.get(name)?;
+        let id = self.globals.function_called(name)?;
         let first = self.globals.functions[id.0].params.first()?;
         self.unknowns.could_be(ty, &first.ty).then_some(id)
     }
@@ -473,7 +472,7 @@ impl Body<'_> {
                 name.text,
                 self.code(base.span)
             ));
-        } else if let Some(Value::Function(id)) = globals.values.get(&name.text) {
+        } else if let Some(id) = globals.function_called(&name.text) {
             let function = &globals.functions[id.0];
             if let Some(first) = function.params.first() {
                 let one = globals.one(&first.ty);

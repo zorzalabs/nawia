@@ -59,11 +59,19 @@ impl Body<'_> {
             self.variables[id.0].is_used = true;
             (ExprKind::Local(id), self.variables[id.0].ty.clone())
         } else if let Some(value) = self.globals.values.get(name) {
-            let Value::Function(id) = *value;
-            let signature = &self.globals.functions[id.0];
-            let params = signature.params.iter().map(|param| param.ty.clone());
-            let ty = Type::Function(params.collect(), Box::new(signature.result.clone()));
-            (ExprKind::Function(id), ty)
+            match *value {
+                Value::Function(id) => {
+                    let signature = &self.globals.functions[id.0];
+                    let params = signature.params.iter().map(|param| param.ty.clone());
+                    let result = Box::new(signature.result.clone());
+                    let ty = Type::Function(params.collect(), result);
+                    (ExprKind::Function(id), ty)
+                }
+                Value::Constant(id) => {
+                    let ty = self.globals.constants[id.0].ty.clone();
+                    (ExprKind::Constant(id), ty)
+                }
+            }
         } else if let Some(function) = BuiltIn::called(name) {
             return self.built_in_value(function, span);
         } else if name == "pi" {

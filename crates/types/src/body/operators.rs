@@ -211,6 +211,7 @@ impl Body<'_> {
         };
         if let Some((side, method, message)) = fix
             && let Some(value) = side.value
+            && !self.is_in_constant()
         {
             error = error.with_fix(message, self.call_after(value, method));
         }

@@ -111,7 +111,7 @@ impl Body<'_> {
         }
     }
 
-    fn finish_expr(&mut self, expr: &mut Expr) {
+    pub(super) fn finish_expr(&mut self, expr: &mut Expr) {
         self.finish_type(&mut expr.ty, expr.span);
         match &mut expr.kind {
             ExprKind::Int(_)

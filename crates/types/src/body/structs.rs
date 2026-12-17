@@ -148,7 +148,7 @@ impl Body<'_> {
         let of = self.unknowns.fill(&of);
         let mut error = errors::unknown_field(&self.globals.show(&of), &name.text, name.span);
         let is_function = matches!(of, Type::Struct(_) | Type::Enum(_))
-            && self.globals.values.contains_key(&name.text);
+            && self.globals.function_called(&name.text).is_some();
         if methods_of(&of).any(|info| info.name == name.text) || is_function {
             let end = Span::at(name.span.end);
             error = error.with_fix("to call a function, add `( )`", vec![Edit::new(end, "()")]);

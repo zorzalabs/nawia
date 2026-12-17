@@ -57,7 +57,11 @@ impl Body<'_> {
         if want.why.span.is_none() {
             error = error.with_explanation(want.why.text.as_str());
         }
-        if can_convert && let Some((message, edits)) = self.conversion(value, &found, &wanted) {
+        let is_call = |edit: &Edit| edit.replacement.ends_with("()");
+        if can_convert
+            && let Some((message, edits)) = self.conversion(value, &found, &wanted)
+            && !(self.is_in_constant() && edits.iter().any(is_call))
+        {
             error = error.with_fix(message, edits);
         }
         self.reports.add(error);

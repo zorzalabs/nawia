@@ -179,7 +179,7 @@ fn gcd(a: Int, b: Int) -> Int {
 
 Parameters can't be assigned to.
 
-**Constants** are top level `let`s. Their value is a literal, or operators on literals and other constants.
+**Constants** are top level `let`s. Their value is a literal, or operators on literals and other constants. Arrays, structs and variants of such values are fine too. Calls, functions and text with `{...}` in it are not. The compiler works constants out, so one that overflows or divides by zero is an error.
 
 ```nawia
 let width = 40

@@ -1,0 +1,31 @@
+---
+source: crates/types/tests/messages/constants.rs
+expression: "crate ::\nshow(& [\"let a = a + 1\\n\", \"let a = b * 2\\nlet b = c + 1\\nlet c = [a]\\n\"])"
+---
+error[E0210]: the constant `a` needs its own value
+
+  test.nwa:1:9
+
+  1 | let a = a + 1
+    |         ^ this is `a` again
+
+  To work it out, you would first need to know it.
+
+  help: write a fixed value for one of them
+
+----------
+
+error[E0210]: the constant `a` needs its own value
+
+  test.nwa:3:10
+
+  1 | let a = b * 2
+    |         - this needs `b`
+  2 | let b = c + 1
+    |         - this needs `c`
+  3 | let c = [a]
+    |          ^ and this needs `a` again
+
+  To work it out, you would first need to know it.
+
+  help: write a fixed value for one of them

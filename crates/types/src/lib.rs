@@ -2,6 +2,7 @@
 
 mod body;
 mod built_in;
+mod constants;
 mod declarations;
 mod errors;
 mod exhaustive;
@@ -13,10 +14,11 @@ mod types;
 
 use nawia_diagnostics::{Diagnostic, Severity};
 use nawia_syntax::Parsed;
-use nawia_syntax::ast::ItemKind;
+use nawia_syntax::ast::{self, ItemKind};
 
 use body::Body;
 pub use built_in::{BuiltIn, Method};
+use constants::Numbers;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
 use reports::Reports;
@@ -48,7 +50,25 @@ impl Default for Options {
 /// Checks a program. `parsed` is the tree of `source`.
 pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
     let mut reports = Reports::default();
-    let globals = Globals::collect(source, parsed, &mut reports);
+    let mut globals = Globals::collect(source, parsed, &mut reports);
+    let items: Vec<&ast::Constant> = (parsed.program.items.iter())
+        .filter_map(|item| match &item.kind {
+            ItemKind::Constant(item) => Some(item),
+            _ => None,
+        })
+        .collect();
+    let mut numbers = Numbers(vec![None; items.len()]);
+    let order = constants::order(&globals, &items, &mut reports);
+    for &id in &order {
+        let body = Body::new(&globals, source, options, reports);
+        let (value, after) = body.constant(id, items[id.0]);
+        reports = after;
+        numbers.0[id.0] = numbers.work_out(&value, &mut reports);
+        let info = &mut globals.constants[id.0];
+        if info.ty_span.is_none() {
+            info.ty = value.ty;
+        }
+    }
     let mut functions = Vec::new();
     for item in &parsed.program.items {
         if let ItemKind::Function(item) = &item.kind {

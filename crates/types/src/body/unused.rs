@@ -148,7 +148,7 @@ impl Body<'_> {
             ast::ExprKind::Call { callee, .. } => match &callee.kind {
                 ast::ExprKind::Field { base, name } => Some(match name.text.as_str() {
                     "map" => Guess::Each(name.span),
-                    _ if is_place(base) && !self.globals.values.contains_key(&name.text) => {
+                    _ if is_place(base) && self.globals.function_called(&name.text).is_none() => {
                         Guess::Change {
                             method: name.text.clone(),
                             receiver: self.code(base.span).to_string(),

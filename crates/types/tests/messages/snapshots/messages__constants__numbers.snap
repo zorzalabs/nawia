@@ -1,0 +1,23 @@
+---
+source: crates/types/tests/messages/constants.rs
+expression: "crate ::\nshow(&\n[\"let a = 9223372036854775807\\nlet b = a + 1\\n\",\n\"let a = 2 - 2\\nlet b = [1 % a]\\n\",])"
+---
+error[E0212]: this number doesn't fit into an Int
+
+  test.nwa:2:9
+
+  2 | let b = a + 1
+    |         ^^^^^ the result is too far from zero
+
+  An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.
+
+  help: a Float can hold bigger numbers, but not all of them exactly
+
+----------
+
+error[E0212]: this constant divides by zero
+
+  test.nwa:2:10
+
+  2 | let b = [1 % a]
+    |          ^^^^^ there is no such number

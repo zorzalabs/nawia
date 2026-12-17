@@ -5,7 +5,6 @@ use nawia_syntax::ast;
 
 use super::{Body, Want, Why};
 use crate::built_in::BuiltIn;
-use crate::declarations::Value;
 use crate::tree::{Expr, ExprKind};
 use crate::{FunctionId, Type, errors};
 
@@ -33,9 +32,11 @@ impl Body<'_> {
                 let callee = (enum_name.as_ref(), name, callee.span);
                 self.variant_call(callee, args, want, span)
             }
-            ast::ExprKind::Name(name) if self.find_variable(name).is_none() => {
-                match self.globals.values.get(name) {
-                    Some(&Value::Function(id)) => self.call_function(id, args, span),
+            ast::ExprKind::Name(name)
+                if self.find_variable(name).is_none() && !self.globals.is_constant(name) =>
+            {
+                match self.globals.function_called(name) {
+                    Some(id) => self.call_function(id, args, span),
                     None => {
                         if let Some(function) = BuiltIn::called(name) {
                             return self.call_built_in(function, None, args, callee.span, span);
@@ -121,7 +122,7 @@ impl Body<'_> {
                     if let ExprKind::Local(id) = callee.kind {
                         let variable = &self.variables[id.0];
                         error = error.with_label(variable.span, "it is declared here");
-                        if let Some(Value::Function(_)) = self.globals.values.get(&variable.name) {
+                        if self.globals.function_called(&variable.name).is_some() {
                             error = error.with_explanation(format!(
                                 "There is also a function called `{0}`, but the variable hides \
                                  it. Give one of them another name.",
