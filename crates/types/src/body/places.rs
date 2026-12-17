@@ -133,6 +133,10 @@ impl Body<'_> {
 
     fn change_of_global(&mut self, name: &str, span: Span) {
         let is_known = self.globals.values.contains_key(name) || BuiltIn::called(name).is_some();
+        if self.globals.is_session && self.globals.is_constant(name) {
+            let error = errors::change_of_session_let(name, span);
+            return self.reports.join(name, error);
+        }
         match is_known {
             true => self
                 .reports

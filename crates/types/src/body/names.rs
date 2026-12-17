@@ -103,6 +103,11 @@ impl Body<'_> {
         let names = (locals.chain(globals.values.keys())).map(String::as_str);
         let names = names.chain(BuiltIn::NAMES.iter().copied()).chain(["pi"]);
         let error = errors::unknown_name(span, name);
+        if globals.session_variables.contains(name) {
+            return self
+                .reports
+                .join(name, errors::session_variable(error, name));
+        }
         let error = match foreign_value(name)
             .or(variant)
             .or_else(|| similar(name, names))

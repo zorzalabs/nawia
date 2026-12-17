@@ -27,7 +27,7 @@ impl Body<'_> {
             .collect()
     }
 
-    fn finish_type(&mut self, ty: &mut Type, span: Span) {
+    pub(super) fn finish_type(&mut self, ty: &mut Type, span: Span) {
         // Numbers and the like are the most common, and have nothing to fill.
         if !matches!(ty, Type::Unknown(_)) && ty.parts().is_empty() {
             return;

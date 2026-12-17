@@ -1,0 +1,68 @@
+---
+source: crates/types/tests/session.rs
+expression: "shown.join(\"\\n----------\\n\\n\")"
+---
+error[E0207]: `name` can't change, because it was declared with `let`
+
+  repl:4:1
+
+  4 | name = "b"
+    | ^^^^ this would change it
+
+  help: declare it again as a variable: `var name = ...`
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  repl:4:3
+
+  3 | fn f(n: Int) { print(n) }
+    |         --- `f` takes an Int here
+  4 | f(name)
+    |   ^^^^ this is a String
+
+  help: `parse_int` reads a number from text. It gives an `Option`, because
+  the text could be something else
+
+----------
+
+error[E0201]: there is nothing called `count` here
+
+  repl:4:17
+
+  4 | fn g() -> Int { count }
+    |                 ^^^^^ not a known name
+
+  There is a `var` called `count`, but a function can't see variables outside
+  of it. It sees only what is declared with `let`.
+
+  help: give the function a parameter for it
+
+----------
+
+error[E0103]: this `[` is never closed
+
+  repl:4:9
+
+  4 | let x = [
+    |         ^ it is opened here
+
+  help: add the missing `]`
+
+  4 | let x = []
+    |          ~
+
+----------
+
+error[E0201]: there is nothing called `nme` here
+
+  repl:4:1
+
+  4 | nme
+    | ^^^ not a known name
+
+  help: did you mean `name`?
+
+  4 | name
+    | ~~~~

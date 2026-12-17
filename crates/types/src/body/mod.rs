@@ -21,6 +21,7 @@ mod names;
 mod operators;
 mod places;
 mod question;
+mod session;
 mod statements;
 mod structs;
 mod unused;
@@ -94,7 +95,7 @@ enum Later {
 
 /// A local variable while its function is checked.
 #[derive(Debug, Clone)]
-struct Variable {
+pub(crate) struct Variable {
     name: String,
     span: Span,
     ty: Type,

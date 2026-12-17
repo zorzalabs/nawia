@@ -9,6 +9,7 @@ mod errors;
 mod exhaustive;
 mod infer;
 mod reports;
+mod session;
 mod similar;
 pub mod tree;
 mod types;
@@ -23,6 +24,7 @@ use constants::Numbers;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
 use reports::Reports;
+pub use session::{Added, Code, Session};
 use tree::{Constant, Expr, Program};
 pub use types::{ConstantId, EnumId, FunctionId, LocalId, StructId, Type, UnknownId};
 
@@ -57,7 +59,9 @@ impl Default for Options {
 /// Checks a program. `parsed` is the tree of `source`.
 pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
     let mut reports = Reports::default();
-    let mut globals = Globals::collect(source, parsed, &mut reports);
+    let mut globals = Globals::new();
+    let found = &parsed.diagnostics;
+    globals.collect(source, &parsed.program, found, &mut reports);
     let items: Vec<&ast::Constant> = (parsed.program.items.iter())
         .filter_map(|item| match &item.kind {
             ItemKind::Constant(item) => Some(item),
@@ -93,16 +97,7 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
     if options.needs_main && main.is_none() && !has_errors {
         entry::report_missing(&globals, source, &mut reports);
     }
-    let mut diagnostics = parsed.diagnostics.clone();
-    diagnostics.append(&mut reports.list);
-    // Warnings are not urgent while there are errors, and a broken program
-    // gives wrong ones.
-    let is_error = |diagnostic: &Diagnostic| diagnostic.severity == Severity::Error;
-    let has_errors = diagnostics.iter().any(is_error);
-    if has_errors {
-        diagnostics.retain(is_error);
-    }
-    diagnostics.sort_by_key(|diagnostic| diagnostic.main.span.start);
+    let (diagnostics, has_errors) = join(parsed.diagnostics.clone(), reports);
     let constants = (globals.constants.into_iter().zip(values)).map(|(info, value)| {
         Some(Constant {
             name: info.name,
@@ -126,4 +121,18 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
         diagnostics,
         program,
     }
+}
+
+/// All messages in the order of the file, and whether there are errors.
+fn join(mut diagnostics: Vec<Diagnostic>, mut reports: Reports) -> (Vec<Diagnostic>, bool) {
+    diagnostics.append(&mut reports.list);
+    // Warnings are not urgent while there are errors, and a broken program
+    // gives wrong ones.
+    let is_error = |diagnostic: &Diagnostic| diagnostic.severity == Severity::Error;
+    let has_errors = diagnostics.iter().any(is_error);
+    if has_errors {
+        diagnostics.retain(is_error);
+    }
+    diagnostics.sort_by_key(|diagnostic| diagnostic.main.span.start);
+    (diagnostics, has_errors)
 }

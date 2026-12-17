@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use nawia_diagnostics::{Edit, Span};
-use nawia_syntax::{Parsed, ast};
+use nawia_diagnostics::{Diagnostic, Edit, Span};
+use nawia_syntax::ast;
 
 use crate::built_in::methods_of;
 use crate::reports::Reports;
@@ -31,7 +31,7 @@ pub(crate) enum Value {
 }
 
 /// What other code needs to know about a constant.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct ConstantInfo {
     pub name: String,
     pub span: Span,
@@ -42,7 +42,7 @@ pub(crate) struct ConstantInfo {
 }
 
 /// What other code needs to know about a function.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Signature {
     pub name: String,
     pub span: Span,
@@ -53,7 +53,7 @@ pub(crate) struct Signature {
     pub result_span: Option<Span>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Param {
     pub name: String,
     pub span: Span,
@@ -78,7 +78,7 @@ pub(crate) struct VariantRef {
 }
 
 /// Everything that is declared outside of functions.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Globals {
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
@@ -103,6 +103,13 @@ pub(crate) struct Globals {
     /// Whether the parser found mistakes. Then a part of the program may be
     /// missing, and it is better not to complain about what isn't there.
     pub is_incomplete: bool,
+    /// In an interactive session, how many functions there were before the
+    /// current input. Their `to_string`s can be replaced.
+    old_functions: usize,
+    /// Whether the code comes from an interactive session.
+    pub is_session: bool,
+    /// In an interactive session, the `var`s outside of functions.
+    pub session_variables: HashSet<String>,
 }
 
 /// The words in a piece of code.
@@ -114,20 +121,38 @@ pub(crate) fn words(source: &str, span: Span) -> impl Iterator<Item = String> {
 }
 
 impl Globals {
-    /// Collects all declarations of a program.
-    pub fn collect(source: &str, parsed: &Parsed, reports: &mut Reports) -> Self {
-        let mut globals = Globals {
-            is_incomplete: !parsed.diagnostics.is_empty(),
-            ..Globals::default()
-        };
-        for diagnostic in &parsed.diagnostics {
+    /// What there is without any declarations.
+    pub fn new() -> Self {
+        let mut globals = Globals::default();
+        for owner in [Owner::Option, Owner::Result] {
+            globals.name_variants(owner);
+        }
+        globals
+    }
+
+    /// Adds all declarations of a program. `found` is what the parser has to
+    /// say about it.
+    pub fn collect(
+        &mut self,
+        source: &str,
+        program: &ast::Program,
+        found: &[Diagnostic],
+        reports: &mut Reports,
+    ) {
+        let globals = self;
+        globals.is_incomplete = !found.is_empty();
+        globals.old_functions = globals.functions.len();
+        let first_struct = globals.structs.len();
+        let mut structs = first_struct;
+        let mut enums = globals.enums.len();
+        for diagnostic in found {
             for label in [&diagnostic.main].into_iter().chain(&diagnostic.others) {
                 globals.lost.extend(words(source, label.span));
             }
         }
         // First only the names, because the types in a declaration can be
         // declared further down.
-        for item in &parsed.program.items {
+        for item in &program.items {
             let (name, declared) = match &item.kind {
                 ast::ItemKind::Struct(item) => {
                     globals.structs.push(Struct {
@@ -158,13 +183,8 @@ impl Globals {
             globals.declare_type(name, declared, reports);
         }
 
-        for owner in [Owner::Option, Owner::Result] {
-            globals.name_variants(owner);
-        }
-        let mut structs = 0;
-        let mut enums = 0;
         let mut fields_of = Vec::new();
-        for item in &parsed.program.items {
+        for item in &program.items {
             match &item.kind {
                 ast::ItemKind::Struct(item) => {
                     globals.structs[structs].fields = globals.fields(&item.fields, reports);
@@ -212,8 +232,20 @@ impl Globals {
                 }
             }
         }
-        globals.find_endless_structs(&fields_of, reports);
-        globals
+        globals.find_endless_structs(first_struct, &fields_of, reports);
+    }
+
+    /// Makes room for a new type with the same name. Values of the old one can
+    /// still be around, but code can't name it any more.
+    pub fn forget_type(&mut self, name: &str) -> bool {
+        let old = self.types.remove(name);
+        if let Some(Declared::Enum(id)) = old {
+            for same in self.variants.values_mut() {
+                same.retain(|variant| variant.owner != Owner::Enum(id));
+            }
+            self.variants.retain(|_, same| !same.is_empty());
+        }
+        old.is_some()
     }
 
     fn declare_type(&mut self, name: &ast::Name, declared: Declared, reports: &mut Reports) {
@@ -334,7 +366,8 @@ impl Globals {
                 return reports.add(errors::wrong_to_string(span, Some(&ty)));
             }
         }
-        if let Some(other) = self.own_to_string(&first.ty) {
+        let other = self.own_to_string(&first.ty);
+        if let Some(other) = other.filter(|other| other.0 >= self.old_functions) {
             let other = self.functions[other.0].span;
             return reports.add(errors::two_to_strings(signature.span, &ty, other));
         }
@@ -595,9 +628,18 @@ impl Globals {
     /// that it is still inside of, there is a circle. A list holds the way to
     /// the current struct, instead of recursion, because a program can have
     /// more structs in a row than fit on the call stack.
-    fn find_endless_structs(&self, fields_of: &[&[ast::Field]], reports: &mut Reports) {
+    ///
+    /// The structs before `first` are fine already. `fields_of` has only those
+    /// from there on.
+    fn find_endless_structs(
+        &self,
+        first: usize,
+        fields_of: &[&[ast::Field]],
+        reports: &mut Reports,
+    ) {
         let mut is_done = vec![false; self.structs.len()];
-        for start in 0..self.structs.len() {
+        is_done[..first].fill(true);
+        for start in first..self.structs.len() {
             // Each step is a struct and the number of its next field.
             let mut path = match is_done[start] {
                 true => continue,
@@ -623,7 +665,7 @@ impl Globals {
                                 unreachable!("the path goes only through fields with structs");
                             };
                             let name = self.structs[inner].name.as_str();
-                            (name, fields_of[step][next - 1].ty.span)
+                            (name, fields_of[step - first][next - 1].ty.span)
                         })
                         .collect();
                     reports.add(errors::contains_itself(&self.structs[inner].name, &steps));

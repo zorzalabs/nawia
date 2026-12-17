@@ -231,6 +231,16 @@ pub(crate) fn unknown_name(span: Span, name: &str) -> Diagnostic {
     )
 }
 
+/// A function uses a `var` that only the session around it has.
+pub(crate) fn session_variable(error: Diagnostic, name: &str) -> Diagnostic {
+    error
+        .with_explanation(format!(
+            "There is a `var` called `{name}`, but a function can't see variables outside of it. \
+             It sees only what is declared with `let`."
+        ))
+        .with_help("give the function a parameter for it")
+}
+
 pub(crate) fn did_you_mean(error: Diagnostic, span: Span, name: &str) -> Diagnostic {
     let message = format!("did you mean `{name}`?");
     error.with_fix(message, vec![Edit::new(span, name)])
@@ -356,6 +366,17 @@ pub(crate) fn change_of_param(name: &str, span: Span, declared: Span) -> Diagnos
     .with_explanation("A function never changes the values of its caller.")
     .with_help(format!(
         "change a copy, and return it if the caller needs it: `var new_{name} = {name}`"
+    ))
+}
+
+/// The same in an interactive session, where a `let` can be replaced.
+pub(crate) fn change_of_session_let(name: &str, span: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because it was declared with `let`"),
+    )
+    .with_help(format!(
+        "declare it again as a variable: `var {name} = ...`"
     ))
 }
 
