@@ -1,13 +1,14 @@
 //! Closures, and the variables that they use from outside.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, Name};
 
 use super::{Body, Frame, Variable, VariableKind, Want, Why};
 use crate::infer::Origin;
-use crate::tree::{Expr, ExprKind};
+use crate::tree::{Closure, Expr, ExprKind};
 use crate::{LocalId, Type, errors};
 
 impl Body<'_> {
@@ -121,11 +122,11 @@ impl Body<'_> {
         let frame = self.frames.pop().expect("it was added above");
 
         Expr {
-            kind: ExprKind::Closure {
+            kind: ExprKind::Closure(Rc::new(Closure {
                 params: locals,
                 captures: frame.captures,
                 body,
-            },
+            })),
             ty: match has_wrong_count || has_wrong_type {
                 true => Type::Error,
                 false => Type::Function(types, Box::new(result.ty)),

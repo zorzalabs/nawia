@@ -137,10 +137,10 @@ fn captured_variables_are_marked() {
     let StmtKind::Let { value, .. } = &function.body.statements[3].kind else {
         panic!("{function:?}");
     };
-    let ExprKind::Closure { captures, .. } = &value.kind else {
+    let ExprKind::Closure(closure) = &value.kind else {
         panic!("{value:?}");
     };
-    assert_eq!(captures.len(), 2);
+    assert_eq!(closure.captures.len(), 2);
 }
 
 #[test]

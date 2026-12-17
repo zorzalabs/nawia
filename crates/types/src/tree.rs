@@ -3,6 +3,8 @@
 //! Every name is resolved and every expression has its type, so a backend never
 //! has to look anything up or guess.
 
+use std::rc::Rc;
+
 use nawia_diagnostics::Span;
 pub use nawia_syntax::ast::BinaryOp;
 
@@ -370,21 +372,26 @@ pub enum ExprKind {
         arms: Vec<Arm>,
     },
     /// `fn(x) { x + 1 }`
-    Closure {
-        /// The parameters.
-        params: Vec<LocalId>,
-        /// The variables from outside that it uses, also if only a closure
-        /// inside of it uses them.
-        captures: Vec<LocalId>,
-        /// The code.
-        body: Block,
-    },
+    Closure(Rc<Closure>),
     /// `return` with a value, or with `()`.
     Return(Option<Box<Expr>>),
     /// `break`
     Break,
     /// `continue`
     Continue,
+}
+
+/// The code of a closure. It is shared, because a closure is a value that can
+/// live on after the code around it is done.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Closure {
+    /// The parameters.
+    pub params: Vec<LocalId>,
+    /// The variables from outside that it uses, also if only a closure inside
+    /// of it uses them.
+    pub captures: Vec<LocalId>,
+    /// The code.
+    pub body: Block,
 }
 
 /// One case of a `match`.

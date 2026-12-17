@@ -1,6 +1,8 @@
 //! The last step for a function: fills in the types that were worked out, and
 //! asks for those that nothing decided.
 
+use std::rc::Rc;
+
 use nawia_diagnostics::Span;
 
 use super::{Body, VariableKind};
@@ -173,9 +175,8 @@ impl Body<'_> {
                 self.finish_expr(base);
                 self.finish_expr(index);
             }
-            ExprKind::Block(block) | ExprKind::Closure { body: block, .. } => {
-                self.finish_block(block);
-            }
+            ExprKind::Block(block) => self.finish_block(block),
+            ExprKind::Closure(closure) => self.finish_block(&mut Rc::make_mut(closure).body),
             ExprKind::If {
                 condition,
                 then,
