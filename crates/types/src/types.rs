@@ -8,6 +8,18 @@ pub struct StructId(pub usize);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EnumId(pub usize);
 
+/// The number of a function in [`Program::functions`](crate::tree::Program).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FunctionId(pub usize);
+
+/// The number of a constant in [`Program::constants`](crate::tree::Program).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ConstantId(pub usize);
+
+/// The number of a variable in [`Function::locals`](crate::tree::Function).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LocalId(pub usize);
+
 /// The number of a type that isn't known yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UnknownId(pub(crate) usize);

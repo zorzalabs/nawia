@@ -13,7 +13,7 @@ use nawia_syntax::Parsed;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
 use reports::Reports;
-pub use types::{EnumId, StructId, Type, UnknownId};
+pub use types::{ConstantId, EnumId, FunctionId, LocalId, StructId, Type, UnknownId};
 
 /// What the checker found in a program.
 #[derive(Debug, Clone, PartialEq)]
