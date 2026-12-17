@@ -1,0 +1,66 @@
+// Enums with data, `match`, and functions that work on functions.
+
+struct Point { x: Float, y: Float }
+
+enum Shape {
+  Circle(Point, Float),
+  Rect(Point, Point),
+  Triangle(Point, Point, Point),
+}
+
+fn distance(a: Point, b: Point) -> Float {
+  let dx = b.x - a.x
+  let dy = b.y - a.y
+  (dx * dx + dy * dy).sqrt()
+}
+
+fn area(shape: Shape) -> Float {
+  match shape {
+    Circle(_, r) => pi * r * r,
+    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+    Triangle(a, b, c) => {
+      let twice = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+      max(twice, -twice) / 2.0
+    }
+  }
+}
+
+fn perimeter(shape: Shape) -> Float {
+  match shape {
+    Circle(_, r) => 2.0 * pi * r,
+    Rect(a, b) => 2.0 * (b.x - a.x + b.y - a.y),
+    Triangle(a, b, c) => distance(a, b) + distance(b, c) + distance(c, a),
+  }
+}
+
+fn name(shape: Shape) -> String {
+  match shape {
+    Circle(_, _) => "circle",
+    Rect(_, _) => "rectangle",
+    Triangle(_, _, _) => "triangle",
+  }
+}
+
+/// The shape for which `measure` gives the most.
+fn biggest(shapes: Array<Shape>, measure: fn(Shape) -> Float) -> Option<Shape> {
+  var best = shapes.first()?
+  for shape in shapes {
+    if measure(shape) > measure(best) { best = shape }
+  }
+  Some(best)
+}
+
+fn main() {
+  let zero = Point { x: 0.0, y: 0.0 }
+  let shapes = [
+    Circle(Point { x: 1.0, y: 1.0 }, 2.0),
+    Rect(zero, Point { x: 3.0, y: 4.5 }),
+    Triangle(zero, Point { x: 8.0, y: 0.0 }, Point { x: 0.0, y: 3.0 }),
+  ]
+  for shape in shapes {
+    print("{shape.name()}: area {shape.area()}, perimeter {shape.perimeter()}")
+  }
+  print("all areas: {shapes.map(area).fold(0.0, fn(sum, a) { sum + a })}")
+  print("biggest area: {biggest(shapes, area)}")
+  print("longest way around: {biggest(shapes, perimeter)}")
+}

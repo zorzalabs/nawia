@@ -1,0 +1,12 @@
+{"name": "Nawia", "tags": ["small", "typed"], "age": 0.5, "parent": null, "nested": {"deep": [[], [true, -1500.0]], "quote": "say \"hi\""}}
+name: Some("Nawia")
+deep: Some([[], [true, -1500.0]])
+color: None
+  <- a value is missing at position 0
+[1, 2  <- a `,` or `]` is missing at position 5
+[1 2]  <- a `,` or `]` is missing at position 3
+{"a" 1}  <- a `:` is missing at position 5
+"abc  <- this text never ends at position 0
+nul  <- this is not a value at position 0
+1.2.3  <- this is not a value at position 0
+true false  <- there is more behind the value at position 5

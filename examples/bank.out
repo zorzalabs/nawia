@@ -1,0 +1,7 @@
+at the start: [Account { owner: "Ala", balance: 100 }, Account { owner: "Olek", balance: 20 }]
+after a transfer: [Account { owner: "Ala", balance: 30 }, Account { owner: "Olek", balance: 90 }]
+it failed: Ala needs 40 more to pay 70
+it failed: -5 is not an amount that can be moved
+it failed: Ewa has no account
+at the end: [Account { owner: "Ala", balance: 30 }, Account { owner: "Olek", balance: 90 }]
+all together: 120

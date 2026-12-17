@@ -1,0 +1,89 @@
+// A bank account. Things that can go wrong are values of type `Result`, and
+// `?` passes them on.
+
+struct Account { owner: String, balance: Int }
+
+enum BankError {
+  NotEnough(Account, Int),
+  BadAmount(Int),
+  NoAccount(String),
+}
+
+fn to_string(error: BankError) -> String {
+  match error {
+    NotEnough(account, amount) => {
+      "{account.owner} needs {amount - account.balance} more to pay {amount}"
+    }
+    BadAmount(amount) => "{amount} is not an amount that can be moved",
+    NoAccount(owner) => "{owner} has no account",
+  }
+}
+
+fn deposit(account: Account, amount: Int) -> Result<Account, BankError> {
+  if amount <= 0 { return Err(BadAmount(amount)) }
+  var updated = account
+  updated.balance += amount
+  Ok(updated)
+}
+
+fn withdraw(account: Account, amount: Int) -> Result<Account, BankError> {
+  if amount <= 0 { return Err(BadAmount(amount)) }
+  if amount > account.balance { return Err(NotEnough(account, amount)) }
+  var updated = account
+  updated.balance -= amount
+  Ok(updated)
+}
+
+fn position(bank: Array<Account>, owner: String) -> Result<Int, BankError> {
+  for i in 0..bank.length() {
+    if bank[i].owner == owner { return Ok(i) }
+  }
+  Err(NoAccount(owner))
+}
+
+/// Gives back the bank after the transfer. If anything goes wrong on the way,
+/// the caller still has the old one, and no money is lost.
+fn transfer(
+  bank: Array<Account>,
+  from: String,
+  to: String,
+  amount: Int,
+) -> Result<Array<Account>, BankError> {
+  var updated = bank
+  let giver = position(updated, from)?
+  updated[giver] = updated[giver].withdraw(amount)?
+  let taker = position(updated, to)?
+  updated[taker] = updated[taker].deposit(amount)?
+  Ok(updated)
+}
+
+fn total(bank: Array<Account>) -> Int {
+  bank.fold(0, fn(sum, account) { sum + account.balance })
+}
+
+fn main() -> Result<Unit, BankError> {
+  var bank = [
+    Account { owner: "Ala", balance: 100 },
+    Account { owner: "Olek", balance: 20 },
+  ]
+  print("at the start: {bank}")
+
+  bank = transfer(bank, "Ala", "Olek", 70)?
+  print("after a transfer: {bank}")
+
+  let attempts = [
+    transfer(bank, "Ala", "Olek", 70),
+    transfer(bank, "Ala", "Olek", -5),
+    transfer(bank, "Olek", "Ewa", 10),
+  ]
+  for attempt in attempts {
+    match attempt {
+      Ok(after) => print("it worked: {after}"),
+      Err(error) => print("it failed: {error}"),
+    }
+  }
+
+  print("at the end: {bank}")
+  print("all together: {total(bank)}")
+  Ok(())
+}

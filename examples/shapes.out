@@ -1,0 +1,6 @@
+circle: area 12.566370614359172, perimeter 12.566370614359172
+rectangle: area 13.5, perimeter 15.0
+triangle: area 12.0, perimeter 19.544003745317532
+all areas: 38.06637061435917
+biggest area: Some(Rect(Point { x: 0.0, y: 0.0 }, Point { x: 3.0, y: 4.5 }))
+longest way around: Some(Triangle(Point { x: 0.0, y: 0.0 }, Point { x: 8.0, y: 0.0 }, Point { x: 0.0, y: 3.0 }))

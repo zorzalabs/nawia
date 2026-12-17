@@ -1,0 +1,19 @@
+// The classic: count, but say "Fizz" for 3, "Buzz" for 5, and both for both.
+
+fn fizzbuzz(n: Int) -> String {
+  if n % 15 == 0 {
+    "FizzBuzz"
+  } else if n % 5 == 0 {
+    "Buzz"
+  } else if n % 3 == 0 {
+    "Fizz"
+  } else {
+    n.to_string()
+  }
+}
+
+fn main() {
+  for n in 1..=20 {
+    print(fizzbuzz(n))
+  }
+}

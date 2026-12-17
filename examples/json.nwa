@@ -1,0 +1,199 @@
+// A small JSON parser. Every function takes the place where it starts to read,
+// and gives back what it read together with the place behind it.
+
+struct Field { key: String, value: Json }
+
+enum Json {
+  Null,
+  Boolean(Bool),
+  Number(Float),
+  Text(String),
+  List(Array<Json>),
+  Object(Array<Field>),
+}
+
+struct Problem { message: String, at: Int }
+
+/// A value, and the position of the first character behind it.
+struct Step { value: Json, next: Int }
+struct TextStep { text: String, next: Int }
+
+fn to_string(problem: Problem) -> String {
+  "{problem.message} at position {problem.at}"
+}
+
+// Printing it as JSON again.
+
+fn to_string(field: Field) -> String { "{quoted(field.key)}: {field.value}" }
+
+fn to_string(json: Json) -> String {
+  match json {
+    Null => "null",
+    Boolean(value) => "{value}",
+    Number(value) => "{value}",
+    Text(text) => quoted(text),
+    List(items) => "{items}",
+    Object(fields) => {
+      let parts = fields.map(to_string)
+      "\{{parts.join(", ")}\}"
+    }
+  }
+}
+
+fn quoted(text: String) -> String {
+  var out = "\""
+  for c in text.chars() {
+    out += match c {
+      "\"" => "\\\"",
+      "\\" => "\\\\",
+      "\n" => "\\n",
+      "\t" => "\\t",
+      _ => c,
+    }
+  }
+  out + "\""
+}
+
+// Reading.
+
+fn fail(message: String, at: Int) -> Problem { Problem { message: message, at: at } }
+
+/// The character at a position, or "" behind the end.
+fn char_at(chars: Array<String>, at: Int) -> String { chars.get(at).unwrap_or("") }
+
+fn skip_space(chars: Array<String>, start: Int) -> Int {
+  var at = start
+  while [" ", "\n", "\t", "\r"].contains(char_at(chars, at)) { at += 1 }
+  at
+}
+
+fn parse(source: String) -> Result<Json, Problem> {
+  let chars = source.chars()
+  let step = parse_value(chars, 0)?
+  let end = skip_space(chars, step.next)
+  if end < chars.length() { return Err(fail("there is more behind the value", end)) }
+  Ok(step.value)
+}
+
+fn parse_value(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+  let at = skip_space(chars, start)
+  match char_at(chars, at) {
+    "" => Err(fail("a value is missing", at)),
+    "\"" => {
+      let step = parse_text(chars, at)?
+      Ok(Step { value: Text(step.text), next: step.next })
+    }
+    "[" => parse_list(chars, at + 1),
+    "\{" => parse_object(chars, at + 1),
+    "n" => parse_word(chars, at, "null", Null),
+    "t" => parse_word(chars, at, "true", Boolean(true)),
+    "f" => parse_word(chars, at, "false", Boolean(false)),
+    _ => parse_number(chars, at),
+  }
+}
+
+fn parse_word(chars: Array<String>, at: Int, word: String, value: Json) -> Result<Step, Problem> {
+  let end = at + word.length()
+  if end > chars.length() || chars.slice(at, end).join("") != word {
+    return Err(fail("this is not a value", at))
+  }
+  Ok(Step { value: value, next: end })
+}
+
+fn parse_number(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+  var at = start
+  while char_at(chars, at) != "" && "+-.0123456789eE".contains(char_at(chars, at)) { at += 1 }
+  let text = chars.slice(start, at).join("")
+  let number = text.parse_float().ok_or(fail("this is not a value", start))?
+  Ok(Step { value: Number(number), next: at })
+}
+
+/// Reads a text from its first quote to its last one.
+fn parse_text(chars: Array<String>, start: Int) -> Result<TextStep, Problem> {
+  var text = ""
+  var at = start + 1
+  while true {
+    match char_at(chars, at) {
+      "" => return Err(fail("this text never ends", start)),
+      "\"" => return Ok(TextStep { text: text, next: at + 1 }),
+      "\\" => {
+        at += 1
+        text += match char_at(chars, at) {
+          "n" => "\n",
+          "t" => "\t",
+          "\"" => "\"",
+          "\\" => "\\",
+          "/" => "/",
+          other => return Err(fail("there is no escape \\{other}", at)),
+        }
+      }
+      c => { text += c }
+    }
+    at += 1
+  }
+}
+
+fn parse_list(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+  var items: Array<Json> = []
+  var at = skip_space(chars, start)
+  if char_at(chars, at) == "]" { return Ok(Step { value: List(items), next: at + 1 }) }
+  while true {
+    let item = parse_value(chars, at)?
+    items.push(item.value)
+    at = skip_space(chars, item.next)
+    match char_at(chars, at) {
+      "," => { at += 1 }
+      "]" => return Ok(Step { value: List(items), next: at + 1 }),
+      _ => return Err(fail("a `,` or `]` is missing", at)),
+    }
+  }
+}
+
+fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+  var fields: Array<Field> = []
+  var at = skip_space(chars, start)
+  if char_at(chars, at) == "}" { return Ok(Step { value: Object(fields), next: at + 1 }) }
+  while true {
+    at = skip_space(chars, at)
+    if char_at(chars, at) != "\"" { return Err(fail("a key in quotes is missing", at)) }
+    let key = parse_text(chars, at)?
+    at = skip_space(chars, key.next)
+    if char_at(chars, at) != ":" { return Err(fail("a `:` is missing", at)) }
+    let value = parse_value(chars, at + 1)?
+    fields.push(Field { key: key.text, value: value.value })
+    at = skip_space(chars, value.next)
+    match char_at(chars, at) {
+      "," => { at += 1 }
+      "}" => return Ok(Step { value: Object(fields), next: at + 1 }),
+      _ => return Err(fail("a `,` or a closing brace is missing", at)),
+    }
+  }
+}
+
+/// The value of a field. `None` if this is no object, or has no such field.
+fn field(json: Json, key: String) -> Option<Json> {
+  match json {
+    Object(fields) => fields.find(fn(f) { f.key == key }).map(fn(f) { f.value }),
+    _ => None,
+  }
+}
+
+fn main() {
+  let source = "\{\"name\": \"Nawia\", \"tags\": [\"small\", \"typed\"], \"age\": 0.5, \"parent\": null, \"nested\": \{\"deep\": [[], [true, -1.5e3]], \"quote\": \"say \\\"hi\\\"\"\}\}"
+  match parse(source) {
+    Ok(json) => {
+      print(json)
+      print("name: {json.field("name")}")
+      print("deep: {json.field("nested").and_then(fn(nested) { nested.field("deep") })}")
+      print("color: {json.field("color")}")
+    }
+    Err(problem) => print(problem),
+  }
+
+  for broken in ["", "[1, 2", "[1 2]", "\{\"a\" 1\}", "\"abc", "nul", "1.2.3", "true false"] {
+    match parse(broken) {
+      Ok(json) => print("{broken} is fine: {json}"),
+      Err(problem) => print("{broken}  <- {problem}"),
+    }
+  }
+}

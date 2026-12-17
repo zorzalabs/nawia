@@ -1,0 +1,77 @@
+// Conway's Game of Life. Each cell lives or dies by its number of neighbours.
+// The edges of the world are connected, so the glider comes back.
+
+let width = 10
+let height = 8
+
+/// `#` is a living cell.
+let start = [
+  ".#........",
+  "..#.......",
+  "###.......",
+]
+
+fn empty_world() -> Array<Array<Bool>> {
+  var world: Array<Array<Bool>> = []
+  for _ in 0..height {
+    var row: Array<Bool> = []
+    for _ in 0..width { row.push(false) }
+    world.push(row)
+  }
+  world
+}
+
+fn read(lines: Array<String>) -> Array<Array<Bool>> {
+  var world = empty_world()
+  for y in 0..lines.length() {
+    let cells = lines[y].chars()
+    for x in 0..cells.length() {
+      world[y][x] = cells[x] == "#"
+    }
+  }
+  world
+}
+
+fn neighbours(world: Array<Array<Bool>>, x: Int, y: Int) -> Int {
+  var count = 0
+  for dy in -1..=1 {
+    for dx in -1..=1 {
+      let is_self = dx == 0 && dy == 0
+      let row = world[(y + dy + height) % height]
+      if !is_self && row[(x + dx + width) % width] { count += 1 }
+    }
+  }
+  count
+}
+
+fn next(world: Array<Array<Bool>>) -> Array<Array<Bool>> {
+  var after = world
+  for y in 0..height {
+    for x in 0..width {
+      // `world` stays as it was, even though `after` started as a copy of it.
+      after[y][x] = match neighbours(world, x, y) {
+        2 => world[y][x],
+        3 => true,
+        _ => false,
+      }
+    }
+  }
+  after
+}
+
+fn show(world: Array<Array<Bool>>) {
+  for row in world {
+    print(row.map(fn(alive) { if alive { "#" } else { "." } }).join(" "))
+  }
+}
+
+fn main() {
+  var world = read(start)
+  for generation in 0..=12 {
+    if generation % 4 == 0 {
+      print("generation {generation}")
+      show(world)
+    }
+    world = next(world)
+  }
+}
