@@ -122,6 +122,13 @@ dependencies = [
 [[package]]
 name = "nawia-interp"
 version = "0.1.0"
+dependencies = [
+ "insta",
+ "nawia-diagnostics",
+ "nawia-syntax",
+ "nawia-types",
+ "proptest",
+]
 
 [[package]]
 name = "nawia-syntax"
