@@ -1,0 +1,55 @@
+---
+source: crates/syntax/tests/ast.rs
+expression: "tree(r#\"/// The highest score.\nlet max_score: Int = 1_000\nlet names = [\"Ada\", \"Alan\"]\n\nstruct Player {\n  name: String,\n  scores: Map<String, Array<Int>>,\n  next: Option<Int>,\n}\n\nenum Move { Left, Right, Jump(Int, Float), Say(String) }\n\nfn apply(f: fn(Int) -> Int, n: Int) -> Int { f(n) }\n\nfn nothing() { }\n\nfn main() {\n  let player = Player { name: \"Ada\", scores: [\"a\": [1, 2], \"b\": []], next: None }\n  var total = -1\n  let _ = apply(fn(x) { x * 2 }, 4)\n  let empty: Map<String, Int> = [:]\n  for i in 0..10 { total += i }\n  for i in 1..=3 { if i == 2 { continue } else { break } }\n  for (name, scores) in player.scores.entries() {\n    total -= scores[0] % 3\n  }\n  while !(total > 10) || false && true {\n    total *= 2\n  }\n  player.name = \"Grace {total + 1}!\"\n  let text = match total {\n    -5..=-1 | 0 => \"low\",\n    n if n > max_score => { return }\n    _ => \"other\",\n  }\n  match player {\n    Player { name: \"Ada\", next: Some(n), .. } => print(n),\n    Player { name, scores, next } => print(name),\n  }\n  let size = if text == \"low\" { 1.5 } else if text != \"x\" { 2e3 } else { 0.0 }\n  let first = parse(text)?.first()\n  ()\n}\n\"#)"
+---
+(const max_score Int 1000)
+(const names (array "Ada" "Alan"))
+(struct Player
+  (field name String)
+  (field scores (Map String (Array Int)))
+  (field next (Option Int)))
+(enum Move
+  (variant Left)
+  (variant Right)
+  (variant Jump Int Float)
+  (variant Say String))
+(fn apply (param f (fn Int (-> Int))) (param n Int) (-> Int) (block (call f n)))
+(fn nothing {})
+(fn main
+  (block
+    (let player
+      (struct Player
+        (field name "Ada")
+        (field scores (map (: "a" (array 1 2)) (: "b" [])))
+        (field next None)))
+    (var total (- 1))
+    (let _ (call apply (closure x (block (* x 2))) 4))
+    (let empty (Map String Int) [:])
+    (for i (.. 0 10) (block (+= total i) ()))
+    (for i (..= 1 3) (block (if (== i 2) (block continue) (block break))))
+    (for
+      (entry name scores)
+      (call (. (. player scores) entries))
+      (block (-= total (% (index scores 0) 3)) ()))
+    (while
+      (|| (! (paren (> total 10))) (&& false true))
+      (block (*= total 2) ()))
+    (= (. player name) (string "Grace " (+ total 1) "!"))
+    (let text
+      (match total
+        (arm (| -5..=-1 0) "low")
+        (arm n (if (> n max_score)) (block return))
+        (arm _ "other")))
+    (drop
+      (match player
+        (arm
+          (struct Player (field name "Ada") (field next (Some n)) ..)
+          (call print n))
+        (arm (struct Player name scores next) (call print name))))
+    (let size
+      (if
+        (== text "low")
+        (block 1.5)
+        (if (!= text "x") (block 2000.0) (block 0.0))))
+    (let first (call (. (? (call parse text)) first)))
+    ()))

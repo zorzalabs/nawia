@@ -1,0 +1,15 @@
+---
+source: crates/syntax/tests/ast.rs
+expression: "tree(\"struct Point { x: Float, y: Float }\n\nenum Shape {\n  Circle(Point, Float),\n  Rect(Point, Point),\n}\n\nfn area(s: Shape) -> Float {\n  match s {\n    Circle(_, r) => 3.14159 * r * r,\n    Rect(a, b) => (b.x - a.x) * (b.y - a.y),\n  }\n}\n\")"
+---
+(struct Point (field x Float) (field y Float))
+(enum Shape (variant Circle Point Float) (variant Rect Point Point))
+(fn area
+  (param s Shape)
+  (-> Float)
+  (block
+    (match s
+      (arm (Circle _ r) (* (* 3.14159 r) r))
+      (arm
+        (Rect a b)
+        (* (paren (- (. b x) (. a x))) (paren (- (. b y) (. a y))))))))

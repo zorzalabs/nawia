@@ -77,6 +77,21 @@ fn debug_tokens_reports_mistakes_without_colour() {
 }
 
 #[test]
+fn debug_ast_shows_the_tree() {
+    let out = nawia(&["debug", "ast", &file("tree", b"let x = 1 + 2 * 3\n")]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    let tree = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(tree, "(const x (+ 1 (* 2 3)))\n");
+
+    // There is a tree even if something is wrong.
+    let out = nawia(&["debug", "ast", &file("broken", b"let x = (1\nlet y = 2\n")]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("(const y 2)"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0103]"));
+}
+
+#[test]
 fn files_that_cannot_be_read() {
     let out = nawia(&["debug", "tokens", "no/such/file.nwa"]);
     assert_eq!(out.status.code(), Some(2));
