@@ -1,0 +1,38 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  let p = Point { x, y: 1.0 }\"), body!(\"  let p = Point { }\"),\nbody!(\"  let p = Point { x: 1.0, ..q }\"),])"
+---
+error[E0124]: the field `x` needs a value
+
+  test.nwa:2:19
+
+  2 |   let p = Point { x, y: 1.0 }
+    |                   ^ there is no short form for this
+
+  help: write the name and the value
+
+  2 |   let p = Point { x: x, y: 1.0 }
+    |                    ~~~
+
+----------
+
+error[E0124]: `Point` needs a value for each field
+
+  test.nwa:2:17
+
+  2 |   let p = Point { }
+    |                 ^^^ there is nothing between the braces
+
+  help: write `Point { field: value }`
+
+----------
+
+error[E0124]: a struct literal names every field
+
+  test.nwa:2:27
+
+  2 |   let p = Point { x: 1.0, ..q }
+    |                           ^^ `..` can't fill in the others
+
+  help: to change some fields, start with a copy: `var b = a`, and then `b.x =
+  1.0`

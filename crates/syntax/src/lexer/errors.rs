@@ -4,11 +4,10 @@
 //! the end. That keeps the state machine readable, and lets the lexer take a
 //! problem back when it returns to an earlier place.
 
-use std::collections::HashMap;
-
 use nawia_diagnostics::{Diagnostic, Edit, Span};
 
 use super::characters::{Lookalike, Reason, spell_in_ascii};
+use crate::habits::Found;
 
 /// The codes of all lexer errors. Each one has an entry in `docs/ERRORS.md`.
 pub const LEXER_CODES: &[&str] = &[
@@ -118,48 +117,13 @@ pub(super) enum NumberMistake {
 }
 
 /// Turns the problems into diagnostics, in the order of the file.
-///
-/// A habit from another language, such as semicolons, shows up many times in
-/// one file. That is one mistake, so it gives one error: it is about the first
-/// place, the others are attached as labels, and the fix covers all of them.
-pub(super) fn explain(source: &str, mut problems: Vec<Problem>) -> Vec<Diagnostic> {
+pub(super) fn explain(source: &str, mut problems: Vec<Problem>) -> Vec<Found> {
     problems.sort_by_key(|problem| problem.span.start);
-    let mut diagnostics: Vec<Diagnostic> = Vec::new();
-    // For each habit, the index of its diagnostic.
-    let mut habits: HashMap<(&str, &str), usize> = HashMap::new();
-    for problem in problems {
-        let habit = habit(source, &problem);
-        let diagnostic = diagnostic(source, problem);
-        if let Some(text) = habit {
-            let key = (diagnostic.code, text);
-            if let Some(&first) = habits.get(&key) {
-                let first = &mut diagnostics[first];
-                first.others.push(diagnostic.main);
-                let edits = diagnostic.help.into_iter().flat_map(|help| help.edits);
-                if let Some(help) = first.help.first_mut() {
-                    help.edits.extend(edits);
-                }
-                continue;
-            }
-            habits.insert(key, diagnostics.len());
-        }
-        diagnostics.push(diagnostic);
-    }
-    for index in habits.into_values() {
-        // Errors about habits have no other labels than the repeats.
-        let repeats = diagnostics[index].others.len();
-        let note = match repeats {
-            0 => continue,
-            1 => "There is 1 more like this in the file.".to_string(),
-            _ => format!("There are {repeats} more like this in the file."),
-        };
-        let explanation = &mut diagnostics[index].explanation;
-        *explanation = Some(match explanation.take() {
-            Some(text) => format!("{text}\n{note}"),
-            None => note,
-        });
-    }
-    diagnostics
+    let found = problems.into_iter().map(|problem| Found {
+        habit: habit(source, &problem).map(str::to_string),
+        diagnostic: diagnostic(source, problem),
+    });
+    found.collect()
 }
 
 /// For mistakes that repeat as a habit, the text that makes two of them the
@@ -257,23 +221,7 @@ fn diagnostic(source: &str, problem: Problem) -> Diagnostic {
             "it doesn't fit",
         )
         .with_explanation("The biggest Float is about 1.8e308."),
-        ProblemKind::NumberTooBig { is_float: false } => {
-            let error = Diagnostic::error(
-                NUMBER_TOO_BIG,
-                "this number is too big for an Int",
-                span,
-                "it doesn't fit",
-            )
-            .with_explanation(
-                "An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.",
-            );
-            match text.starts_with("0x") || text.starts_with("0b") {
-                true => error,
-                false => {
-                    error.with_help("if it doesn't have to be exact, add `.0` to make it a Float")
-                }
-            }
-        }
+        ProblemKind::NumberTooBig { is_float: false } => int_too_big(span, text),
         ProblemKind::UnknownCharacter { replacement } => unknown_character(span, text, replacement),
         ProblemKind::Lookalike(found) => lookalike(span, text, found),
         ProblemKind::NonAsciiName => non_ascii_name(span, text),
@@ -310,6 +258,23 @@ fn diagnostic(source: &str, problem: Problem) -> Diagnostic {
             "this doesn't start a comment in Nawia",
         )
         .with_fix("write `//` instead", vec![Edit::new(span, "//")]),
+    }
+}
+
+/// Also used by the parser, for a number that only fits with a `-`.
+pub(crate) fn int_too_big(span: Span, text: &str) -> Diagnostic {
+    let error = Diagnostic::error(
+        NUMBER_TOO_BIG,
+        "this number is too big for an Int",
+        span,
+        "it doesn't fit",
+    )
+    .with_explanation(
+        "An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.",
+    );
+    match text.starts_with("0x") || text.starts_with("0b") {
+        true => error,
+        false => error.with_help("if it doesn't have to be exact, add `.0` to make it a Float"),
     }
 }
 

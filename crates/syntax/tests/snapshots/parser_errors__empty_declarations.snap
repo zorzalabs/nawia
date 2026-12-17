@@ -1,0 +1,40 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [\"struct Empty { }\\n\", \"enum Never { }\\n\", \"enum Shape { Dot() }\\n\",])"
+---
+error[E0125]: a struct needs at least one field
+
+  test.nwa:1:14
+
+  1 | struct Empty { }
+    |              ^^^ there is nothing in here
+
+  A struct holds values. Without any, use the value `()`, or an enum whose
+  variants hold nothing.
+
+----------
+
+error[E0125]: an enum needs at least one variant
+
+  test.nwa:1:12
+
+  1 | enum Never { }
+    |            ^^^ there is nothing in here
+
+  A value of an enum is always one of its variants, so this one could never
+  have a value.
+
+----------
+
+error[E0125]: a variant without values has no parentheses
+
+  test.nwa:1:17
+
+  1 | enum Shape { Dot() }
+    |                 ^^ there is nothing in here
+
+  Parentheses hold the values of a variant.
+
+  help: leave them out
+
+  1 | enum Shape { Dot }

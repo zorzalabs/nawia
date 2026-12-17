@@ -1,0 +1,43 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  f(1 2)\"), body!(\"  let xs = [1, 2 3]\"),\n\"struct Point {\\n  x: Float\\n  y: Float\\n}\\n\",])"
+---
+error[E0106]: a comma is missing
+
+  test.nwa:2:6
+
+  2 |   f(1 2)
+    |      ^ it should come here
+
+  help: add a comma
+
+  2 |   f(1, 2)
+    |      ~
+
+----------
+
+error[E0106]: a comma is missing
+
+  test.nwa:2:17
+
+  2 |   let xs = [1, 2 3]
+    |                 ^ it should come here
+
+  help: add a comma
+
+  2 |   let xs = [1, 2, 3]
+    |                 ~
+
+----------
+
+error[E0106]: a comma is missing
+
+  test.nwa:2:11
+
+  2 |   x: Float
+    |           ^ it should come here
+
+  help: add a comma
+
+  2 |   x: Float,
+    |           ~

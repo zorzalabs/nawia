@@ -1,0 +1,71 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [FIVE_MISTAKES])"
+---
+error[E0113]: the parameter `p` has no type
+
+  test.nwa:3:11
+
+  3 | fn length(p) -> Float {
+    |           ^ its type is missing
+
+  help: write the type after the name, as in `p: Int`
+
+----------
+
+error[E0106]: a comma is missing
+
+  test.nwa:8:41
+
+  8 |   let points = [Point { x: 3.0, y: 4.0 } Point { x: 6.0, y: 8.0 }]
+    |                                         ^ it should come here
+
+  help: add a comma
+
+  8 |   let points = [Point { x: 3.0, y: 4.0 }, Point { x: 6.0, y: 8.0 }]
+    |                                         ~
+
+----------
+
+error[E0109]: Nawia writes "and" as `&&`
+
+  test.nwa:11:24
+
+  11 |     if length(p) > 5.0 and count = 0 {
+     |                        ^^^ this word has no meaning here
+
+  help: write `&&`
+
+  11 |     if length(p) > 5.0 && count = 0 {
+     |                        ~~
+
+----------
+
+error[E0107]: `=` doesn't compare two values
+
+  test.nwa:11:34
+
+  11 |     if length(p) > 5.0 and count = 0 {
+     |                                  ^ this gives a variable a new value
+
+  Giving a variable a new value is a statement of its own. It can't be a part
+  of something else.
+
+  help: to compare, write `==`
+
+  11 |     if length(p) > 5.0 and count == 0 {
+     |                                  ~~
+
+----------
+
+error[E0112]: Nawia has no `++`
+
+  test.nwa:12:12
+
+  12 |       count++
+     |            ^^ this has no meaning here
+
+  help: to add one, write `+= 1`
+
+  12 |       count += 1
+     |            ~~~~~

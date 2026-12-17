@@ -1,0 +1,16 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  let xs = 0..10\"),])"
+---
+error[E0116]: a range can't be used as a value
+
+  test.nwa:2:13
+
+  2 |   let xs = 0..10
+    |             ^^ this makes a range
+
+  Ranges work only directly after `in`, as in `for i in 0..10`, and in
+  patterns.
+
+  help: to get a part of an array or a string, use `slice`, as in
+  `names.slice(0, 3)`

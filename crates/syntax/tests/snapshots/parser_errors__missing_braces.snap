@@ -1,0 +1,59 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  if x > 3 print(x)\"),\nbody!(\"  while x > 3:\\n    x -= 1\\n    print(x)\\n  print(0)\"),\nbody!(\"  if x > 3\\n    print(x)\\n  }\"), \"fn main()\\n\",])"
+---
+error[E0105]: the body of an `if` needs braces
+
+  test.nwa:2:11
+
+  2 |   if x > 3 print(x)
+    |           ^ a `{` is missing here
+
+  help: put the body between `{` and `}`
+
+  2 |   if x > 3 { print(x) }
+    |           ~~~        ~~
+
+----------
+
+error[E0105]: the body of a `while` needs braces
+
+  test.nwa:2:14
+
+  2 |   while x > 3:
+    |              ^ there should be a `{` here
+
+  help: put the body between `{` and `}`
+
+  2 |   while x > 3 {
+    |              ~~
+  3 |     x -= 1
+  4 |     print(x)
+    |             ~
+  5 |   }
+    |   ~
+
+----------
+
+error[E0105]: the body of an `if` needs braces
+
+  test.nwa:2:11
+
+  2 |   if x > 3
+    |           ^ a `{` is missing here
+
+  help: put the body between `{` and `}`
+
+  2 |   if x > 3 {
+    |           ~~
+
+----------
+
+error[E0105]: the body of a function needs braces
+
+  test.nwa:1:10
+
+  1 | fn main()
+    |          ^ a `{` is missing here
+
+  help: put the body between `{` and `}`

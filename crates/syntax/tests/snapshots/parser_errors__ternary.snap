@@ -1,0 +1,12 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  let x = a ? b : c\"),])"
+---
+error[E0120]: Nawia has no `? :`
+
+  test.nwa:2:13
+
+  2 |   let x = a ? b : c
+    |             ^ after a value, `?` passes an error on
+
+  help: `if` has a value, so write `if condition { a } else { b }`

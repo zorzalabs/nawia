@@ -1,0 +1,48 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"fn add(a, b) -> Int { a + b }\\n\", \"fn twice(a) -> Int { a + a }\\n\",\n\"fn twice(Int a) -> Int { a + a }\\n\", \"struct Point { x, y: Float }\\n\",])"
+---
+error[E0113]: these parameters have no type
+
+  test.nwa:1:8
+
+  1 | fn add(a, b) -> Int { a + b }
+    |        ^  - its type is missing
+
+  help: write the type after the name, as in `a: Int`
+
+----------
+
+error[E0113]: the parameter `a` has no type
+
+  test.nwa:1:10
+
+  1 | fn twice(a) -> Int { a + a }
+    |          ^ its type is missing
+
+  help: write the type after the name, as in `a: Int`
+
+----------
+
+error[E0113]: the type comes after the name
+
+  test.nwa:1:10
+
+  1 | fn twice(Int a) -> Int { a + a }
+    |          ^^^ this is in front of `a`
+
+  help: write the name, a colon and the type
+
+  1 | fn twice(a: Int) -> Int { a + a }
+    |          ~~~~~~
+
+----------
+
+error[E0113]: the field `x` has no type
+
+  test.nwa:1:16
+
+  1 | struct Point { x, y: Float }
+    |                ^ its type is missing
+
+  help: write the type after the name, as in `x: Int`

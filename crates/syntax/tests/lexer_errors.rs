@@ -1,7 +1,7 @@
 //! Snapshots of every lexer error, the way a reader sees it.
 
-use nawia_diagnostics::{Color, SourceFile, render};
-use nawia_syntax::{LEXER_CODES, lex};
+use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
+use nawia_syntax::{LEXER_CODES, lex, parse};
 
 /// Renders everything that is wrong with each source.
 fn show(sources: &[&str]) -> String {
@@ -28,6 +28,23 @@ macro_rules! snapshots {
                 insta::assert_snapshot!(show(&$sources));
             }
         )*
+
+        /// The lexer repairs what it can, so one mistake gives one error.
+        #[test]
+        fn the_parser_adds_nothing() {
+            for source in [$(&$sources[..]),*].concat() {
+                let is_item = source.contains("fn ");
+                let source = match is_item {
+                    true => source.to_string(),
+                    false => format!("fn main() {{\n{}\n}}\n", source.trim_end()),
+                };
+                let codes = |diagnostics: Vec<Diagnostic>| -> Vec<_> {
+                    diagnostics.iter().map(|d| d.code).collect()
+                };
+                let parsed = codes(parse(&source).diagnostics);
+                assert_eq!(parsed, codes(lex(&source).diagnostics), "{source}");
+            }
+        }
 
         /// No code may be left without a snapshot.
         #[test]

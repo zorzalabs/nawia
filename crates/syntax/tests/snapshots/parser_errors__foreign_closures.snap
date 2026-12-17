@@ -1,0 +1,57 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  let f = x => x + 1\"), body!(\"  let f = (a, b) => a + b\"),\nbody!(\"  let f = |x| x + 1\"), body!(\"  let f = fn(x) => x + 1\"),])"
+---
+error[E0115]: closures are written with `fn`
+
+  test.nwa:2:13
+
+  2 |   let f = x => x + 1
+    |             ^^ this is how another language writes them
+
+  help: write it like this
+
+  2 |   let f = fn(x) { x + 1 }
+    |           ~~~~~ ~~     ~~
+
+----------
+
+error[E0115]: closures are written with `fn`
+
+  test.nwa:2:18
+
+  2 |   let f = (a, b) => a + b
+    |                  ^^ this is how another language writes them
+
+  help: write it like this
+
+  2 |   let f = fn(a, b) { a + b }
+    |           ~~~~~~~~ ~~     ~~
+
+----------
+
+error[E0115]: closures are written with `fn`
+
+  test.nwa:2:11
+
+  2 |   let f = |x| x + 1
+    |           ^^^ this is how another language writes them
+
+  help: write it like this
+
+  2 |   let f = fn(x) { x + 1 }
+    |           ~~~~~ ~~     ~~
+
+----------
+
+error[E0105]: the body of a closure needs braces
+
+  test.nwa:2:17
+
+  2 |   let f = fn(x) => x + 1
+    |                 ^^ there should be a `{` here
+
+  help: put the body between `{` and `}`
+
+  2 |   let f = fn(x) { x + 1 }
+    |                ~~~     ~~

@@ -1,0 +1,48 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  if x = 5 { print(x) }\"), body!(\"  f(x += 1)\"),\nbody!(\"  match x { 1 => total += 1, _ => { } }\"),])"
+---
+error[E0107]: `=` doesn't compare two values
+
+  test.nwa:2:8
+
+  2 |   if x = 5 { print(x) }
+    |        ^ this gives a variable a new value
+
+  Giving a variable a new value is a statement of its own. It can't be a part
+  of something else.
+
+  help: to compare, write `==`
+
+  2 |   if x == 5 { print(x) }
+    |        ~~
+
+----------
+
+error[E0107]: `+=` can't be used inside an expression
+
+  test.nwa:2:7
+
+  2 |   f(x += 1)
+    |       ^^ this changes a variable
+
+  Changing a variable is a statement of its own, and it has no value.
+
+  help: do it on a line of its own, and then use the variable
+
+----------
+
+error[E0107]: `+=` after `=>` needs braces around it
+
+  test.nwa:2:24
+
+  2 |   match x { 1 => total += 1, _ => { } }
+    |                        ^^ this changes a variable
+
+  After `=>` comes an expression. Changing a variable is a statement, and a
+  block turns statements into an expression.
+
+  help: put it in a block
+
+  2 |   match x { 1 => { total += 1 }, _ => { } }
+    |                  ~~          ~~

@@ -197,3 +197,441 @@ let size = 8
 // The size of the board.
 let size = 8
 ```
+
+## Structure
+
+### E0101: something is missing, or can't stand here
+
+The code stops making sense at this place. The message says what could come here instead.
+
+```nawia
+fn main() {
+  let x = 1 +
+}
+```
+
+```nawia
+fn main() {
+  let x = 1 + 2
+}
+```
+
+### E0102: two statements on one line
+
+A statement ends where its line ends. There is no symbol to put two of them on one line. The same message appears if the parentheses of a call are missing, as in `print "hello"`.
+
+```nawia
+fn main() {
+  let a = 1 let b = 2
+}
+```
+
+```nawia
+fn main() {
+  let a = 1
+  let b = 2
+}
+```
+
+### E0103: a bracket is never closed
+
+Each `(`, `[` and `{` needs a partner. The message points at the one without a partner. The fix shows the likely place for the missing one, but only you know where it really belongs.
+
+```nawia
+fn main() {
+  print(max(1, 2)
+}
+```
+
+```nawia
+fn main() {
+  print(max(1, 2))
+}
+```
+
+### E0104: a bracket too many, or the wrong one
+
+This bracket closes nothing, or it has another shape than the one that it should close.
+
+```nawia
+fn main() {
+  print([1, 2))
+}
+```
+
+```nawia
+fn main() {
+  print([1, 2])
+}
+```
+
+### E0105: missing braces
+
+The body of a function, a closure, an `if`, a `for` or a `while` always stands between `{` and `}`, even if it is short.
+
+```nawia
+fn check(age: Int) {
+  if age < 18 print("too young")
+}
+```
+
+```nawia
+fn check(age: Int) {
+  if age < 18 { print("too young") }
+}
+```
+
+### E0106: missing comma
+
+Values, parameters, fields and variants have commas between them, even if each one is on its own line. A comma after the last one is fine.
+
+```nawia
+struct Point {
+  x: Float
+  y: Float
+}
+```
+
+```nawia
+struct Point {
+  x: Float,
+  y: Float,
+}
+```
+
+### E0107: `=` inside an expression
+
+`=` gives a variable a new value, and `==` compares two values. Changing a variable is a statement of its own, so it can't be a part of a condition or of a call.
+
+```nawia
+fn check(x: Int) {
+  if x = 5 { print("five") }
+}
+```
+
+```nawia
+fn check(x: Int) {
+  if x == 5 { print("five") }
+}
+```
+
+### E0108: chained comparison
+
+`a < b < c` would compare the result of `a < b`, which is `true` or `false`, with `c`. That is never what is meant, so it isn't allowed.
+
+```nawia
+fn is_digit(n: Int) -> Bool {
+  0 <= n < 10
+}
+```
+
+```nawia
+fn is_digit(n: Int) -> Bool {
+  0 <= n && n < 10
+}
+```
+
+### E0109: `and`, `or`, `not`
+
+Nawia writes these as `&&`, `||` and `!`. Take care with `not`: it usually covers a whole comparison, while `!` covers only the value right after it.
+
+```nawia
+fn check(a: Bool, b: Bool) -> Bool {
+  a and not b
+}
+```
+
+```nawia
+fn check(a: Bool, b: Bool) -> Bool {
+  a && !b
+}
+```
+
+### E0110: `null`
+
+Nawia has no `null`, `nil` or `undefined`. A value that may be missing has the type `Option`, which is either `Some(value)` or `None`. The compiler makes sure that both cases are handled.
+
+```nawia
+fn find() -> Option<Int> {
+  null
+}
+```
+
+```nawia
+fn find() -> Option<Int> {
+  None
+}
+```
+
+### E0111: a word from another language
+
+This word or symbol works in another language, but not in Nawia. The message names the Nawia way. Some examples: `const` is `let`, `let mut` is `var`, `function` and `def` are `fn`, `class` is `struct`, `elif` is `else if`, and `===` is `==`. Words such as `pub` can be left out.
+
+```nawia
+const size = 8
+
+function double(x: Int) -> Int { x * 2 }
+```
+
+```nawia
+let size = 8
+
+fn double(x: Int) -> Int { x * 2 }
+```
+
+### E0112: `++` and `--`
+
+Nawia has no `++` and no `--`.
+
+```nawia
+fn main() {
+  var count = 0
+  count++
+}
+```
+
+```nawia
+fn main() {
+  var count = 0
+  count += 1
+}
+```
+
+### E0113: missing type
+
+Every parameter of a function and every field of a struct needs a type. The type stands after the name. Only closures can leave it out, because the compiler can work it out from the place where they are used.
+
+```nawia
+fn add(a, b) -> Int {
+  a + b
+}
+```
+
+```nawia
+fn add(a: Int, b: Int) -> Int {
+  a + b
+}
+```
+
+### E0114: capital or lowercase letter
+
+Types and variants start with a capital letter. Variables, functions, parameters and fields start with a lowercase letter or `_`. So the compiler and the reader can always tell them apart.
+
+```nawia
+struct point { X: Float }
+```
+
+```nawia
+struct Point { x: Float }
+```
+
+### E0115: a closure from another language
+
+A closure looks like a function without a name.
+
+```nawia
+fn double_all(xs: Array<Int>) -> Array<Int> {
+  xs.map(x => x * 2)
+}
+```
+
+```nawia
+fn double_all(xs: Array<Int>) -> Array<Int> {
+  xs.map(fn(x) { x * 2 })
+}
+```
+
+### E0116: a range as a value
+
+A range such as `0..10` works only directly after `in`, and in patterns. It can't be stored in a variable.
+
+```nawia
+fn main() {
+  let numbers = 0..3
+  for n in numbers { print(n) }
+}
+```
+
+```nawia
+fn main() {
+  for n in 0..3 { print(n) }
+}
+```
+
+### E0117: empty braces in a string
+
+In a string, `{` and `}` put a value into the text, so there has to be code between them. For plain braces, write `\{` and `\}`.
+
+```nawia
+let empty = "{}"
+```
+
+```nawia
+let empty = "\{\}"
+```
+
+### E0118: this can't get a new value
+
+On the left of `=` there has to be a variable, or a field or an element of one.
+
+```nawia
+fn size() -> Int { 1 }
+
+fn main() {
+  size() = 2
+}
+```
+
+```nawia
+fn main() {
+  var size = 1
+  size = 2
+}
+```
+
+### E0119: code in the wrong place
+
+Outside of functions there are only functions, structs, enums and constants. Inside of functions there are only statements. A `while` or a `for` has no value, so it can't stand where a value is needed.
+
+```nawia
+print("hello")
+```
+
+```nawia
+fn main() {
+  print("hello")
+}
+```
+
+### E0120: `? :`
+
+Nawia has no `condition ? a : b`. An `if` has a value, so it does the same.
+
+```nawia
+fn sign(n: Int) -> String {
+  n < 0 ? "minus" : "plus"
+}
+```
+
+```nawia
+fn sign(n: Int) -> String {
+  if n < 0 { "minus" } else { "plus" }
+}
+```
+
+### E0121: nested too deeply
+
+Brackets and blocks can be nested about 100 deep, and a calculation can have about 200 steps. Code written by people stays far below that. If a program made this code, let it use variables for the parts.
+
+```nawia
+let x = (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+```
+
+```nawia
+let x = ((((1))))
+```
+
+### E0122: a type from another language
+
+Types are written with their name and, if they hold other types, with those in `<` and `>`. An array of `Int` is `Array<Int>`, and an `Int` that may be missing is `Option<Int>`. Your own types and functions can't have type parameters yet.
+
+```nawia
+fn sum(numbers: Int[]) -> Int { 0 }
+```
+
+```nawia
+fn sum(numbers: Array<Int>) -> Int { 0 }
+```
+
+### E0123: this is not a pattern
+
+A pattern describes what a value looks like. It can be a number, a string, `true` or `false`, a range of numbers, a variant, a struct, a new name, or `_` for everything. It can't be a Float, because Floats are rounded and rarely exactly equal. Use a condition for those.
+
+```nawia
+fn describe(x: Float) -> String {
+  match x {
+    0.5 => "a half",
+    _ => "something else",
+  }
+}
+```
+
+```nawia
+fn describe(x: Float) -> String {
+  match x {
+    n if n < 0.5 => "less than a half",
+    _ => "a half or more",
+  }
+}
+```
+
+### E0124: a struct without all its fields
+
+A value of a struct names every field and gives each one a value. There is no short form, and `..` can't copy the other fields.
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn point(x: Float, y: Float) -> Point {
+  Point { x, y }
+}
+```
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn point(x: Float, y: Float) -> Point {
+  Point { x: x, y: y }
+}
+```
+
+### E0125: nothing in a declaration
+
+A struct needs at least one field, and an enum needs at least one variant. A variant that holds no values has no parentheses.
+
+```nawia
+enum Light { Red(), Green() }
+```
+
+```nawia
+enum Light { Red, Green }
+```
+
+### E0126: a `for` from another language
+
+A `for` loop walks through a range, an array or a map. There is no form with a start, a condition and a step.
+
+```nawia
+fn main() {
+  for (let i = 0; i < 10; i += 1) {
+    print(i)
+  }
+}
+```
+
+```nawia
+fn main() {
+  for i in 0..10 {
+    print(i)
+  }
+}
+```
+
+### E0127: tuples
+
+More than one value in parentheses would be a tuple. Nawia has none. Use a struct, which also gives each value a name.
+
+```nawia
+fn middle() -> Float {
+  let point = (1.0, 2.0)
+  0.0
+}
+```
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn middle() -> Point {
+  Point { x: 1.0, y: 2.0 }
+}
+```

@@ -1,0 +1,23 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  let p = (1, 2)\"), \"fn f() -> (Int, Int) { }\\n\",])"
+---
+error[E0127]: Nawia has no tuples
+
+  test.nwa:2:11
+
+  2 |   let p = (1, 2)
+    |           ^^^^^^ more than one value in parentheses
+
+  help: use a struct, which also gives each value a name, or an array
+
+----------
+
+error[E0127]: Nawia has no tuples
+
+  test.nwa:1:11
+
+  1 | fn f() -> (Int, Int) { }
+    |           ^^^^^^^^^^ more than one type in parentheses
+
+  help: use a struct, which also gives each value a name, or an array

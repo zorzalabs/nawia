@@ -201,6 +201,75 @@ impl TokenKind {
     }
 }
 
+impl TokenKind {
+    /// Whether an expression can start with this token.
+    pub(crate) fn starts_expression(&self) -> bool {
+        use TokenKind::*;
+        matches!(
+            self,
+            Int(_)
+                | Float(_)
+                | BadNumber
+                | StringStart
+                | Lower
+                | Upper
+                | True
+                | False
+                | LeftParen
+                | LeftBracket
+                | LeftBrace
+                | Minus
+                | Bang
+                | If
+                | Match
+                | Fn
+                | Return
+                | Break
+                | Continue
+        )
+    }
+
+    /// Whether this token ends a group, or the file. Nothing but the code that reads the group may step over it.
+    pub(crate) fn is_closer(&self) -> bool {
+        use TokenKind::*;
+        matches!(
+            self,
+            RightParen | RightBracket | RightBrace | InterpolationEnd | Eof
+        )
+    }
+
+    /// Whether a line that starts with this token belongs to the line before,
+    /// as in rule 3 about newlines in the spec, or can't start anything.
+    pub(crate) fn continues_line(&self) -> bool {
+        use TokenKind::*;
+        self.is_closer()
+            || matches!(
+                self,
+                Dot | Else
+                    | Star
+                    | Slash
+                    | Percent
+                    | Plus
+                    | Less
+                    | LessEqual
+                    | Greater
+                    | GreaterEqual
+                    | EqualEqual
+                    | BangEqual
+                    | AndAnd
+                    | OrOr
+                    | DotDot
+                    | DotDotEqual
+                    | Comma
+                    | Colon
+                    | Equal
+                    | FatArrow
+                    | Arrow
+                    | Pipe
+            )
+    }
+}
+
 /// A comment. The parser never sees comments, but the formatter puts them back
 /// and editors show the documentation ones.
 #[derive(Debug, Clone, PartialEq, Eq)]

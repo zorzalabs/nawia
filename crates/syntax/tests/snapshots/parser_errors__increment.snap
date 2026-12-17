@@ -1,0 +1,40 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  i++\"), body!(\"  i--\"), body!(\"  f(i++)\"),])"
+---
+error[E0112]: Nawia has no `++`
+
+  test.nwa:2:4
+
+  2 |   i++
+    |    ^^ this has no meaning here
+
+  help: to add one, write `+= 1`
+
+  2 |   i += 1
+    |    ~~~~~
+
+----------
+
+error[E0112]: Nawia has no `--`
+
+  test.nwa:2:4
+
+  2 |   i--
+    |    ^^ this has no meaning here
+
+  help: to subtract one, write `-= 1`
+
+  2 |   i -= 1
+    |    ~~~~~
+
+----------
+
+error[E0112]: Nawia has no `++`
+
+  test.nwa:2:6
+
+  2 |   f(i++)
+    |      ^^ this has no meaning here
+
+  help: to add one, write `+= 1`, on a line of its own

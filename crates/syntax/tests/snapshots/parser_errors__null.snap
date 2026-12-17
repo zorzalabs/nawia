@@ -1,0 +1,42 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  let x = null\"), body!(\"  let x = nil\\n  let y = nil\"),])"
+---
+error[E0110]: Nawia has no `null`
+
+  test.nwa:2:11
+
+  2 |   let x = null
+    |           ^^^^ this name doesn't exist
+
+  A value that may be missing has the type `Option`. It is either
+  `Some(value)` or `None`, and the compiler makes sure that you check which
+  one.
+
+  help: if the type is an `Option`, write `None`
+
+  2 |   let x = None
+    |           ~~~~
+
+----------
+
+error[E0110]: Nawia has no `nil`
+
+  test.nwa:2:11
+
+  2 |   let x = nil
+    |           ^^^ this name doesn't exist
+  3 |   let y = nil
+    |           --- this name doesn't exist
+
+  A value that may be missing has the type `Option`. It is either
+  `Some(value)` or `None`, and the compiler makes sure that you check which
+  one.
+  There is 1 more like this in the file.
+
+  help: if the type is an `Option`, write `None`
+
+  2 |   let x = None
+    |           ~~~~
+  3 |   let y = None
+    |           ~~~~

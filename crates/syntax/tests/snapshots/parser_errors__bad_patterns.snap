@@ -1,0 +1,36 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  match x { 1.5..2.5 => a, _ => b }\"),\nbody!(\"  match x { (a) => a }\"), body!(\"  match x { a + 1 => a }\"),])"
+---
+error[E0123]: a pattern can't be a Float
+
+  test.nwa:2:13
+
+  2 |   match x { 1.5..2.5 => a, _ => b }
+    |             ^^^ this is a Float
+
+  Calculations with Floats are rounded, so two of them are rarely exactly
+  equal.
+
+  help: compare with a condition: `x if x < 0.5 => ...`
+
+----------
+
+error[E0123]: a pattern has no parentheses of its own
+
+  test.nwa:2:13
+
+  2 |   match x { (a) => a }
+    |             ^^^ this is not a pattern
+
+  help: to look at two values, use one `match` inside the other. Alternatives
+  need no parentheses: `A | B`
+
+----------
+
+error[E0101]: `+` can't stand here
+
+  test.nwa:2:15
+
+  2 |   match x { a + 1 => a }
+    |               ^ `=>` should be here

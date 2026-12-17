@@ -1,0 +1,86 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"print(1)\\n\", \"var total = 0\\n\", body!(\"  fn helper() { }\"),\n\"struct Shape {\\n  size: Int,\\n  fn area() { }\\n}\\n\",\nbody!(\"  let x = for y in z { }\"), body!(\"  let x = while true { }\"),])"
+---
+error[E0119]: this code is outside of every function
+
+  test.nwa:1:1
+
+  1 | print(1)
+    | ^^^^^^^^ this would never run
+
+  A program starts with the function `main`.
+
+  help: put it into `fn main() { ... }`
+
+----------
+
+error[E0119]: a variable can't stand outside of functions
+
+  test.nwa:1:1
+
+  1 | var total = 0
+    | ^^^ this makes a variable
+
+  Outside of functions there are only constants, which never change. So a
+  function can depend only on what it is given.
+
+  help: for a constant, write `let`
+
+  1 | let total = 0
+    | ~~~
+
+----------
+
+error[E0119]: a function can't be declared inside a function
+
+  test.nwa:2:3
+
+  2 |   fn helper() { }
+    |   ^^ this has to stand on its own
+
+  help: move it out, or make a closure: `let name = fn(x: Int) { ... }`
+
+----------
+
+error[E0119]: a function can't be declared inside a struct
+
+  test.nwa:3:3
+
+  3 |   fn area() { }
+    |   ^^ this has to stand on its own
+
+  A function whose first parameter is the struct can be called with a dot,
+  like a method: `fn area(shape: Shape)` as `shape.area()`.
+
+----------
+
+error[E0119]: `for` can't be used as a value
+
+  test.nwa:2:11
+
+  2 |   let x = for y in z { }
+    |           ^^^ a value should be here
+
+  This is a statement. A block turns statements into an expression.
+
+  help: put it in a block
+
+  2 |   let x = { for y in z { } }
+    |           ~~              ~~
+
+----------
+
+error[E0119]: `while` can't be used as a value
+
+  test.nwa:2:11
+
+  2 |   let x = while true { }
+    |           ^^^^^ a value should be here
+
+  This is a statement. A block turns statements into an expression.
+
+  help: put it in a block
+
+  2 |   let x = { while true { } }
+    |           ~~              ~~

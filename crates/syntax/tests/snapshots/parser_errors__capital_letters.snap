@@ -1,0 +1,83 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"struct point { x: Float }\\n\", \"fn Area() { }\\n\",\n\"enum Color { red, Green }\\n\", \"fn f(a: string) { }\\n\",\n\"fn f(a: i32) { }\\n\",])"
+---
+error[E0114]: the name of a struct has to start with a capital letter
+
+  test.nwa:1:8
+
+  1 | struct point { x: Float }
+    |        ^^^^^ this starts with a lowercase letter
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `Point`
+
+  1 | struct Point { x: Float }
+    |        ~~~~~
+
+----------
+
+error[E0114]: the name of a function has to start with a lowercase letter
+
+  test.nwa:1:4
+
+  1 | fn Area() { }
+    |    ^^^^ this starts with a capital
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `area`
+
+  1 | fn area() { }
+    |    ~~~~
+
+----------
+
+error[E0114]: the name of a variant has to start with a capital letter
+
+  test.nwa:1:14
+
+  1 | enum Color { red, Green }
+    |              ^^^ this starts with a lowercase letter
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `Red`
+
+  1 | enum Color { Red, Green }
+    |              ~~~
+
+----------
+
+error[E0114]: a type has to start with a capital letter
+
+  test.nwa:1:9
+
+  1 | fn f(a: string) { }
+    |         ^^^^^^ this starts with a lowercase letter
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `String`
+
+  1 | fn f(a: String) { }
+    |         ~~~~~~
+
+----------
+
+error[E0114]: there is no type `i32`
+
+  test.nwa:1:9
+
+  1 | fn f(a: i32) { }
+    |         ^^^ Nawia has another name for it
+
+  help: write `Int`
+
+  1 | fn f(a: Int) { }
+    |         ~~~

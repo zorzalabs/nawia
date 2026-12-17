@@ -1,0 +1,39 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  f() = 1\"), body!(\"  a + b = 1\"), body!(\"  _ = f()\"),])"
+---
+error[E0118]: the result of a call can't get a new value
+
+  test.nwa:2:3
+
+  2 |   f() = 1
+    |   ^^^ this is not a variable
+
+  Only a variable can change, or a field or an element of one: `x = 1`,
+  `point.x = 1.0`, `names[0] = "Ada"`.
+
+----------
+
+error[E0118]: the result of a calculation can't get a new value
+
+  test.nwa:2:3
+
+  2 |   a + b = 1
+    |   ^^^^^ this is not a variable
+
+  Only a variable can change, or a field or an element of one: `x = 1`,
+  `point.x = 1.0`, `names[0] = "Ada"`.
+
+----------
+
+error[E0118]: `_` is not a variable
+
+  test.nwa:2:3
+
+  2 |   _ = f()
+    |   ^ this can't get a new value
+
+  help: to drop a value on purpose, write `let _ =`
+
+  2 |   let _ = f()
+    |   ~~~~

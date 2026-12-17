@@ -1,0 +1,17 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(& [body!(\"  print(\\\"{}\\\")\"),])"
+---
+error[E0117]: there is no code between these braces
+
+  test.nwa:2:10
+
+  2 |   print("{}")
+    |          ^^ a value should be in here
+
+  In a string, `{` and `}` put a value into the text, as in `"hello {name}"`.
+
+  help: for plain braces in the text, write `\{` and `\}`
+
+  2 |   print("\{\}")
+    |          ~ ~

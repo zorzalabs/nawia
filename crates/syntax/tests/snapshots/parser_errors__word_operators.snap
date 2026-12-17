@@ -1,0 +1,57 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  if a and b or c { }\"), body!(\"  if not a { }\"),\nbody!(\"  if not a == b { }\"),])"
+---
+error[E0109]: Nawia writes "and" as `&&`
+
+  test.nwa:2:8
+
+  2 |   if a and b or c { }
+    |        ^^^ this word has no meaning here
+
+  help: write `&&`
+
+  2 |   if a && b or c { }
+    |        ~~
+
+----------
+
+error[E0109]: Nawia writes "or" as `||`
+
+  test.nwa:2:14
+
+  2 |   if a and b or c { }
+    |              ^^ this word has no meaning here
+
+  help: write `||`
+
+  2 |   if a and b || c { }
+    |              ~~
+
+----------
+
+error[E0109]: Nawia writes "not" as `!`
+
+  test.nwa:2:6
+
+  2 |   if not a { }
+    |      ^^^ this word has no meaning here
+
+  help: write `!`
+
+  2 |   if !a { }
+    |      ~
+
+----------
+
+error[E0109]: Nawia writes "not" as `!`
+
+  test.nwa:2:6
+
+  2 |   if not a == b { }
+    |      ^^^ this word has no meaning here
+
+  help: write `!`
+
+  2 |   if !(a == b) { }
+    |      ~~      ~

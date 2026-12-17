@@ -534,7 +534,7 @@ fn check_invariants(source: &str) {
 
     // Every message can be shown, and no fix has edits that overlap.
     let file = SourceFile::new("a.nwa", source);
-    for diagnostic in errors::explain(source, lexer.problems) {
+    for diagnostic in habits::join(errors::explain(source, lexer.problems)) {
         render(&file, &diagnostic, Color::On);
         for mut help in diagnostic.help {
             help.edits.sort_by_key(|e| (e.span.start, e.span.end));

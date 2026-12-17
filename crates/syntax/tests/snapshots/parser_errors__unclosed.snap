@@ -1,0 +1,61 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"fn main() {\\n  if a {\\n    b()\\n  c()\\n}\\n\",\n\"fn main() {\\n  print(max(1, 2)\\n  print(3)\\n}\\n\",\n\"fn main() {\\n  let xs = [1, 2\\n  print(xs)\\n}\\n\",\n\"fn main() {\\n  f([1, 2\\n}\\n\",])"
+---
+error[E0103]: this `{` is never closed
+
+  test.nwa:2:8
+
+  2 |   if a {
+    |        ^ it is opened here
+
+  help: add the missing `}`
+
+  3 |     b()
+    |        ~
+  4 |   }
+    |   ~
+
+----------
+
+error[E0103]: this `(` is never closed
+
+  test.nwa:2:8
+
+  2 |   print(max(1, 2)
+    |        ^ it is opened here
+
+  help: add the missing `)`
+
+  2 |   print(max(1, 2))
+    |                  ~
+
+----------
+
+error[E0103]: this `[` is never closed
+
+  test.nwa:2:12
+
+  2 |   let xs = [1, 2
+    |            ^ it is opened here
+
+  help: add the missing `]`
+
+  2 |   let xs = [1, 2]
+    |                 ~
+
+----------
+
+error[E0103]: this `[` is never closed
+
+  test.nwa:2:5
+
+  2 |   f([1, 2
+    |    -^ it is opened here
+    |    |
+    |    this one is never closed either
+
+  help: add the missing brackets
+
+  2 |   f([1, 2])
+    |          ~~

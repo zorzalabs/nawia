@@ -1,0 +1,71 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"fn f(a: Int[]) { }\\n\", \"fn f(a: [Int]) { }\\n\", \"fn f(a: Int?) { }\\n\",\n\"fn f() -> () { }\\n\", \"fn first<T>(a: Array<T>) { }\\n\",])"
+---
+error[E0122]: a type can't end with `[]`
+
+  test.nwa:1:9
+
+  1 | fn f(a: Int[]) { }
+    |         ^^^^^ this is how another language writes it
+
+  help: write `Array<Int>`
+
+  1 | fn f(a: Array<Int>) { }
+    |         ~~~~~~   ~
+
+----------
+
+error[E0122]: the type of a list is `Array`
+
+  test.nwa:1:9
+
+  1 | fn f(a: [Int]) { }
+    |         ^^^^^ this is how another language writes it
+
+  help: write `Array<Int>`
+
+  1 | fn f(a: Array<Int>) { }
+    |         ~~~~~~   ~
+
+----------
+
+error[E0122]: a type can't end with `?`
+
+  test.nwa:1:9
+
+  1 | fn f(a: Int?) { }
+    |         ^^^^ this is how another language writes it
+
+  help: write `Option<Int>`
+
+  1 | fn f(a: Option<Int>) { }
+    |         ~~~~~~~   ~
+
+----------
+
+error[E0122]: the type of `()` is called `Unit`
+
+  test.nwa:1:11
+
+  1 | fn f() -> () { }
+    |           ^^ this is how another language writes it
+
+  help: write `Unit`
+
+  1 | fn f() -> Unit { }
+    |           ~~~~
+
+----------
+
+error[E0122]: your own type parameters don't work yet
+
+  test.nwa:1:9
+
+  1 | fn first<T>(a: Array<T>) { }
+    |         ^^^ this would make it generic
+
+  For now, only built-in types such as `Array<Int>` take other types. This is
+  planned for later.
+
+  help: write it for one exact type

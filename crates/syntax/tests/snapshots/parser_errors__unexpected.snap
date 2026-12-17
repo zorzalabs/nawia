@@ -1,0 +1,173 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  let x =\"), body!(\"  let x = 1 +\\n  let y = 2\"),\nbody!(\"  let x = f(1, , 2)\"), body!(\"  x: Int = 5\"), body!(\"  let in = 5\"),\nbody!(\"  for x on xs { }\"), body!(\"  match x { 1 -> a, 2: b }\"),\nbody!(\"  draw(width: 3, height: 4)\"), body!(\"  print(\\\"{price:.2}\\\")\"),\nbody!(\"  let f = fn x { x }\"), body!(\"  else { a() }\"), \"fn main { }\\n\",\n\"fn one() Int { 1 }\\n\",])"
+---
+error[E0101]: a value is missing after `=`
+
+  test.nwa:2:10
+
+  2 |   let x =
+    |          ^ it should come here
+
+----------
+
+error[E0101]: a value is missing after `+`
+
+  test.nwa:2:14
+
+  2 |   let x = 1 +
+    |              ^ it should come here
+
+----------
+
+error[E0101]: `,` can't stand here
+
+  test.nwa:2:16
+
+  2 |   let x = f(1, , 2)
+    |                ^ a value should be here
+
+----------
+
+error[E0101]: `:` can't stand here
+
+  test.nwa:2:4
+
+  2 |   x: Int = 5
+    |    ^ the statement is complete before this
+
+  help: to make a variable, start with `let` or `var`
+
+  2 |   let x: Int = 5
+    |   ~~~~
+
+----------
+
+error[E0101]: `in` can't be a name
+
+  test.nwa:2:7
+
+  2 |   let in = 5
+    |       ^^ this word has a fixed meaning in Nawia
+
+  help: choose another name, such as `in_`
+
+----------
+
+error[E0101]: the name `on` can't stand here
+
+  test.nwa:2:9
+
+  2 |   for x on xs { }
+    |         ^^ `in` should be here
+
+----------
+
+error[E0101]: this should be `=>`, not `->`
+
+  test.nwa:2:15
+
+  2 |   match x { 1 -> a, 2: b }
+    |               ^^ `=>` belongs here
+
+  help: write `=>`
+
+  2 |   match x { 1 => a, 2: b }
+    |               ~~
+
+----------
+
+error[E0101]: this should be `=>`, not `:`
+
+  test.nwa:2:22
+
+  2 |   match x { 1 -> a, 2: b }
+    |                      ^ `=>` belongs here
+
+  help: write `=>`
+
+  2 |   match x { 1 -> a, 2 => b }
+    |                      ~~~
+
+----------
+
+error[E0101]: `width:` can't stand here
+
+  test.nwa:2:8
+
+  2 |   draw(width: 3, height: 4)
+    |        ^^^^^^    ------- not needed
+
+  A call has only the values, in the right order.
+  There is 1 more like this in the file.
+
+  help: leave it out
+
+  2 |   draw(3, 4)
+
+----------
+
+error[E0101]: `:` can't stand here
+
+  test.nwa:2:16
+
+  2 |   print("{price:.2}")
+    |                ^ only an expression fits between the braces
+
+  help: to choose the number of digits, use `to_fixed`, as in
+  `"{price.to_fixed(2)}"`
+
+----------
+
+error[E0101]: the parameters of a closure need parentheses
+
+  test.nwa:2:14
+
+  2 |   let f = fn x { x }
+    |              ^ they are missing around this
+
+  help: add them
+
+  2 |   let f = fn(x) { x }
+    |             ~~~
+
+----------
+
+error[E0101]: `else` can't stand here
+
+  test.nwa:2:3
+
+  2 |   else { a() }
+    |   ^^^^ there is no `if` right before this
+
+  help: an `else` follows directly after the `}` of an `if`
+
+----------
+
+error[E0101]: a function needs parentheses after its name
+
+  test.nwa:1:8
+
+  1 | fn main { }
+    |        ^ they are missing here
+
+  Between them are the parameters. They are needed even if there are none.
+
+  help: add them
+
+  1 | fn main() { }
+    |        ~~
+
+----------
+
+error[E0101]: `->` is missing before the result type
+
+  test.nwa:1:10
+
+  1 | fn one() Int { 1 }
+    |          ^^^ this is the type of the result
+
+  help: add it
+
+  1 | fn one() -> Int { 1 }
+    |          ~~~

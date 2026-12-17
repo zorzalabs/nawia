@@ -65,9 +65,11 @@ mod string;
 
 use nawia_diagnostics::{Diagnostic, Edit, Span};
 
+use crate::habits::{self, Found};
 use crate::{Comment, CommentKind, Token, TokenKind};
 use characters::{is_name_continue, is_name_start, lookalike, quote_of};
 pub use errors::LEXER_CODES;
+pub(crate) use errors::int_too_big;
 use errors::{Problem, ProblemKind};
 use string::OpenString;
 
@@ -84,12 +86,20 @@ pub struct Lexed {
 
 /// Splits a source text into tokens. Works for every input, however broken.
 pub fn lex(source: &str) -> Lexed {
-    let lexer = Lexer::new(source).run();
+    let (tokens, comments, found) = scan(source);
     Lexed {
-        tokens: lexer.tokens,
-        comments: lexer.comments,
-        diagnostics: errors::explain(source, lexer.problems),
+        tokens,
+        comments,
+        diagnostics: habits::join(found),
     }
+}
+
+/// Does the work of [`lex`], but leaves repeated mistakes apart. The parser may
+/// still find out that some of them are part of a bigger one.
+pub(crate) fn scan(source: &str) -> (Vec<Token>, Vec<Comment>, Vec<Found>) {
+    let lexer = Lexer::new(source).run();
+    let found = errors::explain(source, lexer.problems);
+    (lexer.tokens, lexer.comments, found)
 }
 
 /// An entry of the mode stack.

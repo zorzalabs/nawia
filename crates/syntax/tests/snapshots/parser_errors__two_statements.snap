@@ -1,0 +1,47 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[body!(\"  let a = 1 let b = 2\"), body!(\"  print \\\"hello\\\"\"),\nbody!(\"  a() b()\"),])"
+---
+error[E0102]: two statements on one line
+
+  test.nwa:2:13
+
+  2 |   let a = 1 let b = 2
+    |             ^^^ a second one starts here
+
+  A statement ends where its line ends.
+
+  help: put it on its own line
+
+  2 |   let a = 1
+  3 |   let b = 2
+
+----------
+
+error[E0102]: `print` and a value stand next to each other
+
+  test.nwa:2:9
+
+  2 |   print "hello"
+    |         ^^^^^^^ nothing connects this to the code before it
+
+  help: to call `print`, put parentheses around the value
+
+  2 |   print("hello")
+    |        ~       ~
+
+----------
+
+error[E0102]: two statements on one line
+
+  test.nwa:2:7
+
+  2 |   a() b()
+    |       ^ a second one starts here
+
+  A statement ends where its line ends.
+
+  help: put it on its own line
+
+  2 |   a()
+  3 |   b()

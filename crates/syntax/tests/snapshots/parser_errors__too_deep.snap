@@ -1,0 +1,12 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[&format!(\"fn main() {{\\n{}1{}\\n}}\\n\", \"(\\n\".repeat(300),\n\")\\n\".repeat(300)),])"
+---
+error[E0121]: this code is nested too deeply
+
+  test.nwa:101:1
+
+  101 | (
+      | ^ the compiler gives up here
+
+  help: split it up, with variables or functions for the parts

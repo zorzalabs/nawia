@@ -1,0 +1,189 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"const SIZE = 3\\n\", \"function main() { }\\n\", \"def main():\\n  print(1)\\n\",\n\"pub fn main() { }\\n\", \"class Point { x: Float }\\n\", \"import math\\n\",\nbody!(\"  let mut x = 1\"), body!(\"  if a { } elif b { }\"),\nbody!(\"  if a === b { }\"), body!(\"  let x = 2 ** 8\"),\nbody!(\"  let x = a ?? b\"),])"
+---
+error[E0111]: Nawia doesn't use `const`
+
+  test.nwa:1:1
+
+  1 | const SIZE = 3
+    | ^^^^^ `const` has no meaning here
+
+  `let` gives a value a name for good. `var` makes a variable that can change.
+
+  help: write `let`
+
+  1 | let SIZE = 3
+    | ~~~
+
+----------
+
+error[E0114]: the name of a constant has to start with a lowercase letter
+
+  test.nwa:1:7
+
+  1 | const SIZE = 3
+    |       ^^^^ this starts with a capital
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `size`
+
+  1 | const size = 3
+    |       ~~~~
+
+----------
+
+error[E0111]: functions start with `fn`
+
+  test.nwa:1:1
+
+  1 | function main() { }
+    | ^^^^^^^^ `function` has no meaning here
+
+  help: write `fn`
+
+  1 | fn main() { }
+    | ~~
+
+----------
+
+error[E0111]: functions start with `fn`
+
+  test.nwa:1:1
+
+  1 | def main():
+    | ^^^ `def` has no meaning here
+
+  help: write `fn`
+
+  1 | fn main():
+    | ~~
+
+----------
+
+error[E0105]: the body of a function needs braces
+
+  test.nwa:1:11
+
+  1 | def main():
+    |           ^ there should be a `{` here
+
+  help: put the body between `{` and `}`
+
+  1 | def main() {
+    |           ~~
+  2 |   print(1)
+    |           ~
+  3 | }
+    | ~
+
+----------
+
+error[E0111]: Nawia doesn't use `pub`
+
+  test.nwa:1:1
+
+  1 | pub fn main() { }
+    | ^^^ not needed
+
+  Everything in a program can be used everywhere in it.
+
+  help: leave it out
+
+  1 | fn main() { }
+
+----------
+
+error[E0111]: Nawia has no classes
+
+  test.nwa:1:1
+
+  1 | class Point { x: Float }
+    | ^^^^^ `class` has no meaning here
+
+  A struct holds the data. Functions stand outside of it, and can be called
+  with a dot if their first parameter is the struct.
+
+  help: write `struct`
+
+  1 | struct Point { x: Float }
+    | ~~~~~~
+
+----------
+
+error[E0111]: Nawia has no imports yet
+
+  test.nwa:1:1
+
+  1 | import math
+    | ^^^^^^ `import` has no meaning here
+
+  A program is one file. Everything in the standard library can be used right
+  away.
+
+----------
+
+error[E0111]: a variable that can change starts with `var`
+
+  test.nwa:2:3
+
+  2 |   let mut x = 1
+    |   ^^^^^^^ `mut` has no meaning here
+
+  help: write `var`
+
+  2 |   var x = 1
+    |   ~~~
+
+----------
+
+error[E0111]: Nawia doesn't use `elif`
+
+  test.nwa:2:12
+
+  2 |   if a { } elif b { }
+    |            ^^^^ `elif` has no meaning here
+
+  help: write `else if`
+
+  2 |   if a { } else if b { }
+    |            ~~~~~~~
+
+----------
+
+error[E0111]: Nawia has no operator `===`
+
+  test.nwa:2:8
+
+  2 |   if a === b { }
+    |        ^^^ `===` has no meaning here
+
+  help: write `==`
+
+  2 |   if a == b { }
+    |        ~~
+
+----------
+
+error[E0111]: Nawia has no operator `**`
+
+  test.nwa:2:13
+
+  2 |   let x = 2 ** 8
+    |             ^^ this has no meaning here
+
+  help: for powers, use `pow`, as in `2.pow(8)`
+
+----------
+
+error[E0111]: Nawia has no operator `??`
+
+  test.nwa:2:13
+
+  2 |   let x = a ?? b
+    |             ^^ this has no meaning here
+
+  help: to replace a missing value, use `unwrap_or`, as in
+  `name.unwrap_or("nobody")`
