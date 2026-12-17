@@ -77,7 +77,7 @@ cargo run --release -p nawia -- repl
 With [wasmtime](https://wasmtime.dev), you can also run a compiled program:
 
 ```sh
-cargo run --release -p nawia -- build primes.nwa -o primes.wasm
+cargo run --release -p nawia -- build examples/primes.nwa -o primes.wasm
 wasmtime primes.wasm
 ```
 
