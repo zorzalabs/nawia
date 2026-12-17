@@ -11,5 +11,6 @@ workspace = true
 
 [dependencies]
 nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
+nawia-interp = { version = "0.1.0", path = "../interp" }
 nawia-syntax = { version = "0.1.0", path = "../syntax" }
 nawia-types = { version = "0.1.0", path = "../types" }

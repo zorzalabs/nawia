@@ -102,6 +102,7 @@ name = "nawia"
 version = "0.1.0"
 dependencies = [
  "nawia-diagnostics",
+ "nawia-interp",
  "nawia-syntax",
  "nawia-types",
 ]

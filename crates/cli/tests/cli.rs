@@ -134,3 +134,63 @@ fn check_needs_a_file() {
     assert_eq!(nawia(&["check"]).status.code(), Some(2));
     assert_eq!(nawia(&["check", "missing.nwa"]).status.code(), Some(2));
 }
+
+#[test]
+fn run_prints_the_output() {
+    let path = file(
+        "run_good",
+        b"fn main() {\n  print(\"hi\")\n  print(1 + 2)\n}\n",
+    );
+    let out = nawia(&["run", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "hi\n3\n");
+    assert!(out.stderr.is_empty());
+}
+
+#[test]
+fn run_shows_an_error_from_main() {
+    let source = b"fn main() -> Result<Unit, String> {\n  print(1)\n  Err(\"no luck\")\n}\n";
+    let out = nawia(&["run", &file("run_failed", source)]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "1\n");
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "error: no luck\n");
+}
+
+#[test]
+fn run_does_not_start_a_program_with_mistakes() {
+    let source = b"fn main() {\n  print(1)\n  print(1 + 2.0)\n}\n";
+    let out = nawia(&["run", &file("run_bad", source)]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0303]"));
+}
+
+#[test]
+fn run_shows_a_panic() {
+    let source = b"fn main() {\n  print(1)\n  let xs = [1, 2]\n  print(xs[2])\n}\n";
+    let out = nawia(&["run", &file("run_panic", source)]);
+    assert_eq!(out.status.code(), Some(101));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "1\n");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.starts_with("panic: there is no item at index 2\n"),
+        "{err}"
+    );
+    assert!(err.contains("test.nwa:4:9"), "{err}");
+}
+
+/// The real call stack of the real program, in whatever way it was built.
+#[test]
+fn run_survives_endless_recursion() {
+    let source = b"fn f(n: Int) -> Int { [n].fold(0, fn(a, b) { a + f(b + 1) }) }\n\
+                   fn main() { print(f(0)) }\n";
+    let out = nawia(&["run", &file("run_deep", source)]);
+    assert_eq!(out.status.code(), Some(101));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("calls are nested too deeply"));
+}
+
+#[test]
+fn run_needs_a_file() {
+    assert_eq!(nawia(&["run"]).status.code(), Some(2));
+    assert_eq!(nawia(&["run", "missing.nwa"]).status.code(), Some(2));
+}

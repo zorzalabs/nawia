@@ -1,39 +1,65 @@
 //! The `nawia` command.
 
 mod debug;
+mod run;
 
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
+use nawia_types::{Checked, Options};
 
 const HELP: &str = "\
 Nawia. Where your bugs go to die.
 
-Usage: nawia check FILE
+Usage: nawia run FILE
+       nawia check FILE
        nawia [OPTION]
 
 Commands:
+  run FILE       Run a program
   check FILE     Look for mistakes in a program, without running it
 
 Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage. Running programs comes next.
+Nawia is at an early stage. Maps and parts of the library are still missing.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
 const FAILURE: u8 = 2;
 
+/// How much memory the call stack may use. Nawia programs can nest their calls
+/// deeply, and the main thread of a process often has only 1 to 8 MB. The
+/// system gives out the memory only when it is needed.
+const STACK_SIZE: usize = 256 << 20;
+
+/// How deep the interpreter may go. The rest of the stack is for everything
+/// around it.
+const MAX_DEPTH: usize = (STACK_SIZE - (4 << 20)) / nawia_interp::STACK_PER_LEVEL;
+
 fn main() -> ExitCode {
+    let thread = std::thread::Builder::new().stack_size(STACK_SIZE);
+    match thread.spawn(command) {
+        Ok(thread) => match thread.join() {
+            Ok(code) => code,
+            Err(panic) => std::panic::resume_unwind(panic),
+        },
+        Err(error) => fail(&format!("can't start: {error}")),
+    }
+}
+
+fn command() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let words: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
     let words: Vec<&str> = words.iter().map(|word| word.as_ref()).collect();
     match words[..] {
         [] | ["-h" | "--help", ..] => print!("{HELP}"),
         ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
+        ["run", _] => return run::run(&args[1]),
+        ["run", ..] => return fail("`run` needs one file\n\nhelp: nawia run FILE"),
         ["check", _] => return check(&args[1]),
         ["check", ..] => return fail("`check` needs one file\n\nhelp: nawia check FILE"),
         // For working on the compiler, so the help doesn't mention it.
@@ -49,17 +75,23 @@ fn main() -> ExitCode {
 
 /// `nawia check FILE`
 fn check(path: &OsString) -> ExitCode {
-    let file = match read_source(path) {
-        Ok(file) => file,
+    let (file, checked) = match check_file(path) {
+        Ok(checked) => checked,
         Err(message) => return fail(&message),
     };
-    let parsed = nawia_syntax::parse(file.text());
-    let checked = nawia_types::check(file.text(), &parsed, nawia_types::Options::default());
     show(&file, &checked.diagnostics);
     match checked.program {
         Some(_) => ExitCode::SUCCESS,
         None => ExitCode::from(FAILURE),
     }
+}
+
+/// Reads and checks a program.
+fn check_file(path: &OsString) -> Result<(SourceFile, Checked), String> {
+    let file = read_source(path)?;
+    let parsed = nawia_syntax::parse(file.text());
+    let checked = nawia_types::check(file.text(), &parsed, Options::default());
+    Ok((file, checked))
 }
 
 /// Reports a problem that has nothing to do with a place in the source.
