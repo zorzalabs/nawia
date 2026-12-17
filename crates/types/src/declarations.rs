@@ -291,6 +291,29 @@ impl Globals {
         }
     }
 
+    /// Whether a value of this type can have a function somewhere inside.
+    pub fn has_function(&self, ty: &Type) -> bool {
+        // The list is there instead of recursion, because types can contain
+        // each other, and can be many steps deep.
+        let mut todo = vec![ty];
+        let mut structs = HashSet::new();
+        let mut enums = HashSet::new();
+        while let Some(ty) = todo.pop() {
+            match ty {
+                Type::Function(..) => return true,
+                Type::Struct(id) if structs.insert(*id) => {
+                    todo.extend(self.structs[id.0].fields.iter().map(|field| &field.ty));
+                }
+                Type::Enum(id) if enums.insert(*id) => {
+                    let variants = self.enums[id.0].variants.iter();
+                    todo.extend(variants.flat_map(|variant| &variant.types));
+                }
+                _ => todo.extend(ty.parts()),
+            }
+        }
+        false
+    }
+
     /// The name of a type, the way a program writes it.
     pub fn show(&self, ty: &Type) -> String {
         match ty {

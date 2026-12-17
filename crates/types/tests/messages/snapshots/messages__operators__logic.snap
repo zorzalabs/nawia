@@ -1,0 +1,23 @@
+---
+source: crates/types/tests/messages/operators.rs
+expression: "crate :: show(& [body!(\"  let x = 1 && true\"), body!(\"  let x = !\\\"\\\"\"),])"
+---
+error[E0301]: this should be a Bool, but it is an Int
+
+  test.nwa:2:11
+
+  2 |   let x = 1 && true
+    |           ^ -- `&&` needs a Bool on both sides
+    |           |
+    |           this is an Int
+
+----------
+
+error[E0301]: this should be a Bool, but it is a String
+
+  test.nwa:2:12
+
+  2 |   let x = !""
+    |            ^^ this is a String
+
+  `!` turns `true` into `false` and back. It needs a Bool.

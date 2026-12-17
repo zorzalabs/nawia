@@ -1,0 +1,13 @@
+---
+source: crates/types/tests/messages/operators.rs
+expression: "crate :: show(& [body!(\"  let x = main == main\")])"
+---
+error[E0314]: functions can't be compared
+
+  test.nwa:2:11
+
+  2 |   let x = main == main
+    |           ^^^^^^^^^^^^ this compares a function `fn()` with another
+
+  There is no way to find out whether two functions always do the same. So
+  `==` and `!=` work only on values without functions in them.

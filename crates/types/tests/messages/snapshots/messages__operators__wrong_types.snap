@@ -1,0 +1,59 @@
+---
+source: crates/types/tests/messages/operators.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x = true + false\"), body!(\"  let x = [1] + [2]\"),\nbody!(\"  let x = [1] < [2]\"), body!(\"  let x = \\\"ab\\\" * \\\"c\\\"\"),\nbody!(\"  let x = -\\\"a\\\"\"),])"
+---
+error[E0303]: `+` doesn't work on Bool
+
+  test.nwa:2:16
+
+  2 |   let x = true + false
+    |           ---- ^ ----- this is a Bool
+
+  `+` adds two numbers, or joins two Strings.
+
+----------
+
+error[E0303]: `+` doesn't work on Array<Int>
+
+  test.nwa:2:15
+
+  2 |   let x = [1] + [2]
+    |           --- ^ --- this is an Array<Int>
+
+  `+` adds two numbers, or joins two Strings.
+
+  help: to join two arrays, use `concat`: `a.concat(b)`
+
+----------
+
+error[E0303]: `<` doesn't work on Array<Int>
+
+  test.nwa:2:15
+
+  2 |   let x = [1] < [2]
+    |           --- ^ --- this is an Array<Int>
+
+  Only numbers and Strings have an order, so only they can be smaller or
+  bigger than others.
+
+----------
+
+error[E0303]: `*` doesn't work on String
+
+  test.nwa:2:16
+
+  2 |   let x = "ab" * "c"
+    |           ---- ^ --- this is a String
+
+  This works only on two Ints or two Floats.
+
+----------
+
+error[E0303]: `-` doesn't work on a String
+
+  test.nwa:2:11
+
+  2 |   let x = -"a"
+    |           ^--- this is a String
+
+  A `-` in front of a value works only on an Int or a Float.

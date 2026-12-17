@@ -1,0 +1,32 @@
+---
+source: crates/types/tests/messages/operators.rs
+expression: "crate ::\nshow(& [body!(\"  var x = 1\\n  x += 1.5\"), body!(\"  var x = 1.5\\n  x *= 2\"),])"
+---
+error[E0303]: `+=` doesn't work on an Int and a Float
+
+  test.nwa:3:5
+
+  3 |   x += 1.5
+    |   - ^^ --- this is a Float
+    |   |
+    |   this is an Int
+
+  Types never convert by themselves, not even numbers.
+
+----------
+
+error[E0303]: `*=` doesn't work on a Float and an Int
+
+  test.nwa:3:5
+
+  3 |   x *= 2
+    |   - ^^ - this is an Int
+    |   |
+    |   this is a Float
+
+  Types never convert by themselves, not even numbers.
+
+  help: turn the Int into a Float
+
+  3 |   x *= 2.to_float()
+    |         ~~~~~~~~~~~

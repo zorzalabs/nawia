@@ -3,6 +3,7 @@
 use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::ast;
 
+use super::operators::Side;
 use super::{Body, VariableKind, Want, Why};
 use crate::errors;
 use crate::tree::{Place, StmtKind};
@@ -18,6 +19,22 @@ impl Body<'_> {
             self.expr(value, None);
             return None;
         };
+        if let Some(op) = op {
+            let value = self.expr(value, None);
+            // The operator stands between the two.
+            let gap = Span::new(target.span.end, value.span.start.max(target.span.end));
+            let before = self.code(gap);
+            let start = gap.start + (before.len() - before.trim_start().len());
+            let op_span = Span::new(start, start + before.trim().len());
+            let side = Side {
+                ty: &place.ty,
+                span: place.span,
+                value: None,
+            };
+            self.operator(op, op_span, side, Side::of(&value));
+            let op = Some(op);
+            return Some(StmtKind::Assign { place, op, value });
+        }
         let variable = &self.variables[place.local.0];
         let one = self.globals.one(&self.unknowns.fill(&place.ty));
         let want = Want {

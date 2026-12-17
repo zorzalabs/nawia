@@ -53,6 +53,13 @@ impl Body<'_> {
             ast::ExprKind::String(parts) => self.string(parts, span),
             ast::ExprKind::Array(items) => self.array(items, want, span),
             ast::ExprKind::Name(name) => self.name(name, span),
+            ast::ExprKind::Unary { op, operand } => self.unary(*op, operand, span),
+            ast::ExprKind::Binary {
+                op,
+                op_span,
+                left,
+                right,
+            } => self.binary(*op, *op_span, (left, right), span),
             ast::ExprKind::Error(parts) => {
                 for part in parts {
                     self.expr(part, None);

@@ -12,7 +12,9 @@ pub const CHECKER_CODES: &[&str] = &[
     CONTAINS_ITSELF,
     MISMATCH,
     UNDECIDED,
+    OPERATOR,
     TYPE_ARGUMENTS,
+    COMPARE_FUNCTIONS,
     NO_MAPS,
     ENDLESS,
 ];
@@ -24,7 +26,9 @@ const CANT_CHANGE: &str = "E0207";
 const CONTAINS_ITSELF: &str = "E0211";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
+const OPERATOR: &str = "E0303";
 const TYPE_ARGUMENTS: &str = "E0308";
+const COMPARE_FUNCTIONS: &str = "E0314";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
 
@@ -299,4 +303,29 @@ pub(crate) fn change_of_global(name: &str, span: Span) -> Diagnostic {
         format!("`{name}` can't change, because it is declared outside of functions"),
     )
     .with_help("variables that change live inside of functions")
+}
+
+// Operators.
+
+/// `types` is what the operator was used on.
+pub(crate) fn operator(symbol: &str, span: Span, types: &str) -> Diagnostic {
+    Diagnostic::error(
+        OPERATOR,
+        format!("`{symbol}` doesn't work on {types}"),
+        span,
+        "",
+    )
+}
+
+pub(crate) fn compare_functions(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        COMPARE_FUNCTIONS,
+        "functions can't be compared",
+        span,
+        format!("this compares {one} with another"),
+    )
+    .with_explanation(
+        "There is no way to find out whether two functions always do the same. So `==` and \
+         `!=` work only on values without functions in them.",
+    )
 }

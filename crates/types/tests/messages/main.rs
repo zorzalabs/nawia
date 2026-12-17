@@ -21,6 +21,7 @@ macro_rules! body {
 
 mod declarations;
 mod docs;
+mod operators;
 mod values;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};

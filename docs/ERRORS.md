@@ -763,6 +763,22 @@ fn no_names() -> Array<String> {
 }
 ```
 
+### E0303: an operator on the wrong types
+
+`+` `-` `*` `/` `%` work on two Ints or on two Floats, and `+` also joins two Strings. `<` and its relatives compare two numbers or two Strings. Both sides need the same type, and nothing converts by itself.
+
+```nawia
+fn main() {
+  let sum = 1 + 2.5
+}
+```
+
+```nawia
+fn sum() -> Float {
+  1.0 + 2.5
+}
+```
+
 ### E0308: wrong types in `< >`
 
 `Array` and `Option` take one type, and `Result` takes two. All other types take none.
@@ -777,6 +793,24 @@ struct Team {
 struct Team {
   players: Array<String>,
 }
+```
+
+### E0314: comparing functions
+
+There is no way to find out whether two functions always do the same. So `==` and `!=` don't work on functions, nor on values that have functions inside.
+
+```nawia
+fn one() -> Int { 1 }
+
+fn two() -> Int { 2 }
+
+fn same() -> Bool { one == two }
+```
+
+```nawia
+fn one() -> Int { 1 }
+
+fn same(n: Int) -> Bool { one() == n }
 ```
 
 ### E0317: maps don't work yet

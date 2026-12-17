@@ -13,6 +13,7 @@ mod expressions;
 mod finish;
 mod mismatch;
 mod names;
+mod operators;
 mod places;
 mod statements;
 
@@ -47,6 +48,27 @@ impl Why {
             text: text.into(),
         }
     }
+
+    /// A reason that has no place in the program.
+    pub fn general(text: impl Into<String>) -> Self {
+        Why {
+            span: None,
+            text: text.into(),
+        }
+    }
+}
+
+/// Something that can be checked only when all types are known.
+#[derive(Debug, Clone)]
+enum Later {
+    /// Whether the operator works on this type.
+    Operator {
+        op: ast::BinaryOp,
+        span: Span,
+        ty: Type,
+    },
+    /// Whether values of this type can be compared with `==`.
+    Compare { span: Span, ty: Type },
 }
 
 /// A local variable while its function is checked.
@@ -89,6 +111,7 @@ pub(crate) struct Body<'a> {
     /// The names that can be used here, the innermost block last.
     scopes: Vec<HashMap<String, LocalId>>,
     frames: Vec<Frame>,
+    later: Vec<Later>,
     /// Like [`Globals::lost`], but only for this function.
     lost: HashSet<String>,
 }
@@ -104,6 +127,7 @@ impl<'a> Body<'a> {
             variables: Vec::new(),
             scopes: Vec::new(),
             frames: Vec::new(),
+            later: Vec::new(),
             lost: HashSet::new(),
         }
     }
@@ -151,6 +175,7 @@ impl<'a> Body<'a> {
             result: result.clone(),
         });
         let mut body = self.block_here(&item.body, Some(&result));
+        self.check_later();
         self.finish_block(&mut body);
         let function = tree::Function {
             name: signature.name.clone(),
