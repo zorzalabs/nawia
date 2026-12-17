@@ -93,8 +93,12 @@ impl Body<'_> {
                 self.lost.extend(words(self.source, statement.span));
                 return None;
             }
-            // The other kinds come next.
-            _ => return None,
+            ast::StmtKind::While { condition, body } => self.while_loop(condition, body),
+            ast::StmtKind::For {
+                names,
+                iterable,
+                body,
+            } => self.for_loop(names, iterable, body),
         };
         Some(Stmt {
             kind,

@@ -9,6 +9,7 @@
 //!
 //! After a mistake, the type is [`Type::Error`], which fits everywhere.
 
+mod control;
 mod expressions;
 mod finish;
 mod mismatch;
@@ -89,6 +90,8 @@ enum VariableKind {
     Var,
     /// A parameter of a function or closure.
     Param,
+    /// A name between `for` and `in`.
+    Loop,
 }
 
 /// A function or closure that is being checked.
@@ -96,6 +99,8 @@ enum VariableKind {
 struct Frame {
     /// The type of its result.
     result: Want,
+    /// How many loops there are around the current code.
+    loops: usize,
 }
 
 /// Checks one function.
@@ -173,6 +178,7 @@ impl<'a> Body<'a> {
         };
         self.frames.push(Frame {
             result: result.clone(),
+            loops: 0,
         });
         let mut body = self.block_here(&item.body, Some(&result));
         self.check_later();
@@ -195,6 +201,21 @@ impl<'a> Body<'a> {
 
     fn look(&self, ty: &Type) -> Type {
         self.unknowns.look(ty)
+    }
+
+    fn frame(&mut self) -> &mut Frame {
+        self.frames
+            .last_mut()
+            .expect("code is always in a function")
+    }
+
+    /// Asks for a type that has to be known at this point. `ty` is an unknown.
+    fn need_type(&mut self, ty: &Type) {
+        // An earlier mistake may be the reason why it isn't known.
+        if !self.has_errors() {
+            self.report_undecided(ty);
+        }
+        let _ = self.unknowns.unify(ty, &Type::Error, Span::at(0));
     }
 
     /// The code of a span.

@@ -11,6 +11,11 @@ error[E0301]: this should be a Bool, but it is an Int
     |           |
     |           this is an Int
 
+  help: compare it with something
+
+  2 |   let x = 1 != 0 && true
+    |            ~~~~~
+
 ----------
 
 error[E0301]: this should be a Bool, but it is a String
@@ -21,3 +26,8 @@ error[E0301]: this should be a Bool, but it is a String
     |            ^^ this is a String
 
   `!` turns `true` into `false` and back. It needs a Bool.
+
+  help: ask whether there is something in it
+
+  2 |   let x = !!"".is_empty()
+    |            ~  ~~~~~~~~~~~

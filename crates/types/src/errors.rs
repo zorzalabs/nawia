@@ -9,12 +9,14 @@ pub const CHECKER_CODES: &[&str] = &[
     UNKNOWN_TYPE,
     DECLARED_TWICE,
     CANT_CHANGE,
+    OUTSIDE_OF_LOOP,
     CONTAINS_ITSELF,
     MISMATCH,
     UNDECIDED,
     OPERATOR,
     TYPE_ARGUMENTS,
     COMPARE_FUNCTIONS,
+    BAD_LOOP,
     NO_MAPS,
     ENDLESS,
 ];
@@ -23,12 +25,14 @@ const UNKNOWN_NAME: &str = "E0201";
 const UNKNOWN_TYPE: &str = "E0202";
 const DECLARED_TWICE: &str = "E0204";
 const CANT_CHANGE: &str = "E0207";
+const OUTSIDE_OF_LOOP: &str = "E0208";
 const CONTAINS_ITSELF: &str = "E0211";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
 const TYPE_ARGUMENTS: &str = "E0308";
 const COMPARE_FUNCTIONS: &str = "E0314";
+const BAD_LOOP: &str = "E0315";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
 
@@ -328,4 +332,63 @@ pub(crate) fn compare_functions(span: Span, one: &str) -> Diagnostic {
         "There is no way to find out whether two functions always do the same. So `==` and \
          `!=` work only on values without functions in them.",
     )
+}
+
+pub(crate) fn change_of_loop(name: &str, span: Span, declared: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because the loop gives it its value"),
+    )
+    .with_label(declared, "it is declared here")
+    .with_help(format!(
+        "to change it inside of the loop, use a copy: `var new_{name} = {name}`"
+    ))
+}
+
+// Control flow.
+
+pub(crate) fn if_without_else(keyword: Span, wanted: &str) -> Diagnostic {
+    Diagnostic::error(
+        MISMATCH,
+        format!("this `if` should give {wanted}, but it has no `else`"),
+        keyword,
+        "what if the condition is false?",
+    )
+    .with_help("add an `else { ... }` with a value for that case")
+}
+
+pub(crate) fn return_without_value(span: Span, wanted: &str) -> Diagnostic {
+    Diagnostic::error(
+        MISMATCH,
+        format!("this should return {wanted}, but it returns nothing"),
+        span,
+        "a value is missing here",
+    )
+}
+
+pub(crate) fn outside_of_loop(word: &str, span: Span, is_in_closure: bool) -> Diagnostic {
+    let error = Diagnostic::error(
+        OUTSIDE_OF_LOOP,
+        format!("`{word}` works only in a loop"),
+        span,
+        "there is no loop around this",
+    );
+    match (is_in_closure, word) {
+        (true, _) => error.with_explanation(
+            "There is a loop further out, but a closure is a function of its own, and can't \
+             control the code that calls it.",
+        ),
+        (false, "break") => error.with_help("to leave the function, write `return`"),
+        _ => error,
+    }
+}
+
+pub(crate) fn bad_loop(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        BAD_LOOP,
+        "a `for` loop can't walk through this",
+        span,
+        format!("this is {one}"),
+    )
+    .with_explanation("A `for` loop walks through an array or a range such as `0..10`.")
 }

@@ -708,6 +708,27 @@ fn count() -> Int {
 }
 ```
 
+### E0208: `break` or `continue` outside of a loop
+
+These two words control the loop around them, so there has to be one. A closure is a function of its own: in it, they can't control a loop outside.
+
+```nawia
+fn main() {
+  let is_done = true
+  if is_done { break }
+}
+```
+
+```nawia
+fn main() {
+  var count = 0
+  while true {
+    if count == 10 { break }
+    count += 1
+  }
+}
+```
+
 ### E0211: a struct that contains itself
 
 To build such a struct, you would first need another one, and so on without an end. With an `Option`, an `Array` or an enum in between, it can stop somewhere.
@@ -811,6 +832,26 @@ fn same() -> Bool { one == two }
 fn one() -> Int { 1 }
 
 fn same(n: Int) -> Bool { one() == n }
+```
+
+### E0315: a `for` over something else
+
+A `for` loop walks through an array or a range.
+
+```nawia
+fn sum(n: Int) -> Int {
+  var sum = 0
+  for i in n { sum += i }
+  sum
+}
+```
+
+```nawia
+fn sum(n: Int) -> Int {
+  var sum = 0
+  for i in 0..n { sum += i }
+  sum
+}
 ```
 
 ### E0317: maps don't work yet

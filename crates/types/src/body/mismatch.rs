@@ -110,6 +110,24 @@ impl Body<'_> {
                                hand the error to the caller";
                 (message.to_string(), Vec::new())
             }
+            (Type::Int, Type::Bool) => {
+                let end = Span::at(value.span.end);
+                let message = "compare it with something".to_string();
+                (message, vec![Edit::new(end, " != 0")])
+            }
+            (Type::String | Type::Array(_), Type::Bool) => {
+                let mut edits = self.call_after(value, "is_empty");
+                edits.insert(0, Edit::new(Span::at(value.span.start), "!"));
+                ("ask whether there is something in it".to_string(), edits)
+            }
+            (Type::Option(_), Type::Bool) => {
+                let message = "ask whether there is a value".to_string();
+                (message, self.call_after(value, "is_some"))
+            }
+            (Type::Result(..), Type::Bool) => {
+                let message = "ask whether it worked".to_string();
+                (message, self.call_after(value, "is_ok"))
+            }
             (Type::Function(params, result), _) if params.is_empty() && **result == *wanted => {
                 let end = Span::at(value.span.end);
                 ("call the function".to_string(), vec![Edit::new(end, "()")])

@@ -1,0 +1,65 @@
+---
+source: crates/types/tests/messages/control.rs
+expression: "crate ::\nshow(&\n[body!(\"  if 1 { }\"), body!(\"  while \\\"\\\" { }\"),\nbody!(\"  let n = 3\\n  if n % 2 { }\"), body!(\"  if [1] { }\"),])"
+---
+error[E0301]: this should be a Bool, but it is an Int
+
+  test.nwa:2:6
+
+  2 |   if 1 { }
+    |      ^ this is an Int
+
+  The condition of an `if` has to be a Bool.
+
+  help: compare it with something
+
+  2 |   if 1 != 0 { }
+    |       ~~~~~
+
+----------
+
+error[E0301]: this should be a Bool, but it is a String
+
+  test.nwa:2:9
+
+  2 |   while "" { }
+    |         ^^ this is a String
+
+  The condition of a `while` has to be a Bool.
+
+  help: ask whether there is something in it
+
+  2 |   while !"".is_empty() { }
+    |         ~  ~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be a Bool, but it is an Int
+
+  test.nwa:3:6
+
+  3 |   if n % 2 { }
+    |      ^^^^^ this is an Int
+
+  The condition of an `if` has to be a Bool.
+
+  help: compare it with something
+
+  3 |   if n % 2 != 0 { }
+    |           ~~~~~
+
+----------
+
+error[E0301]: this should be a Bool, but it is an Array<Int>
+
+  test.nwa:2:6
+
+  2 |   if [1] { }
+    |      ^^^ this is an Array<Int>
+
+  The condition of an `if` has to be a Bool.
+
+  help: ask whether there is something in it
+
+  2 |   if ![1].is_empty() { }
+    |      ~   ~~~~~~~~~~~

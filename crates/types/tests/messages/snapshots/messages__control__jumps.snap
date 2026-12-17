@@ -1,0 +1,21 @@
+---
+source: crates/types/tests/messages/control.rs
+expression: "crate :: show(& [body!(\"  break\"), body!(\"  while true { }\\n  continue\")])"
+---
+error[E0208]: `break` works only in a loop
+
+  test.nwa:2:3
+
+  2 |   break
+    |   ^^^^^ there is no loop around this
+
+  help: to leave the function, write `return`
+
+----------
+
+error[E0208]: `continue` works only in a loop
+
+  test.nwa:3:3
+
+  3 |   continue
+    |   ^^^^^^^^ there is no loop around this

@@ -1,0 +1,100 @@
+---
+source: crates/types/tests/messages/control.rs
+expression: "crate ::\nshow(&\n[body!(\"  for i in 10 { }\"), body!(\"  for c in \\\"abc\\\" { }\"),\nbody!(\"  for i in 0..1.5 { }\"), body!(\"  for i in 0..3 { i += 1 }\"),\nbody!(\"  for (k, v) in [1] { }\"), body!(\"  for x in true { }\"),\nbody!(\"  let xs = []\\n  for x in xs { for y in x { } }\"),])"
+---
+error[E0315]: a `for` loop can't walk through this
+
+  test.nwa:2:12
+
+  2 |   for i in 10 { }
+    |            ^^ this is an Int
+
+  A `for` loop walks through an array or a range such as `0..10`.
+
+  help: to count up to this number, write a range
+
+  2 |   for i in 0..10 { }
+    |            ~~~
+
+----------
+
+error[E0315]: a `for` loop can't walk through this
+
+  test.nwa:2:12
+
+  2 |   for c in "abc" { }
+    |            ^^^^^ this is a String
+
+  A `for` loop walks through an array or a range such as `0..10`.
+
+  help: `chars` gives an array with all the characters
+
+  2 |   for c in "abc".chars() { }
+    |                 ~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a Float
+
+  test.nwa:2:15
+
+  2 |   for i in 0..1.5 { }
+    |               ^^^ this is a Float
+
+  A range counts from one Int to another.
+
+  help: turn it into an Int. This drops the part after the point
+
+  2 |   for i in 0..1.5.to_int() { }
+    |                  ~~~~~~~~~
+
+----------
+
+error[E0207]: `i` can't change, because the loop gives it its value
+
+  test.nwa:2:19
+
+  2 |   for i in 0..3 { i += 1 }
+    |       -           ^ this would change it
+    |       |
+    |       it is declared here
+
+  help: to change it inside of the loop, use a copy: `var new_i = i`
+
+----------
+
+error[E0317]: maps don't work yet
+
+  test.nwa:2:8
+
+  2 |   for (k, v) in [1] { }
+    |        ^^^^ this needs a map
+
+  They are part of the language, but this version of the compiler can't build
+  them.
+
+  help: until then, an array of structs with a key and a value can do the job
+
+----------
+
+error[E0315]: a `for` loop can't walk through this
+
+  test.nwa:2:12
+
+  2 |   for x in true { }
+    |            ^^^^ this is a Bool
+
+  A `for` loop walks through an array or a range such as `0..10`.
+
+----------
+
+error[E0302]: what does this array hold?
+
+  test.nwa:2:12
+
+  2 |   let xs = []
+    |            ^^ the type of its items is not clear
+
+  Nothing in this function decides it.
+
+  help: write the type, for example like this: `let names: Array<String> = []`

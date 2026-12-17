@@ -30,6 +30,14 @@ impl Body<'_> {
                     span,
                 };
             }
+            ast::ExprKind::If {
+                condition,
+                then,
+                otherwise,
+            } => return self.if_expr(condition, then, otherwise.as_deref(), want, span),
+            ast::ExprKind::Return(value) => self.return_expr(value.as_deref(), span),
+            ast::ExprKind::Break => self.jump(ExprKind::Break, span),
+            ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
             ast::ExprKind::Int(value) => Expr {
                 kind: ExprKind::Int(*value),
                 ty: Type::Int,

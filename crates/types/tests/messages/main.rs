@@ -19,6 +19,7 @@ macro_rules! body {
     };
 }
 
+mod control;
 mod declarations;
 mod docs;
 mod operators;

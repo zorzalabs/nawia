@@ -1,0 +1,23 @@
+---
+source: crates/types/tests/messages/control.rs
+expression: "crate ::\nshow(&\n[\"fn one() -> Int {\\n  return \\\"one\\\"\\n}\\n\",\n\"fn one() -> Int {\\n  return\\n}\\n\",])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:10
+
+  1 | fn one() -> Int {
+    |             --- `one` says it returns an Int
+  2 |   return "one"
+    |          ^^^^^ this is a String
+
+----------
+
+error[E0301]: this should return an Int, but it returns nothing
+
+  test.nwa:2:3
+
+  1 | fn one() -> Int {
+    |             --- `one` says it returns an Int
+  2 |   return
+    |   ^^^^^^ a value is missing here

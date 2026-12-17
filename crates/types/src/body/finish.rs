@@ -33,28 +33,37 @@ impl Body<'_> {
         *ty = self.unknowns.fill(ty);
         let mut parts = vec![&*ty];
         while let Some(part) = parts.pop() {
-            let &Type::Unknown(id) = part else {
+            let Type::Unknown(_) = part else {
                 if *part == Type::Error && !self.has_errors() {
                     self.reports.add(errors::endless_type(span));
                 }
                 parts.extend(part.parts());
                 continue;
             };
-            let (origin, span) = self.unknowns.origin(id);
             // An error further up may be the reason why nothing decided it.
             // Asking for a type would only distract from it.
             if !self.has_errors() {
-                self.reports.add(match origin {
-                    Origin::Items => errors::unknown_items(span),
-                    Origin::Value => errors::unknown_value(span),
-                    Origin::ErrorOfOk => errors::unknown_error(span),
-                    Origin::ValueOfErr => errors::unknown_ok(span),
-                    Origin::Other => errors::unknown_other(span),
-                });
+                let part = part.clone();
+                self.report_undecided(&part);
             }
             *ty = Type::Error;
             return;
         }
+    }
+
+    /// Asks the reader to write down a type that nothing decides.
+    pub(super) fn report_undecided(&mut self, ty: &Type) {
+        let &Type::Unknown(id) = ty else {
+            return;
+        };
+        let (origin, span) = self.unknowns.origin(id);
+        self.reports.add(match origin {
+            Origin::Items => errors::unknown_items(span),
+            Origin::Value => errors::unknown_value(span),
+            Origin::ErrorOfOk => errors::unknown_error(span),
+            Origin::ValueOfErr => errors::unknown_ok(span),
+            Origin::Other => errors::unknown_other(span),
+        });
     }
 
     pub(super) fn finish_block(&mut self, block: &mut Block) {

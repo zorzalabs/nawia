@@ -90,6 +90,7 @@ impl Body<'_> {
                     _ => error,
                 }
             }
+            VariableKind::Loop => errors::change_of_loop(name, span, variable.span),
             VariableKind::Param => errors::change_of_param(name, span, variable.span),
         };
         self.reports.join(format!("variable {index}"), error);
