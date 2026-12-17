@@ -7,6 +7,8 @@
 mod machine;
 mod operators;
 mod panics;
+mod patterns;
+mod places;
 mod text;
 mod value;
 

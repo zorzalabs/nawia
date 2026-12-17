@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Program, Stmt, StmtKind};
-use nawia_types::{BuiltIn, FunctionId, LocalId};
+use nawia_types::{BuiltIn, FunctionId, LocalId, Type};
 
-use crate::value::{Shared, Value};
+use crate::places::position;
+use crate::value::{Items, Owner, Shared, Value};
 use crate::{Host, panics};
 
 /// Why the normal flow of the code was left.
@@ -91,7 +92,7 @@ impl<'h> Machine<'h> {
     // Variables.
 
     /// The value of a variable.
-    fn get(&self, local: LocalId) -> Value {
+    pub fn get(&self, local: LocalId) -> Value {
         match &self.slots[self.base + local.0] {
             Slot::Own(value) => value.clone(),
             Slot::Shared(place) => place.borrow().clone(),
@@ -223,8 +224,23 @@ impl<'h> Machine<'h> {
                     next = number.checked_add(1);
                 }
             }
-            StmtKind::Assign { .. } | StmtKind::For { .. } => {
-                return Err(panics::not_yet("this", statement.span).into());
+            StmtKind::For { local, array, body } => {
+                // The loop holds on to the array as it is now. If the body
+                // changes the variable, that makes a copy.
+                let Value::Array(items) = self.eval(array)? else {
+                    unreachable!("the checker allows only arrays here");
+                };
+                for item in items.iter() {
+                    if let Some(local) = local {
+                        self.declare(*local, item.clone());
+                    }
+                    if self.round(body)?.is_break() {
+                        break;
+                    }
+                }
+            }
+            StmtKind::Assign { place, op, value } => {
+                self.assign(place, *op, value, statement.span)?;
             }
         }
         Ok(())
@@ -258,6 +274,46 @@ impl<'h> Machine<'h> {
             ExprKind::String(text) => Value::string(text.as_str()),
             ExprKind::Unit => Value::Unit,
             ExprKind::Interpolation(parts) => return self.interpolation(parts),
+            ExprKind::Array(items) => Value::array(self.values(items)?),
+            ExprKind::Struct(fields) => {
+                let Type::Struct(id) = expr.ty else {
+                    unreachable!("the type of a struct literal is a struct");
+                };
+                // The fields are worked out in the order in which they are
+                // written, and stored in the order of the declaration.
+                let mut values = vec![Value::Unit; fields.len()];
+                for (index, value) in fields {
+                    values[*index] = self.eval(value)?;
+                }
+                Value::Struct(id, Items::new(values))
+            }
+            ExprKind::Variant { index, values } => {
+                let values = self.values(values)?;
+                Value::variant(owner(&expr.ty), *index, values)
+            }
+            ExprKind::Index { base, index } => {
+                let Value::Array(items) = self.eval(base)? else {
+                    unreachable!("the checker allows only arrays here");
+                };
+                let index = self.int(index)?;
+                match position(index, items.len()) {
+                    Some(at) => items[at].clone(),
+                    None => {
+                        let panic = panics::no_item(index, items.len(), span);
+                        return Err(panic.with_help(panics::USE_GET).into());
+                    }
+                }
+            }
+            ExprKind::Field { base, index } => match self.eval(base)? {
+                Value::Struct(_, fields) => fields[*index].clone(),
+                _ => unreachable!("only structs have fields"),
+            },
+            ExprKind::Try(value) => match self.eval(value)? {
+                Value::Variant(_, 0, values) => values[0].clone(),
+                // `None` and `Err` look the same in every type.
+                nothing => return Err(Stop::Return(nothing)),
+            },
+            ExprKind::Match { subject, arms } => return self.match_expr(subject, arms),
             ExprKind::Local(local) => self.get(*local),
             ExprKind::Constant(id) => self.constants[id.0].clone(),
             ExprKind::Negate(value) => match self.eval(value)? {
@@ -318,14 +374,14 @@ impl<'h> Machine<'h> {
         exprs.iter().map(|expr| self.eval(expr)).collect()
     }
 
-    fn condition(&mut self, expr: &Expr) -> Run<bool> {
+    pub fn condition(&mut self, expr: &Expr) -> Run<bool> {
         match self.eval(expr)? {
             Value::Bool(value) => Ok(value),
             _ => unreachable!("the checker allows only a Bool here"),
         }
     }
 
-    fn int(&mut self, expr: &Expr) -> Run<i64> {
+    pub fn int(&mut self, expr: &Expr) -> Run<i64> {
         match self.eval(expr)? {
             Value::Int(value) => Ok(value),
             _ => unreachable!("the checker allows only an Int here"),
@@ -345,6 +401,16 @@ impl<'h> Machine<'h> {
             }
         }
         Ok(Value::string(text))
+    }
+}
+
+/// What the variants of a type belong to.
+pub(crate) fn owner(ty: &Type) -> Owner {
+    match ty {
+        Type::Option(_) => Owner::Option,
+        Type::Result(..) => Owner::Result,
+        Type::Enum(id) => Owner::of_enum(*id),
+        _ => unreachable!("only these types have variants"),
     }
 }
 

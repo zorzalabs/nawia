@@ -46,6 +46,27 @@ pub(crate) fn by_zero(op: BinaryOp, a: i64, span: Span) -> Diagnostic {
     .with_help("if this number can be zero, check it first")
 }
 
+/// `items[index]` in an array with `length` items.
+pub(crate) fn no_item(index: i64, length: usize, span: Span) -> Diagnostic {
+    let count = match length {
+        0 => "the array is empty".to_string(),
+        1 => "the array has 1 item".to_string(),
+        _ => format!("the array has {length} items"),
+    };
+    let panic = Diagnostic::panic(format!("there is no item at index {index}"), span, count);
+    match length {
+        0 => panic,
+        _ => panic.with_explanation(format!(
+            "Indexes start at 0, so the last item is at index {}.",
+            length - 1
+        )),
+    }
+}
+
+/// The advice for reading an item that may be missing.
+pub(crate) const USE_GET: &str =
+    "if the item can be missing, use `get`. It returns an Option instead of stopping";
+
 /// `panic(message)`
 pub(crate) fn by_program(message: &str, span: Span) -> Diagnostic {
     stopped_with(message, span, "the program stops here")

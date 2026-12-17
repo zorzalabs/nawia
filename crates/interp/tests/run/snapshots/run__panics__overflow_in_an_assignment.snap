@@ -1,0 +1,12 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&[\"fn main() {\\n  var big = [9223372036854775807]\\n  big[0] += 1\\n}\\n\",])"
+---
+panic: this addition is too big for an Int
+
+  test.nwa:3:3
+
+  3 |   big[0] += 1
+    |   ^^^^^^^^^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.

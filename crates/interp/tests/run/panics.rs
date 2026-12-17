@@ -65,3 +65,32 @@ fn endless_recursion() {
     assert!(count.parse::<usize>().expect("a number") > 500, "{message}");
     assert_snapshot!(message.replace(count, "[many]"));
 }
+
+#[test]
+fn own_to_string_without_an_end() {
+    let message = message(
+        "struct Money { cents: Int }\n\n\
+         fn to_string(money: Money) -> String {\n  \"{money} zł\"\n}\n\n\
+         fn main() {\n  print([Money { cents: 1 }])\n}\n",
+    );
+    assert!(message.contains("calls are nested too deeply"), "{message}");
+    assert!(message.contains("test.nwa:4:5"), "{message}");
+}
+
+#[test]
+fn no_item() {
+    assert_snapshot!(messages(&[
+        "fn main() {\n  let xs = [1, 2, 3]\n  print(xs[0] + xs[3])\n}\n",
+        "fn main() {\n  let xs = [5]\n  print(xs[-1])\n}\n",
+        "fn main() {\n  let xs: Array<Int> = []\n  print(xs[0])\n}\n",
+        "fn main() {\n  var grid = [[1, 2], [3, 4]]\n  grid[1][2] = 5\n}\n",
+        "fn main() {\n  var grid = [[1, 2], [3, 4]]\n  grid[2][0] += 5\n}\n",
+    ]));
+}
+
+#[test]
+fn overflow_in_an_assignment() {
+    assert_snapshot!(messages(&[
+        "fn main() {\n  var big = [9223372036854775807]\n  big[0] += 1\n}\n",
+    ]));
+}

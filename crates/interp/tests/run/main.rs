@@ -8,6 +8,8 @@ macro_rules! body {
 }
 
 mod control;
+mod copies;
+mod data;
 mod numbers;
 mod panics;
 mod text;
@@ -41,7 +43,6 @@ impl Host for Recorder {
 struct Ran {
     output: String,
     ending: Ending,
-    #[allow(dead_code, reason = "used once there are values that can be copied")]
     copied: u64,
 }
 

@@ -1,0 +1,63 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&[\"fn main() {\\n  let xs = [1, 2, 3]\\n  print(xs[0] + xs[3])\\n}\\n\",\n\"fn main() {\\n  let xs = [5]\\n  print(xs[-1])\\n}\\n\",\n\"fn main() {\\n  let xs: Array<Int> = []\\n  print(xs[0])\\n}\\n\",\n\"fn main() {\\n  var grid = [[1, 2], [3, 4]]\\n  grid[1][2] = 5\\n}\\n\",\n\"fn main() {\\n  var grid = [[1, 2], [3, 4]]\\n  grid[2][0] += 5\\n}\\n\",])"
+---
+panic: there is no item at index 3
+
+  test.nwa:3:17
+
+  3 |   print(xs[0] + xs[3])
+    |                 ^^^^^ the array has 3 items
+
+  Indexes start at 0, so the last item is at index 2.
+
+  help: if the item can be missing, use `get`. It returns an Option instead of
+  stopping
+
+----------
+
+panic: there is no item at index -1
+
+  test.nwa:3:9
+
+  3 |   print(xs[-1])
+    |         ^^^^^^ the array has 1 item
+
+  Indexes start at 0, so the last item is at index 0.
+
+  help: if the item can be missing, use `get`. It returns an Option instead of
+  stopping
+
+----------
+
+panic: there is no item at index 0
+
+  test.nwa:3:9
+
+  3 |   print(xs[0])
+    |         ^^^^^ the array is empty
+
+  help: if the item can be missing, use `get`. It returns an Option instead of
+  stopping
+
+----------
+
+panic: there is no item at index 2
+
+  test.nwa:3:3
+
+  3 |   grid[1][2] = 5
+    |   ^^^^^^^^^^ the array has 2 items
+
+  Indexes start at 0, so the last item is at index 1.
+
+----------
+
+panic: there is no item at index 2
+
+  test.nwa:3:3
+
+  3 |   grid[2][0] += 5
+    |   ^^^^^^^ the array has 2 items
+
+  Indexes start at 0, so the last item is at index 1.
