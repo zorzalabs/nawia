@@ -1,0 +1,15 @@
+---
+source: crates/types/tests/messages/calls.rs
+expression: "crate :: show(& [&[GCD, \"fn f() -> Int {\\n  gdc(1, 2)\\n}\\n\"].concat()])"
+---
+error[E0201]: there is nothing called `gdc` here
+
+  test.nwa:5:3
+
+  5 |   gdc(1, 2)
+    |   ^^^ not a known name
+
+  help: did you mean `gcd`?
+
+  5 |   gcd(1, 2)
+    |   ~~~

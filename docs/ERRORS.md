@@ -800,6 +800,40 @@ fn sum() -> Float {
 }
 ```
 
+### E0306: too many or too few values
+
+A call has to give exactly one value for each parameter, in the same order. The same goes for variants of an enum.
+
+```nawia
+fn add(a: Int, b: Int) -> Int { a + b }
+
+fn three() -> Int { add(3) }
+```
+
+```nawia
+fn add(a: Int, b: Int) -> Int { a + b }
+
+fn three() -> Int { add(1, 2) }
+```
+
+### E0307: calling something that is not a function
+
+Only functions can be called. A variable hides a function with the same name.
+
+```nawia
+fn main() {
+  let size = 3
+  let twice = size(2)
+}
+```
+
+```nawia
+fn twice() -> Int {
+  let size = 3
+  size * 2
+}
+```
+
 ### E0308: wrong types in `< >`
 
 `Array` and `Option` take one type, and `Result` takes two. All other types take none.

@@ -9,6 +9,7 @@
 //!
 //! After a mistake, the type is [`Type::Error`], which fits everywhere.
 
+mod calls;
 mod control;
 mod expressions;
 mod finish;

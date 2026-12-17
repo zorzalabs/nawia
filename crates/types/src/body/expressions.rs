@@ -38,6 +38,7 @@ impl Body<'_> {
             ast::ExprKind::Return(value) => self.return_expr(value.as_deref(), span),
             ast::ExprKind::Break => self.jump(ExprKind::Break, span),
             ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
+            ast::ExprKind::Call { callee, args } => self.call(callee, args, span),
             ast::ExprKind::Int(value) => Expr {
                 kind: ExprKind::Int(*value),
                 ty: Type::Int,

@@ -1,0 +1,56 @@
+---
+source: crates/types/tests/messages/calls.rs
+expression: "crate ::\nshow(&\n[&[GCD, \"fn f() -> Int {\\n  gcd(1, \\\"2\\\")\\n}\\n\"].concat(),\n\"fn apply(f: fn(Int) -> Int) -> Int {\\n  f(true)\\n}\\n\",\n&[GCD, \"fn f() -> String {\\n  gcd(1, 2)\\n}\\n\"].concat(),\n&[GCD,\n\"fn f() -> Int {\\n  let g: fn(Int) -> Int = gcd\\n  g(1)\\n}\\n\"].concat(),])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:5:10
+
+  1 | fn gcd(a: Int, b: Int) -> Int {
+    |                   --- `gcd` takes an Int here
+  ...
+  5 |   gcd(1, "2")
+    |          ^^^ this is a String
+
+  help: a number has no quotes
+
+  5 |   gcd(1, 2)
+    |          ~
+
+----------
+
+error[E0301]: this should be an Int, but it is a Bool
+
+  test.nwa:2:5
+
+  2 |   f(true)
+    |   - ^^^^ this is a Bool
+    |   |
+    |   `f` takes an Int here
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:5:3
+
+  4 | fn f() -> String {
+    |           ------ `f` says it returns a String
+  5 |   gcd(1, 2)
+    |   ^^^^^^^^^ this is an Int
+
+  help: turn it into text
+
+  5 |   gcd(1, 2).to_string()
+    |            ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be a function `fn(Int) -> Int`, but it is a function `fn(Int, Int) -> Int`
+
+  test.nwa:5:27
+
+  5 |   let g: fn(Int) -> Int = gcd
+    |          --------------   ^^^ this is a function `fn(Int, Int) -> Int`
+    |          |
+    |          the type fn(Int) -> Int is written here

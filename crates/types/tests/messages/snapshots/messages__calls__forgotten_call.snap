@@ -1,0 +1,17 @@
+---
+source: crates/types/tests/messages/calls.rs
+expression: "crate :: show(& [\"fn one() -> Int { 1 }\\nfn f() -> Int {\\n  one\\n}\\n\"])"
+---
+error[E0301]: this should be an Int, but it is a function `fn() -> Int`
+
+  test.nwa:3:3
+
+  2 | fn f() -> Int {
+    |           --- `f` says it returns an Int
+  3 |   one
+    |   ^^^ this is a function `fn() -> Int`
+
+  help: call the function
+
+  3 |   one()
+    |      ~~

@@ -1,0 +1,46 @@
+---
+source: crates/types/tests/messages/calls.rs
+expression: "crate ::\nshow(&\n[&[GCD, \"fn f() -> Int {\\n  gcd(1)\\n}\\n\"].concat(),\n&[GCD, \"fn f() -> Int {\\n  gcd()\\n}\\n\"].concat(),\n&[GCD, \"fn f() -> Int {\\n  gcd(1, 2, 3, 4)\\n}\\n\"].concat(),\n\"fn apply(f: fn(Int) -> Int) -> Int {\\n  f()\\n}\\n\",])"
+---
+error[E0306]: `gcd` takes 2 values, but gets 1
+
+  test.nwa:5:8
+
+  1 | fn gcd(a: Int, b: Int) -> Int {
+    |    --- it is declared here
+  ...
+  5 |   gcd(1)
+    |        ^ missing: `b` (an Int)
+
+----------
+
+error[E0306]: `gcd` takes 2 values, but gets none
+
+  test.nwa:5:7
+
+  1 | fn gcd(a: Int, b: Int) -> Int {
+    |    --- it is declared here
+  ...
+  5 |   gcd()
+    |       ^ missing: `a` (an Int) and `b` (an Int)
+
+----------
+
+error[E0306]: `gcd` takes 2 values, but gets 4
+
+  test.nwa:5:13
+
+  1 | fn gcd(a: Int, b: Int) -> Int {
+    |    --- it is declared here
+  ...
+  5 |   gcd(1, 2, 3, 4)
+    |             ^^^^ these are too much
+
+----------
+
+error[E0306]: `f` takes 1 value, but gets none
+
+  test.nwa:2:5
+
+  2 |   f()
+    |     ^ something is missing here

@@ -1,0 +1,35 @@
+---
+source: crates/types/tests/messages/calls.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x = 1\\n  x(2)\"),\n\"fn size() -> Int { 1 }\\nfn f(size: Int) -> Int {\\n  size()\\n}\\n\",\nbody!(\"  \\\"a\\\"(2)\"),])"
+---
+error[E0307]: this can't be called, because it is an Int
+
+  test.nwa:3:3
+
+  2 |   let x = 1
+    |       - it is declared here
+  3 |   x(2)
+    |   ^ this is not a function
+
+----------
+
+error[E0307]: this can't be called, because it is an Int
+
+  test.nwa:3:3
+
+  2 | fn f(size: Int) -> Int {
+    |      ---- it is declared here
+  3 |   size()
+    |   ^^^^ this is not a function
+
+  There is also a function called `size`, but the variable hides it. Give one
+  of them another name.
+
+----------
+
+error[E0307]: this can't be called, because it is a String
+
+  test.nwa:2:3
+
+  2 |   "a"(2)
+    |   ^^^ this is not a function

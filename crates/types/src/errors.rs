@@ -14,6 +14,8 @@ pub const CHECKER_CODES: &[&str] = &[
     MISMATCH,
     UNDECIDED,
     OPERATOR,
+    WRONG_COUNT,
+    NOT_A_FUNCTION,
     TYPE_ARGUMENTS,
     COMPARE_FUNCTIONS,
     BAD_LOOP,
@@ -30,6 +32,8 @@ const CONTAINS_ITSELF: &str = "E0211";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
+const WRONG_COUNT: &str = "E0306";
+const NOT_A_FUNCTION: &str = "E0307";
 const TYPE_ARGUMENTS: &str = "E0308";
 const COMPARE_FUNCTIONS: &str = "E0314";
 const BAD_LOOP: &str = "E0315";
@@ -391,4 +395,36 @@ pub(crate) fn bad_loop(span: Span, one: &str) -> Diagnostic {
         format!("this is {one}"),
     )
     .with_explanation("A `for` loop walks through an array or a range such as `0..10`.")
+}
+
+// Calls.
+
+/// `missing` says what the parameters without a value are, if that is known.
+pub(crate) fn wrong_count(
+    name: &str,
+    span: Span,
+    wanted: usize,
+    found: usize,
+    missing: &[String],
+) -> Diagnostic {
+    let title = match found {
+        0 => format!("{name} takes {}, but gets none", count(wanted, "value")),
+        _ => format!("{name} takes {}, but gets {found}", count(wanted, "value")),
+    };
+    let label = match (missing, found > wanted) {
+        (_, true) if found - wanted == 1 => "this one is too much".to_string(),
+        (_, true) => "these are too much".to_string(),
+        ([], false) => "something is missing here".to_string(),
+        (missing, false) => format!("missing: {}", missing.join(" and ")),
+    };
+    Diagnostic::error(WRONG_COUNT, title, span, label)
+}
+
+pub(crate) fn not_a_function(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        NOT_A_FUNCTION,
+        format!("this can't be called, because it is {one}"),
+        span,
+        "this is not a function",
+    )
 }
