@@ -4,7 +4,7 @@ use nawia_types::CHECKER_CODES;
 
 use crate::all_codes;
 
-fn nawia_blocks(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn nawia_blocks(text: &str) -> impl Iterator<Item = &str> {
     (text.split("```nawia\n").skip(1)).map(|block| block.split("```").next().unwrap_or(""))
 }
 

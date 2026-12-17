@@ -30,6 +30,7 @@ mod exhaustive;
 mod matches;
 mod methods;
 mod operators;
+mod programs;
 mod question;
 mod structs;
 mod unused;
