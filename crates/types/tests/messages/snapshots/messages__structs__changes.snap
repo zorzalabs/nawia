@@ -1,0 +1,44 @@
+---
+source: crates/types/tests/messages/structs.rs
+expression: "crate ::\nshow(&\n[points!(\"fn f(p: Point) {\\n  p.x = 1.0\\n}\"),\npoints!(\"fn f() {\\n  var l = f()\\n  let p = Point { x: 1.0, y: 1.0 }\\n  p.x += 1.0\\n}\"),\npoints!(\"fn f(line: Line) {\\n  var l = line\\n  l.from.x = \\\"a\\\"\\n}\"),])"
+---
+error[E0207]: `p` can't change, because it is a parameter
+
+  test.nwa:4:3
+
+  3 | fn f(p: Point) {
+    |      - it is declared here
+  4 |   p.x = 1.0
+    |   ^ this would change it
+
+  A function never changes the values of its caller.
+
+  help: change a copy, and return it if the caller needs it: `var new_p = p`
+
+----------
+
+error[E0207]: `p` can't change, because it was made with `let`
+
+  test.nwa:6:3
+
+  5 |   let p = Point { x: 1.0, y: 1.0 }
+    |       - it is declared here
+  6 |   p.x += 1.0
+    |   ^ this would change it
+
+  help: to let it change, write `var`
+
+  5 |   var p = Point { x: 1.0, y: 1.0 }
+    |   ~~~
+
+----------
+
+error[E0301]: this should be a Float, but it is a String
+
+  test.nwa:5:14
+
+  1 | struct Point { x: Float, y: Float }
+    |                - `l.from.x` is a Float
+  ...
+  5 |   l.from.x = "a"
+    |              ^^^ this is a String

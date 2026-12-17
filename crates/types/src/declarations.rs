@@ -14,7 +14,7 @@ use crate::{EnumId, FunctionId, StructId, Type, errors};
 
 /// What a name of a type stands for, if the program declares it.
 #[derive(Debug, Clone, Copy)]
-enum Declared {
+pub(crate) enum Declared {
     Struct(StructId),
     Enum(EnumId),
 }
@@ -354,7 +354,11 @@ impl Globals {
         }
     }
 
-    fn report_unknown_type(&self, name: &ast::Name, reports: &mut Reports) {
+    pub fn type_called(&self, name: &str) -> Option<Declared> {
+        self.types.get(name).copied()
+    }
+
+    pub fn report_unknown_type(&self, name: &ast::Name, reports: &mut Reports) {
         let ast::Name { text, span } = name;
         if self.lost.contains(text) {
             return;

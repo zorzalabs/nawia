@@ -18,6 +18,7 @@ mod names;
 mod operators;
 mod places;
 mod statements;
+mod structs;
 
 use std::collections::{HashMap, HashSet};
 

@@ -39,6 +39,9 @@ impl Body<'_> {
             ast::ExprKind::Break => self.jump(ExprKind::Break, span),
             ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
             ast::ExprKind::Call { callee, args } => self.call(callee, args, span),
+            ast::ExprKind::Struct { name, fields } => self.struct_literal(name, fields, span),
+            ast::ExprKind::Field { base, name } => self.field(base, name, span),
+            ast::ExprKind::Index { base, index } => self.index(base, index, span),
             ast::ExprKind::Int(value) => Expr {
                 kind: ExprKind::Int(*value),
                 ty: Type::Int,

@@ -24,6 +24,7 @@ mod control;
 mod declarations;
 mod docs;
 mod operators;
+mod structs;
 mod values;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};

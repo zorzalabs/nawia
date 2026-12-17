@@ -1,0 +1,72 @@
+---
+source: crates/types/tests/messages/structs.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x = 5[0]\"), body!(\"  let x = \\\"abc\\\"[0]\"),\nbody!(\"  let x = [1][\\\"0\\\"]\"), body!(\"  var xs = [[1]]\\n  xs[0][0] = \\\"a\\\"\"),\nbody!(\"  let xs = [1]\\n  xs[0] = 2\"),])"
+---
+error[E0316]: an Int has no items to pick with `[ ]`
+
+  test.nwa:2:11
+
+  2 |   let x = 5[0]
+    |           ^ this is an Int
+
+----------
+
+error[E0316]: a String has no items to pick with `[ ]`
+
+  test.nwa:2:11
+
+  2 |   let x = "abc"[0]
+    |           ^^^^^ this is a String
+
+  A character can take several bytes, so finding one by its number means
+  walking through the text.
+
+  help: `chars` gives an array with all the characters
+
+  2 |   let x = "abc".chars()[0]
+    |                ~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:15
+
+  2 |   let x = [1]["0"]
+    |               ^^^ this is a String
+
+  An index is an Int. The first item has the index 0.
+
+  help: a number has no quotes
+
+  2 |   let x = [1][0]
+    |               ~
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:3:14
+
+  2 |   var xs = [[1]]
+    |       --     - this is why it is an Int
+    |       |
+    |       `xs[0][0]` is an Int
+  3 |   xs[0][0] = "a"
+    |              ^^^ this is a String
+
+----------
+
+error[E0207]: `xs` can't change, because it was made with `let`
+
+  test.nwa:3:3
+
+  2 |   let xs = [1]
+    |       -- it is declared here
+  3 |   xs[0] = 2
+    |   ^^ this would change it
+
+  help: to let it change, write `var`
+
+  2 |   var xs = [1]
+    |   ~~~

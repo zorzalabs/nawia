@@ -1,0 +1,57 @@
+---
+source: crates/types/tests/messages/structs.rs
+expression: "crate ::\nshow(&\n[points!(\"fn f(p: Point) -> Float { p.z }\"),\npoints!(\"fn f(l: Line) -> Float { l.form.x + l.form.y }\"),\npoints!(\"fn f(n: Int) -> Int { n.x }\"),\npoints!(\"fn f(p: Option<Point>) -> Float { p.x }\"),\npoints!(\"fn f(l: Line) -> Float { l.from }\"),])"
+---
+error[E0305]: Point has no field called `z`
+
+  test.nwa:3:29
+
+  3 | fn f(p: Point) -> Float { p.z }
+    |                             ^ not a field of Point
+
+  help: it has `x` and `y`
+
+----------
+
+error[E0305]: Line has no field called `form`
+
+  test.nwa:3:28
+
+  3 | fn f(l: Line) -> Float { l.form.x + l.form.y }
+    |                            ^^^^       ---- not a field of Line
+
+  help: did you mean `from`?
+
+  3 | fn f(l: Line) -> Float { l.from.x + l.from.y }
+    |                            ~~~~       ~~~~
+
+----------
+
+error[E0305]: Int has no field called `x`
+
+  test.nwa:3:25
+
+  3 | fn f(n: Int) -> Int { n.x }
+    |                         ^ not a field of Int
+
+----------
+
+error[E0305]: Option<Point> has no field called `x`
+
+  test.nwa:3:37
+
+  3 | fn f(p: Option<Point>) -> Float { p.x }
+    |                                     ^ not a field of Option<Point>
+
+  help: get the value out of it first, with `match` or `?`
+
+----------
+
+error[E0301]: this should be a Float, but it is a Point
+
+  test.nwa:3:26
+
+  3 | fn f(l: Line) -> Float { l.from }
+    |                  -----   ^^^^^^ this is a Point
+    |                  |
+    |                  `f` says it returns a Float

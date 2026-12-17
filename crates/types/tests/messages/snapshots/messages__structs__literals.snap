@@ -1,0 +1,84 @@
+---
+source: crates/types/tests/messages/structs.rs
+expression: "crate ::\nshow(&\n[points!(\"fn f() -> Point { Point { x: 1.0, y: 2 } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0 } }\"),\npoints!(\"fn f() -> Line { Line { form: f().from, to: f().to } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0, y: 2.0, x: 3.0 } }\"),\npoints!(\"fn f() -> Point { Pont { x: 1.0, y: 2.0 } }\"),\n\"enum Shape { Circle }\\nfn f() -> Shape { Shape { size: 1 } }\\n\",])"
+---
+error[E0301]: this should be a Float, but it is an Int
+
+  test.nwa:3:38
+
+  1 | struct Point { x: Float, y: Float }
+    |                          - `y` is a Float
+  2 | struct Line { from: Point, to: Point }
+  3 | fn f() -> Point { Point { x: 1.0, y: 2 } }
+    |                                      ^ this is an Int
+
+  help: write `2.0`
+
+  3 | fn f() -> Point { Point { x: 1.0, y: 2.0 } }
+    |                                       ~~
+
+----------
+
+error[E0309]: a field of this Point has no value
+
+  test.nwa:3:19
+
+  1 | struct Point { x: Float, y: Float }
+    |        ----- it is declared here
+  2 | struct Line { from: Point, to: Point }
+  3 | fn f() -> Point { Point { x: 1.0 } }
+    |                   ^^^^^ missing: `y`
+
+  Every field needs a value. If one can be missing, make it an `Option`.
+
+----------
+
+error[E0305]: Line has no field called `form`
+
+  test.nwa:3:25
+
+  3 | fn f() -> Line { Line { form: f().from, to: f().to } }
+    |                         ^^^^ not a field of Line
+
+  help: did you mean `from`?
+
+  3 | fn f() -> Line { Line { from: f().from, to: f().to } }
+    |                         ~~~~
+
+----------
+
+error[E0309]: the field `x` gets a value twice
+
+  test.nwa:3:43
+
+  3 | fn f() -> Point { Point { x: 1.0, y: 2.0, x: 3.0 } }
+    |                           -               ^ this is the second one
+    |                           |
+    |                           the first one is here
+
+  help: leave one of them out
+
+----------
+
+error[E0202]: there is no type called `Pont`
+
+  test.nwa:3:19
+
+  3 | fn f() -> Point { Pont { x: 1.0, y: 2.0 } }
+    |                   ^^^^ not a type
+
+  help: did you mean `Point`?
+
+  3 | fn f() -> Point { Point { x: 1.0, y: 2.0 } }
+    |                   ~~~~~
+
+----------
+
+error[E0309]: Shape is an enum, so it has no fields
+
+  test.nwa:2:19
+
+  2 | fn f() -> Shape { Shape { size: 1 } }
+    |                   ^^^^^ only structs are built like this
+
+  help: write one of its variants, with its values in `( )` if it has any

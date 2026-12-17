@@ -14,11 +14,14 @@ pub const CHECKER_CODES: &[&str] = &[
     MISMATCH,
     UNDECIDED,
     OPERATOR,
+    UNKNOWN_FIELD,
     WRONG_COUNT,
     NOT_A_FUNCTION,
     TYPE_ARGUMENTS,
+    FIELDS,
     COMPARE_FUNCTIONS,
     BAD_LOOP,
+    NO_INDEX,
     NO_MAPS,
     ENDLESS,
 ];
@@ -32,11 +35,14 @@ const CONTAINS_ITSELF: &str = "E0211";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
+const UNKNOWN_FIELD: &str = "E0305";
 const WRONG_COUNT: &str = "E0306";
 const NOT_A_FUNCTION: &str = "E0307";
 const TYPE_ARGUMENTS: &str = "E0308";
+const FIELDS: &str = "E0309";
 const COMPARE_FUNCTIONS: &str = "E0314";
 const BAD_LOOP: &str = "E0315";
+const NO_INDEX: &str = "E0316";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
 
@@ -426,5 +432,71 @@ pub(crate) fn not_a_function(span: Span, one: &str) -> Diagnostic {
         format!("this can't be called, because it is {one}"),
         span,
         "this is not a function",
+    )
+}
+
+// Structs and arrays.
+
+/// `a`, `a and b`, `a, b and c`
+pub(crate) fn listed(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [only] => only.clone(),
+        [start @ .., last] => format!("{} and {last}", start.join(", ")),
+    }
+}
+
+pub(crate) fn unknown_field(of: &str, name: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_FIELD,
+        format!("{of} has no field called `{name}`"),
+        span,
+        format!("not a field of {of}"),
+    )
+}
+
+pub(crate) fn field_twice(name: &str, span: Span, first: Span) -> Diagnostic {
+    Diagnostic::error(
+        FIELDS,
+        format!("the field `{name}` gets a value twice"),
+        span,
+        "this is the second one",
+    )
+    .with_label(first, "the first one is here")
+    .with_help("leave one of them out")
+}
+
+pub(crate) fn missing_fields(of: &str, span: Span, missing: &[&str]) -> Diagnostic {
+    let names: Vec<String> = missing.iter().map(|name| format!("`{name}`")).collect();
+    let (title, label) = match missing.len() {
+        1 => ("a field", "has"),
+        _ => ("some fields", "have"),
+    };
+    let names = listed(&names);
+    Diagnostic::error(
+        FIELDS,
+        format!("{title} of this {of} {label} no value"),
+        span,
+        format!("missing: {names}"),
+    )
+    .with_explanation("Every field needs a value. If one can be missing, make it an `Option`.")
+}
+
+pub(crate) fn not_a_struct(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        FIELDS,
+        format!("{name} is an enum, so it has no fields"),
+        span,
+        "only structs are built like this",
+    )
+    .with_help("write one of its variants, with its values in `( )` if it has any")
+}
+
+pub(crate) fn no_index(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        NO_INDEX,
+        format!("{one} has no items to pick with `[ ]`"),
+        span,
+        format!("this is {one}"),
     )
 }

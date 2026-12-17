@@ -5,8 +5,16 @@ use nawia_syntax::ast;
 
 use super::operators::Side;
 use super::{Body, VariableKind, Want, Why};
-use crate::errors;
-use crate::tree::{Place, StmtKind};
+use crate::tree::{Place, Step, StepKind, StmtKind};
+use crate::{Type, errors};
+
+impl Place {
+    fn add(&mut self, kind: StepKind, ty: Type, span: Span) {
+        self.ty = ty.clone();
+        self.span = span;
+        self.steps.push(Step { kind, ty, span });
+    }
+}
 
 impl Body<'_> {
     pub(super) fn assignment(
@@ -35,17 +43,29 @@ impl Body<'_> {
             let op = Some(op);
             return Some(StmtKind::Assign { place, op, value });
         }
-        let variable = &self.variables[place.local.0];
+        // For a field, its declaration says which type it has.
+        let declared = self.declaration(&place);
         let one = self.globals.one(&self.unknowns.fill(&place.ty));
         let want = Want {
             ty: place.ty.clone(),
-            why: Why::new(
-                variable.span,
-                format!("`{}` is {one}", self.code(place.span)),
-            ),
+            why: Why::new(declared, format!("`{}` is {one}", self.code(place.span))),
         };
         let value = self.expr(value, Some(&want));
         Some(StmtKind::Assign { place, op, value })
+    }
+
+    /// Where the type of a place was decided.
+    fn declaration(&self, place: &Place) -> Span {
+        let variable = &self.variables[place.local.0];
+        let mut span = variable.span;
+        let mut ty = self.look(&variable.ty);
+        for step in &place.steps {
+            if let (StepKind::Field(index), Type::Struct(id)) = (&step.kind, &ty) {
+                span = self.globals.structs[id.0].fields[*index].span;
+            }
+            ty = self.look(&step.ty);
+        }
+        span
     }
 
     /// Finds out which variable changes, and checks that it may. `None` if
@@ -65,6 +85,21 @@ impl Body<'_> {
                     ty: self.variables[local.0].ty.clone(),
                     span,
                 })
+            }
+            ast::ExprKind::Field { base, name } => {
+                let mut place = self.place(base)?;
+                let (kind, ty) = self.field_step(&place.ty, name)?;
+                place.add(kind, ty, span);
+                Some(place)
+            }
+            ast::ExprKind::Index { base, index } => {
+                let Some(mut place) = self.place(base) else {
+                    self.expr(index, None);
+                    return None;
+                };
+                let (index, ty) = self.item(&place.ty, place.span, index)?;
+                place.add(StepKind::Index(index), ty, span);
+                Some(place)
             }
             _ => {
                 self.expr(target, None);

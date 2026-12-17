@@ -800,6 +800,22 @@ fn sum() -> Float {
 }
 ```
 
+### E0305: unknown field
+
+The struct has no field with this name. Only structs have fields.
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn height(p: Point) -> Float { p.z }
+```
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn height(p: Point) -> Float { p.y }
+```
+
 ### E0306: too many or too few values
 
 A call has to give exactly one value for each parameter, in the same order. The same goes for variants of an enum.
@@ -850,6 +866,26 @@ struct Team {
 }
 ```
 
+### E0309: a struct with missing or repeated fields
+
+A struct literal names each field exactly once. If a value can be missing, make the field an `Option`.
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn start() -> Point {
+  Point { x: 0.0 }
+}
+```
+
+```nawia
+struct Point { x: Float, y: Float }
+
+fn start() -> Point {
+  Point { x: 0.0, y: 0.0 }
+}
+```
+
 ### E0314: comparing functions
 
 There is no way to find out whether two functions always do the same. So `==` and `!=` don't work on functions, nor on values that have functions inside.
@@ -886,6 +922,18 @@ fn sum(n: Int) -> Int {
   for i in 0..n { sum += i }
   sum
 }
+```
+
+### E0316: `[ ]` on something without items
+
+`a[i]` picks an item of an array. For the characters of a String, use `chars` first, or `slice`.
+
+```nawia
+fn first(number: Int) -> Int { number[0] }
+```
+
+```nawia
+fn first(numbers: Array<Int>) -> Int { numbers[0] }
 ```
 
 ### E0317: maps don't work yet
