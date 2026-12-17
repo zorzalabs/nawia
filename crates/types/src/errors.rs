@@ -34,9 +34,11 @@ pub const CHECKER_CODES: &[&str] = &[
     WRONG_ITEMS,
     NO_WAY_OUT,
     OTHER_ERROR,
+    MISSING_CASES,
     PATTERN_TYPE,
     PATTERN_COUNT,
     NAMES_IN_PATTERN,
+    USELESS_ARM,
 ];
 
 const UNKNOWN_NAME: &str = "E0201";
@@ -68,9 +70,11 @@ const ENDLESS: &str = "E0318";
 const WRONG_ITEMS: &str = "E0319";
 const NO_WAY_OUT: &str = "E0320";
 const OTHER_ERROR: &str = "E0321";
+const MISSING_CASES: &str = "E0401";
 const PATTERN_TYPE: &str = "E0402";
 const PATTERN_COUNT: &str = "E0403";
 const NAMES_IN_PATTERN: &str = "E0404";
+const USELESS_ARM: &str = "W0005";
 
 /// `1 value`, `2 values`
 pub(crate) fn count(number: usize, what: &str) -> String {
@@ -895,4 +899,60 @@ pub(crate) fn other_error(span: Span, found: &str, wanted: &str) -> Diagnostic {
         span,
         format!("the error here is {found}"),
     )
+}
+
+// What a `match` covers.
+
+/// `is_open` means that the cases are examples, because there are more values
+/// than anyone can list.
+pub(crate) fn missing_cases(span: Span, cases: &[String], is_open: bool) -> Diagnostic {
+    let shown = match cases {
+        [a, b, c, rest @ ..] if rest.len() > 1 => {
+            format!("{a}, {b}, {c} and {} more cases", rest.len())
+        }
+        cases => listed(cases),
+    };
+    let title = match (is_open, cases) {
+        (_, [only]) if only == "`_`" => "this `match` doesn't cover every value".to_string(),
+        (true, _) => format!("this `match` doesn't cover every value, for example {shown}"),
+        (false, _) => format!("this `match` doesn't cover {shown}"),
+    };
+    let label = match cases.len() {
+        1 => "what should happen in this case?",
+        _ => "what should happen in these cases?",
+    };
+    Diagnostic::error(MISSING_CASES, title, span, label)
+}
+
+pub(crate) fn too_many_cases(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        MISSING_CASES,
+        "this `match` is too complicated to check",
+        span,
+        "there are too many combinations in here",
+    )
+    .with_help("split it into several smaller ones, or add an arm for `_` in more places")
+}
+
+/// `is_whole` is false if only one side of a `|` is useless.
+pub(crate) fn useless_arm(span: Span, is_whole: bool, is_empty: bool) -> Diagnostic {
+    let title = match is_whole {
+        true => "this arm can never run",
+        false => "this side of the `|` can never fit",
+    };
+    let warning = Diagnostic::warning(
+        USELESS_ARM,
+        title,
+        span,
+        match is_empty {
+            true => "there is no number in this range",
+            false => "the patterns before it cover this already",
+        },
+    );
+    match is_empty {
+        true => warning.with_explanation(
+            "A range with `..` stops before its last number. To include that, write `..=`.",
+        ),
+        false => warning,
+    }
 }

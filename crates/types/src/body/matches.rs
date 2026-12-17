@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 
-use nawia_diagnostics::{Edit, Span};
+use nawia_diagnostics::{Diagnostic, Edit, Span};
 use nawia_syntax::ast::{self, Name, PatternKind};
 
 use super::control::Branches;
-use super::{Body, Variable, VariableKind, Want, Why};
+use super::{Body, Later, Variable, VariableKind, Want, Why};
 use crate::declarations::{Owner, VariantRef};
+use crate::exhaustive::{Example, Table};
 use crate::infer::Origin;
 use crate::tree::{Arm, Expr, ExprKind, Pattern};
 use crate::{LocalId, Type, errors};
@@ -23,7 +24,14 @@ impl Body<'_> {
         want: Option<&Want>,
         span: Span,
     ) -> Expr {
+        let head = Span::new(span.start, subject.span.end);
         let subject = self.expr(subject, None);
+        let mut cases = Cases {
+            head,
+            ty: subject.ty.clone(),
+            arms: Vec::new(),
+        };
+        let mut is_broken = self.look(&subject.ty).is_settled();
         let one = self.globals.one(&self.unknowns.fill(&subject.ty));
         let of_subject = Want {
             ty: subject.ty.clone(),
@@ -34,8 +42,11 @@ impl Body<'_> {
         for arm in arms {
             self.scopes.push(HashMap::new());
             let mut names = Names::new();
+            let mistakes = self.reports.count;
             let pattern = self.pattern(&arm.pattern, &of_subject, &mut names);
             self.report_repeated_names(&names);
+            is_broken |= self.reports.count > mistakes || has_error(&arm.pattern);
+            cases.arms.push(Case::new(arm, &pattern));
             for (name, id) in names {
                 let scope = self.scopes.last_mut().expect("it was added above");
                 scope.insert(name.text, id);
@@ -49,6 +60,10 @@ impl Body<'_> {
                 guard,
                 body,
             });
+        }
+        // A pattern with a mistake may be the one that is missing.
+        if !is_broken {
+            self.later.push(Later::Match(cases));
         }
         Expr {
             kind: ExprKind::Match {
@@ -449,6 +464,20 @@ impl Body<'_> {
     }
 }
 
+/// Whether the parser didn't understand a part of the pattern.
+fn has_error(pattern: &ast::Pattern) -> bool {
+    match &pattern.kind {
+        PatternKind::Error => true,
+        PatternKind::Or(patterns) | PatternKind::Variant { args: patterns, .. } => {
+            patterns.iter().any(has_error)
+        }
+        PatternKind::Struct { fields, .. } => {
+            (fields.iter()).any(|(_, pattern)| pattern.as_ref().is_some_and(has_error))
+        }
+        _ => false,
+    }
+}
+
 fn replace_names(pattern: &mut Pattern, same: &HashMap<LocalId, LocalId>) {
     match pattern {
         Pattern::Name(id) => {
@@ -471,5 +500,190 @@ fn replace_names(pattern: &mut Pattern, same: &HashMap<LocalId, LocalId>) {
         | Pattern::Range(..)
         | Pattern::String(_)
         | Pattern::Bool(_) => {}
+    }
+}
+
+/// A `match` that is checked again when all types are known.
+#[derive(Debug, Clone)]
+pub(super) struct Cases {
+    /// From the word `match` to the end of the value.
+    head: Span,
+    /// The type of the value.
+    ty: Type,
+    arms: Vec<Case>,
+}
+
+/// An arm without its code.
+#[derive(Debug, Clone)]
+struct Case {
+    pattern: Pattern,
+    /// Where the pattern is, and each side of it if there is a `|`.
+    span: Span,
+    sides: Vec<Span>,
+    /// The whole arm.
+    arm: Span,
+    has_guard: bool,
+}
+
+impl Case {
+    fn new(arm: &ast::Arm, pattern: &Pattern) -> Self {
+        Case {
+            pattern: pattern.clone(),
+            span: arm.pattern.span,
+            sides: match &arm.pattern.kind {
+                PatternKind::Or(sides) => sides.iter().map(|side| side.span).collect(),
+                _ => Vec::new(),
+            },
+            arm: arm.span,
+            has_guard: arm.guard.is_some(),
+        }
+    }
+}
+
+impl Body<'_> {
+    /// Checks that a `match` covers every case, and that every arm can run.
+    pub(super) fn check_cases(&mut self, cases: &Cases) {
+        let ty = self.unknowns.fill(&cases.ty);
+        let mut table = Table::new(self.globals);
+        // An arm with a condition may not run, even if its pattern fits.
+        let safe = |cases: &Cases| -> Vec<Pattern> {
+            let arms = cases.arms.iter().filter(|arm| !arm.has_guard);
+            arms.map(|arm| arm.pattern.clone()).collect()
+        };
+        let patterns = safe(cases);
+        let patterns: Vec<&Pattern> = patterns.iter().collect();
+        let missing = match table.missing(&patterns, &ty) {
+            Ok(missing) => missing,
+            Err(_) => return self.reports.add(errors::too_many_cases(cases.head)),
+        };
+        if !missing.is_empty() {
+            let all: Vec<&Pattern> = cases.arms.iter().map(|arm| &arm.pattern).collect();
+            let without_guards = Table::new(self.globals).missing(&all, &ty);
+            let is_guard = without_guards.is_ok_and(|missing| missing.is_empty());
+            return self.report_missing(cases, &missing, is_guard);
+        }
+        self.check_arms(cases, &ty);
+    }
+
+    fn report_missing(&mut self, cases: &Cases, missing: &[Example], is_guard: bool) {
+        let is_open = |example: &Example| example.show(true) != example.show(false);
+        let mut names: Vec<String> = Vec::new();
+        let mut patterns: Vec<String> = Vec::new();
+        for example in missing {
+            let name = format!("`{}`", example.show(true));
+            if !names.contains(&name) {
+                names.push(name);
+            }
+            let pattern = example.show(false);
+            if !patterns.contains(&pattern) {
+                patterns.push(pattern);
+            }
+        }
+        let mut error = errors::missing_cases(cases.head, &names, missing.iter().any(is_open));
+        if is_guard {
+            error = error.with_explanation(
+                "An arm with a condition doesn't count, because the condition can be false.",
+            );
+        }
+        let Some(last) = cases.arms.last() else {
+            self.reports
+                .add(error.with_help("add an arm for each case"));
+            return;
+        };
+        // With many missing cases, one arm for all of them is more likely.
+        if patterns.len() > 3 || patterns.iter().any(|pattern| pattern == "_") {
+            patterns = vec!["_".to_string()];
+        }
+        let first = cases.arms[0].arm;
+        let before = self.code(Span::new(cases.head.end, first.start));
+        let separator = match before.rsplit_once('\n') {
+            Some((_, indent)) => format!("\n{indent}"),
+            None => " ".to_string(),
+        };
+        // There may be a comma after the last arm already.
+        let after = self.code(Span::new(last.arm.end, self.source.len()));
+        let (end, comma) = match after.starts_with(',') {
+            true => (last.arm.end + 1, ""),
+            false => (last.arm.end, ","),
+        };
+        let mut code = comma.to_string();
+        for (index, pattern) in patterns.iter().enumerate() {
+            let arm_end = match separator.contains('\n') || index + 1 < patterns.len() {
+                true => ",",
+                false => "",
+            };
+            let body = "panic(\"not written yet\")";
+            code.push_str(&format!("{separator}{pattern} => {body}{arm_end}"));
+        }
+        let message = match patterns.len() {
+            1 => "add the missing case. The `panic` is only there until you write the code",
+            _ => "add the missing cases. The `panic` is only there until you write the code",
+        };
+        let edits = vec![Edit::new(Span::at(end), code)];
+        self.reports.add(error.with_fix(message, edits));
+    }
+
+    /// Warns about arms that can never run.
+    fn check_arms(&mut self, cases: &Cases, ty: &Type) {
+        let mut table = Table::new(self.globals);
+        let mut before: Vec<&Pattern> = Vec::new();
+        for (number, case) in cases.arms.iter().enumerate() {
+            let sides: Vec<(&Pattern, Span)> = match &case.pattern {
+                Pattern::Or(sides) => sides.iter().zip(case.sides.iter().copied()).collect(),
+                pattern => vec![(pattern, case.span)],
+            };
+            let mut useless = Vec::new();
+            let mut earlier = before.clone();
+            for &(pattern, span) in &sides {
+                match table.is_useful(&earlier, pattern, ty) {
+                    Ok(true) => {}
+                    Ok(false) => useless.push((pattern, span)),
+                    // This is only a warning, so it is fine to give up.
+                    Err(_) => return,
+                }
+                earlier.push(pattern);
+            }
+            let all = useless.len() == sides.len();
+            if all {
+                useless = vec![(&case.pattern, case.span)];
+            }
+            for (pattern, span) in useless {
+                let is_empty = matches!(pattern, Pattern::Range(first, last) if first > last);
+                let warning = errors::useless_arm(span, all, is_empty);
+                let catches_all = cases.arms[..number].iter().find(|arm| {
+                    !arm.has_guard && matches!(arm.pattern, Pattern::Any | Pattern::Name(_))
+                });
+                let warning = match catches_all {
+                    Some(arm) if !is_empty => {
+                        let warning = warning.with_label(arm.span, "this already fits everything");
+                        self.with_meant_variant(warning, arm, ty)
+                    }
+                    _ => warning,
+                };
+                self.reports.add(warning);
+            }
+            if !case.has_guard {
+                before.push(&case.pattern);
+            }
+        }
+    }
+
+    /// `none => ...` is a new variable, but was probably meant to be `None`.
+    fn with_meant_variant(&self, warning: Diagnostic, arm: &Case, ty: &Type) -> Diagnostic {
+        let owner = match ty {
+            Type::Option(_) => Owner::Option,
+            Type::Result(..) => Owner::Result,
+            Type::Enum(id) => Owner::Enum(*id),
+            _ => return warning,
+        };
+        let name = self.code(arm.span);
+        let variants = self.globals.variant_names(owner);
+        match (variants.into_iter()).find(|variant| variant.eq_ignore_ascii_case(name)) {
+            Some(variant) => warning.with_fix(
+                format!("`{name}` is a new variable. Did you mean the variant `{variant}`?"),
+                vec![Edit::new(arm.span, variant)],
+            ),
+            None => warning,
+        }
     }
 }

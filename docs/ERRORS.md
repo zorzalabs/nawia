@@ -1153,6 +1153,32 @@ fn start() -> Result<Int, Problem> {
 
 ## Patterns
 
+### E0401: a `match` that doesn't cover everything
+
+A `match` needs an arm for every possible value. The message names one that was missed. An arm with a condition doesn't count, because the condition can be false. For "all other cases", write `_`.
+
+```nawia
+enum Light { Red, Yellow, Green }
+
+fn can_go(light: Light) -> Bool {
+  match light {
+    Red => false,
+    Green => true,
+  }
+}
+```
+
+```nawia
+enum Light { Red, Yellow, Green }
+
+fn can_go(light: Light) -> Bool {
+  match light {
+    Red | Yellow => false,
+    Green => true,
+  }
+}
+```
+
 ### E0402: a pattern of the wrong type
 
 The pattern is for values of another type, so it could never fit.
@@ -1223,6 +1249,34 @@ fn steps(move: Move) -> Int {
   match move {
     Left(n) | Right(n) => n,
     Stop => 0,
+  }
+}
+```
+
+## Warnings
+
+A program with warnings can run. They are shown only if there are no errors.
+
+### W0005: an arm that can never run
+
+The arms before it cover everything that this one is for. Often the order is wrong, or a variant is written with a lowercase letter, which makes it a new variable that fits everything.
+
+```nawia
+fn name(number: Int) -> String {
+  match number {
+    0 => "zero",
+    _ => "many",
+    1 => "one",
+  }
+}
+```
+
+```nawia
+fn name(number: Int) -> String {
+  match number {
+    0 => "zero",
+    1 => "one",
+    _ => "many",
   }
 }
 ```

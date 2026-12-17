@@ -265,6 +265,7 @@ impl Body<'_> {
                     )));
                 }
                 Later::Needs { needs, span, ty } => self.check_needs(needs, span, &ty),
+                Later::Match(cases) => self.check_cases(&cases),
                 Later::Compare { span, ty } => {
                     let ty = self.unknowns.fill(&ty);
                     if self.globals.has_function(&ty) {

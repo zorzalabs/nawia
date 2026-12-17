@@ -78,6 +78,8 @@ enum Later {
     },
     /// Whether values of this type can be compared with `==`.
     Compare { span: Span, ty: Type },
+    /// Whether a `match` covers everything.
+    Match(matches::Cases),
     /// Whether a method or function works on this type.
     Needs { needs: Needs, span: Span, ty: Type },
 }

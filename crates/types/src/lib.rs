@@ -4,13 +4,14 @@ mod body;
 mod built_in;
 mod declarations;
 mod errors;
+mod exhaustive;
 mod infer;
 mod reports;
 mod similar;
 pub mod tree;
 mod types;
 
-use nawia_diagnostics::Diagnostic;
+use nawia_diagnostics::{Diagnostic, Severity};
 use nawia_syntax::Parsed;
 use nawia_syntax::ast::ItemKind;
 
@@ -44,6 +45,11 @@ pub fn check(source: &str, parsed: &Parsed) -> Checked {
     }
     let mut diagnostics = parsed.diagnostics.clone();
     diagnostics.append(&mut reports.list);
+    // Warnings are not urgent while there are errors, and a broken program
+    // gives wrong ones.
+    if (diagnostics.iter()).any(|diagnostic| diagnostic.severity == Severity::Error) {
+        diagnostics.retain(|diagnostic| diagnostic.severity == Severity::Error);
+    }
     diagnostics.sort_by_key(|diagnostic| diagnostic.main.span.start);
     Checked { diagnostics }
 }

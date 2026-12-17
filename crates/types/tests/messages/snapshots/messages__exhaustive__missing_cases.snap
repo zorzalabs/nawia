@@ -1,0 +1,160 @@
+---
+source: crates/types/tests/messages/exhaustive.rs
+expression: "crate ::\nshow(&\n[&cases(\"Json\", &[\"Null\", \"Bool(_)\", \"Number(_)\"]), &cases(\"Json\", &[\"Null\"]),\n&cases(\"Tree\", &[\"Leaf\", \"Node(None, _)\", \"Node(Some(Null), _)\"]),\n&cases(\"Int\", &[\"0\", \"1..=9\"]),\n&cases(\"Option<Int>\", &[\"None\", \"Some(n) if n > 0\"]),\n&cases(\"Float\", &[\"n if n > 0.0\"]),\n\"fn f(b: Bool) -> Int { match b { true => 1 } }\\n\",\n\"fn f(b: Option<Bool>) -> Int {\\n  match b {\\n    Some(true) => 1\\n  }\\n}\\n\",\n\"fn f(b: Bool) -> Int { match b { } }\\n\",])"
+---
+error[E0401]: this `match` doesn't cover `List(_)`
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  8 |     Number(_) => 1,
+    |                    ~
+  9 |     List(_) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover `Bool(_)`, `Number(_)` and `List(_)`
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in these cases?
+
+  help: add the missing cases. The `panic` is only there until you write the
+  code
+
+  6 |     Null => 1,
+    |               ~
+  7 |     Bool(_) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  8 |     Number(_) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  9 |     List(_) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover `Node(Some(Bool(_)), _)`, `Node(Some(Number(_)), _)` and `Node(Some(List(_)), _)`
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in these cases?
+
+  help: add the missing cases. The `panic` is only there until you write the
+  code
+
+   8 |     Node(Some(Null), _) => 1,
+     |                              ~
+   9 |     Node(Some(Bool(_)), _) => panic("not written yet"),
+     |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  10 |     Node(Some(Number(_)), _) => panic("not written yet"),
+     |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  11 |     Node(Some(List(_)), _) => panic("not written yet"),
+     |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover every value, for example `-1`
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  7 |     1..=9 => 1,
+    |                ~
+  8 |     _ => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover `Some(_)`
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  An arm with a condition doesn't count, because the condition can be false.
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  7 |     Some(n) if n > 0 => 1,
+    |                           ~
+  8 |     Some(_) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover every value
+
+  test.nwa:5:3
+
+  5 |   match value {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  An arm with a condition doesn't count, because the condition can be false.
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  6 |     n if n > 0.0 => 1,
+    |                       ~
+  7 |     _ => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover `false`
+
+  test.nwa:1:24
+
+  1 | fn f(b: Bool) -> Int { match b { true => 1 } }
+    |                        ^^^^^^^ what should happen in this case?
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  1 | fn f(b: Bool) -> Int { match b { true => 1, false => panic("not written yet") } }
+    |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover `None` and `Some(false)`
+
+  test.nwa:2:3
+
+  2 |   match b {
+    |   ^^^^^^^ what should happen in these cases?
+
+  help: add the missing cases. The `panic` is only there until you write the
+  code
+
+  3 |     Some(true) => 1,
+    |                    ~
+  4 |     None => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  5 |     Some(false) => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0401]: this `match` doesn't cover every value
+
+  test.nwa:1:24
+
+  1 | fn f(b: Bool) -> Int { match b { } }
+    |                        ^^^^^^^ what should happen in this case?
+
+  help: add an arm for each case
