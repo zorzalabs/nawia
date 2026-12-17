@@ -56,6 +56,7 @@ impl Body<'_> {
     pub(super) fn name(&mut self, name: &str, span: Span) -> Expr {
         let (kind, ty) = if let Some(id) = self.find_variable(name) {
             self.capture(id);
+            self.variables[id.0].is_used = true;
             (ExprKind::Local(id), self.variables[id.0].ty.clone())
         } else if let Some(value) = self.globals.values.get(name) {
             let Value::Function(id) = *value;

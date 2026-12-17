@@ -1302,6 +1302,58 @@ fn main() {
 }
 ```
 
+### W0002: a variable that is never used
+
+Maybe another variable was used by mistake. If it is on purpose, start the name with `_`.
+
+```nawia
+fn area(width: Int, height: Int) -> Int {
+  width * width
+}
+```
+
+```nawia
+fn area(width: Int, height: Int) -> Int {
+  width * height
+}
+```
+
+### W0003: a `var` that never changes
+
+`var` is for variables that change. With `let`, a reader knows that the value stays the same.
+
+```nawia
+fn greet(name: String) {
+  var greeting = "Hello"
+  print("{greeting}, {name}!")
+}
+```
+
+```nawia
+fn greet(name: String) {
+  let greeting = "Hello"
+  print("{greeting}, {name}!")
+}
+```
+
+### W0004: code that can never run
+
+The code before it always leaves, for example with `return` or `break`.
+
+```nawia
+fn double(number: Int) -> Int {
+  return number * 2
+  print("done")
+}
+```
+
+```nawia
+fn double(number: Int) -> Int {
+  print("almost done")
+  return number * 2
+}
+```
+
 ### W0005: an arm that can never run
 
 The arms before it cover everything that this one is for. Often the order is wrong, or a variant is written with a lowercase letter, which makes it a new variable that fits everything.

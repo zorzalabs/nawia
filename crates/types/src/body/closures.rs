@@ -85,13 +85,7 @@ impl Body<'_> {
                 }
             };
             types.push(ty.clone());
-            let variable = Variable {
-                name: name.text.clone(),
-                span: name.span,
-                ty,
-                kind: VariableKind::Param,
-                is_captured: false,
-            };
+            let variable = Variable::new(&name.text, name.span, ty, VariableKind::Param);
             locals.extend(self.declare(name, variable));
         }
 

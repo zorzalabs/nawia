@@ -107,7 +107,10 @@ impl Body<'_> {
         let variable = &self.variables[index];
         let name = variable.name.as_str();
         let error = match variable.kind {
-            VariableKind::Var => return,
+            VariableKind::Var(_) => {
+                self.variables[index].is_changed = true;
+                return;
+            }
             VariableKind::Let(keyword) => {
                 let error = errors::change_of_let(name, span, variable.span);
                 // It could be a `const`, which is reported already.

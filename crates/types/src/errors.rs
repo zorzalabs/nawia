@@ -40,6 +40,9 @@ pub const CHECKER_CODES: &[&str] = &[
     PATTERN_COUNT,
     NAMES_IN_PATTERN,
     UNUSED_VALUE,
+    UNUSED_VARIABLE,
+    NEVER_CHANGES,
+    UNREACHABLE,
     USELESS_ARM,
 ];
 
@@ -78,6 +81,9 @@ const PATTERN_TYPE: &str = "E0402";
 const PATTERN_COUNT: &str = "E0403";
 const NAMES_IN_PATTERN: &str = "E0404";
 const UNUSED_VALUE: &str = "W0001";
+const UNUSED_VARIABLE: &str = "W0002";
+const NEVER_CHANGES: &str = "W0003";
+const UNREACHABLE: &str = "W0004";
 const USELESS_ARM: &str = "W0005";
 
 /// `1 value`, `2 values`
@@ -990,4 +996,46 @@ pub(crate) fn unused_value(span: Span, one: &str) -> Diagnostic {
         span,
         format!("this is {one}, and it goes nowhere"),
     )
+}
+
+// Variables and code that nobody uses.
+
+pub(crate) fn unused_variable(what: &str, name: &str, span: Span, is_changed: bool) -> Diagnostic {
+    match is_changed {
+        true => Diagnostic::warning(
+            UNUSED_VARIABLE,
+            format!("`{name}` gets new values, but nothing reads them"),
+            span,
+            "this variable is never used",
+        ),
+        false => Diagnostic::warning(
+            UNUSED_VARIABLE,
+            format!("the {what} `{name}` is never used"),
+            span,
+            "nothing reads this",
+        ),
+    }
+}
+
+pub(crate) fn never_changes(name: &str, span: Span, keyword: Span) -> Diagnostic {
+    Diagnostic::warning(
+        NEVER_CHANGES,
+        format!("`{name}` never changes"),
+        span,
+        "this keeps its first value",
+    )
+    .with_fix(
+        "`let` says so to everyone who reads this",
+        vec![Edit::new(keyword, "let")],
+    )
+}
+
+pub(crate) fn unreachable(span: Span, end: Span) -> Diagnostic {
+    Diagnostic::warning(
+        UNREACHABLE,
+        "this code can never run",
+        span,
+        "the program never gets here",
+    )
+    .with_label(end, "because this never goes on to the next line")
 }

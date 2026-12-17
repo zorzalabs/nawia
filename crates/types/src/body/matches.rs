@@ -157,13 +157,7 @@ impl Body<'_> {
         want: &Want,
         names: &mut Names,
     ) -> Pattern {
-        let id = self.add_variable(Variable {
-            name: name.text.clone(),
-            span: name.span,
-            ty: want.ty.clone(),
-            kind,
-            is_captured: false,
-        });
+        let id = self.add_variable(Variable::new(&name.text, name.span, want.ty.clone(), kind));
         names.push((name, id));
         Pattern::Name(id)
     }
@@ -442,6 +436,7 @@ impl Body<'_> {
                     continue;
                 };
                 same.insert(*id, *first_id);
+                self.variables[id.0].twin_of = Some(first_id.0);
                 let first_type = self.variables[first_id.0].ty.clone();
                 let other_type = self.variables[id.0].ty.clone();
                 if self
@@ -662,6 +657,10 @@ impl Body<'_> {
                 let warning = match catches_all {
                     Some(arm) if !is_empty => {
                         let warning = warning.with_label(arm.span, "this already fits everything");
+                        // Nobody uses `none` if it was meant to be `None`.
+                        if let Pattern::Name(id) = arm.pattern {
+                            self.variables[id.0].is_used = true;
+                        }
                         self.with_meant_variant(warning, arm, ty)
                     }
                     _ => warning,

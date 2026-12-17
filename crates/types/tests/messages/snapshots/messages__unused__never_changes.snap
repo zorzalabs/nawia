@@ -1,0 +1,15 @@
+---
+source: crates/types/tests/messages/unused.rs
+expression: "crate :: show(& [\"fn f() {\\n  var x = 1\\n  print(x)\\n}\\n\"])"
+---
+warning[W0003]: `x` never changes
+
+  test.nwa:2:7
+
+  2 |   var x = 1
+    |       ^ this keeps its first value
+
+  help: `let` says so to everyone who reads this
+
+  2 |   let x = 1
+    |   ~~~

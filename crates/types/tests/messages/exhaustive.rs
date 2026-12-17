@@ -18,6 +18,7 @@ fn titles(ty: &str, arms: &[&str]) -> Vec<String> {
     let found = diagnostics(&cases(ty, arms));
     found
         .into_iter()
+        .filter(|diagnostic| diagnostic.code != "W0002")
         .map(|diagnostic| diagnostic.title)
         .collect()
 }

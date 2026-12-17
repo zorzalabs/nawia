@@ -25,6 +25,7 @@ mod statements;
 mod structs;
 mod unused;
 mod variants;
+mod warnings;
 
 use std::collections::{HashMap, HashSet};
 
@@ -100,6 +101,28 @@ struct Variable {
     kind: VariableKind,
     /// Whether a closure uses it from outside.
     is_captured: bool,
+    /// Whether its value is read somewhere.
+    is_used: bool,
+    /// Whether it gets a new value somewhere.
+    is_changed: bool,
+    /// In `A(x) | B(x)`, the first `x` stands for both. The second one is only
+    /// there to compare the types, and this is the number of the first.
+    twin_of: Option<usize>,
+}
+
+impl Variable {
+    fn new(name: &str, span: Span, ty: Type, kind: VariableKind) -> Self {
+        Variable {
+            name: name.to_string(),
+            span,
+            ty,
+            kind,
+            is_captured: false,
+            is_used: false,
+            is_changed: false,
+            twin_of: None,
+        }
+    }
 }
 
 /// How a variable came to be.
@@ -107,8 +130,8 @@ struct Variable {
 enum VariableKind {
     /// `let`, and where that word is.
     Let(Span),
-    /// `var`
-    Var,
+    /// `var`, and where that word is.
+    Var(Span),
     /// A parameter of a function or closure.
     Param,
     /// A name between `for` and `in`.
@@ -185,14 +208,8 @@ impl<'a> Body<'a> {
         self.scopes.push(HashMap::new());
         let params = (signature.params.iter())
             .map(|param| {
-                let variable = Variable {
-                    name: param.name.clone(),
-                    span: param.span,
-                    ty: param.ty.clone(),
-                    kind: VariableKind::Param,
-                    is_captured: false,
-                };
-                let id = self.add_variable(variable);
+                let (ty, kind) = (param.ty.clone(), VariableKind::Param);
+                let id = self.add_variable(Variable::new(&param.name, param.span, ty, kind));
                 // A repeated parameter is already reported.
                 self.scopes[0].entry(param.name.clone()).or_insert(id);
                 id
@@ -231,6 +248,7 @@ impl<'a> Body<'a> {
         let mut body = self.block_here(&item.body, Some(&result));
         self.check_later();
         self.finish_block(&mut body);
+        self.check_variables();
         let function = tree::Function {
             name: signature.name.clone(),
             span: signature.span,

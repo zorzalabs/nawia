@@ -22,8 +22,10 @@ impl Body<'_> {
     /// Checks a block without giving it a scope of its own.
     pub(super) fn block_here(&mut self, block: &ast::Block, want: Option<&Want>) -> Block {
         let mut statements = Vec::new();
-        // Whether the code gets to this point at all.
-        let mut is_reached = true;
+        // The statement that never comes to its end, if there is one.
+        let mut end = None;
+        // The first code behind that.
+        let mut unreachable = None;
         for (index, statement) in block.statements.iter().enumerate() {
             let after = block.statements.get(index + 1);
             let next = match (after, &block.value) {
@@ -37,8 +39,17 @@ impl Body<'_> {
             let Some(statement) = self.statement(statement, next) else {
                 continue;
             };
-            is_reached &= !never_ends(&statement);
+            match end {
+                Some(_) => unreachable = unreachable.or(Some(statement.span)),
+                None => end = never_ends(&statement).then_some(statement.span),
+            }
             statements.push(statement);
+        }
+        if let (Some(_), Some(value)) = (end, &block.value) {
+            unreachable = unreachable.or(Some(value.span));
+        }
+        if let (Some(end), Some(span)) = (end, unreachable) {
+            self.unreachable(span, end);
         }
         let drops = want.is_some_and(|want| want.drops_values(self));
         let value = match (&block.value, want) {
@@ -48,15 +59,17 @@ impl Body<'_> {
                     span: value.span,
                     kind: StmtKind::Expr(value),
                 };
-                is_reached &= !never_ends(&statement);
+                end = end.or(never_ends(&statement).then_some(statement.span));
                 statements.push(statement);
                 None
             }
+            // If nothing gets here, it doesn't matter which type it has.
+            (Some(value), _) if end.is_some() => Some(Box::new(self.expr(value, None))),
             (Some(value), _) => Some(Box::new(self.expr(value, want))),
             (None, _) => None,
         };
         let ty = match &value {
-            _ if !is_reached => Type::Never,
+            _ if end.is_some() => Type::Never,
             Some(value) => value.ty.clone(),
             None if drops => Type::Unit,
             None => self.no_value(block, want),
@@ -107,7 +120,7 @@ impl Body<'_> {
             } => {
                 let start = statement.span.start;
                 let kind = match mutable {
-                    true => VariableKind::Var,
+                    true => VariableKind::Var(Span::new(start, start + "var".len())),
                     false => VariableKind::Let(Span::new(start, start + "let".len())),
                 };
                 self.let_statement(kind, name, ty.as_ref(), value)
@@ -167,14 +180,7 @@ impl Body<'_> {
         let Binding::Name(name) = name else {
             return None;
         };
-        let variable = Variable {
-            name: name.text.clone(),
-            span: name.span,
-            ty,
-            kind,
-            is_captured: false,
-        };
-        self.declare(name, variable)
+        self.declare(name, Variable::new(&name.text, name.span, ty, kind))
     }
 }
 

@@ -18,7 +18,7 @@ impl Body<'_> {
                     name: variable.name,
                     span: variable.span,
                     ty: variable.ty,
-                    is_mutable: variable.kind == VariableKind::Var,
+                    is_mutable: matches!(variable.kind, VariableKind::Var(_)),
                     is_captured: variable.is_captured,
                 }
             })

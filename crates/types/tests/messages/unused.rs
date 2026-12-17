@@ -20,6 +20,18 @@ snapshots! {
         &with("fn f(stack: Array<Int>) {\n  var s = stack\n  s.pop()\n}"),
         &with("fn f(n: Int) {\n  match n {\n    0 => save(),\n    _ => print(n),\n  }\n}"),
     ];
+    unused_variables: [
+        "fn f(a: Int) {\n  let b = 1\n  for i in 0..3 { print(\"hi\") }\n}\n",
+        "struct P { x: Int, y: Int }\nfn f(p: P) -> Int {\n  match p { P { x, y } => x }\n}\n",
+        "enum E { A(Int), B(Int) }\nfn f(e: E) -> Int {\n  match e { A(n) | B(n) => 1 }\n}\n",
+        "fn f() {\n  var total = 0\n  for i in 0..3 { total += i }\n}\n",
+    ];
+    never_changes: ["fn f() {\n  var x = 1\n  print(x)\n}\n"];
+    unreachable: [
+        "fn f() -> Int {\n  return 1\n  print(2)\n  3\n}\n",
+        "fn f(n: Int) -> Int {\n  if n > 1 {\n    return 1\n  } else {\n    panic(\"no\")\n  }\n  3\n}\n",
+        "fn f() {\n  while true {\n    break\n    print(1)\n  }\n}\n",
+    ];
     unused_values: [
         &with("fn f() {\n  count()\n  print(1)\n}"),
         &with("fn f() {\n  count()\n}"),
@@ -49,6 +61,31 @@ fn nothing_is_unused() {
 }",
     );
     assert_eq!(all_codes(&source), [""; 0]);
+}
+
+#[test]
+fn variables_are_used() {
+    let source = "struct P { x: Int }
+fn f(_n: Int) -> P {
+  var p = P { x: 1 }
+  p.x = 2
+  var count = 0
+  let add = fn() { count += 1 }
+  add()
+  for _ in 0..3 { print(count) }
+  [1].each(fn(_x) { print(1) })
+  p
+}
+";
+    assert_eq!(all_codes(source), [""; 0]);
+}
+
+#[test]
+fn warnings_wait_for_errors() {
+    assert_eq!(
+        all_codes("fn f(a: Int) {\n  1 + 1\n  print(b)\n}\n"),
+        ["E0201"]
+    );
 }
 
 #[test]

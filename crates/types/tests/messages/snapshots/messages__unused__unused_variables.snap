@@ -1,0 +1,85 @@
+---
+source: crates/types/tests/messages/unused.rs
+expression: "crate ::\nshow(&\n[\"fn f(a: Int) {\\n  let b = 1\\n  for i in 0..3 { print(\\\"hi\\\") }\\n}\\n\",\n\"struct P { x: Int, y: Int }\\nfn f(p: P) -> Int {\\n  match p { P { x, y } => x }\\n}\\n\",\n\"enum E { A(Int), B(Int) }\\nfn f(e: E) -> Int {\\n  match e { A(n) | B(n) => 1 }\\n}\\n\",\n\"fn f() {\\n  var total = 0\\n  for i in 0..3 { total += i }\\n}\\n\",])"
+---
+warning[W0002]: the parameter `a` is never used
+
+  test.nwa:1:6
+
+  1 | fn f(a: Int) {
+    |      ^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  1 | fn f(_a: Int) {
+    |      ~
+
+----------
+
+warning[W0002]: the variable `b` is never used
+
+  test.nwa:2:7
+
+  2 |   let b = 1
+    |       ^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  2 |   let _b = 1
+    |       ~
+
+----------
+
+warning[W0002]: the variable `i` is never used
+
+  test.nwa:3:7
+
+  3 |   for i in 0..3 { print("hi") }
+    |       ^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  3 |   for _i in 0..3 { print("hi") }
+    |       ~
+
+----------
+
+warning[W0002]: the variable `y` is never used
+
+  test.nwa:3:20
+
+  3 |   match p { P { x, y } => x }
+    |                    ^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  3 |   match p { P { x, y: _ } => x }
+    |                     ~~~
+
+----------
+
+warning[W0002]: the variable `n` is never used
+
+  test.nwa:3:15
+
+  3 |   match e { A(n) | B(n) => 1 }
+    |               ^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  3 |   match e { A(_n) | B(_n) => 1 }
+    |               ~       ~
+
+----------
+
+warning[W0002]: `total` gets new values, but nothing reads them
+
+  test.nwa:2:7
+
+  2 |   var total = 0
+    |       ^^^^^ this variable is never used
+
+  help: if this is on purpose, say so
+
+  2 |   var _total = 0
+    |       ~

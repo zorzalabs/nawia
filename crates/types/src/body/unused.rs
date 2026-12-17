@@ -5,7 +5,7 @@ use nawia_syntax::ast;
 
 use super::{Body, Later, Want, Why};
 use crate::tree::{Block, Expr, ExprKind, Stmt, StmtKind};
-use crate::{Type, errors};
+use crate::{LocalId, Type, errors};
 
 /// Where an unused value stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,6 +31,8 @@ pub(super) struct Unused {
     guess: Option<Guess>,
     /// The type that the function around it returns.
     result: Type,
+    /// The variable that was probably meant to change.
+    unchanged: Option<LocalId>,
 }
 
 /// What the code was probably meant to be.
@@ -80,13 +82,22 @@ impl Body<'_> {
             return typed;
         }
         let result = self.frame().result.ty.clone();
+        let guess = self.guess(value, place);
+        let unchanged = match (&guess, kind) {
+            (Some(Guess::Assignment(_)), ast::ExprKind::Binary { left: base, .. })
+            | (Some(Guess::Change { .. }), ast::ExprKind::Call { callee: base, .. }) => {
+                base_name(base).and_then(|name| self.find_variable(name))
+            }
+            _ => None,
+        };
         self.later.push(Later::Unused(Unused {
             span: value.span,
             ty: typed.ty.clone(),
             place,
             why: why.cloned(),
-            guess: self.guess(value, place),
+            guess,
             result,
+            unchanged,
         }));
         if place != Place::Arm {
             return typed;
@@ -162,6 +173,10 @@ impl Body<'_> {
             Type::Unit | Type::Never | Type::Error | Type::Unknown(_)
         ) {
             return;
+        }
+        // Then this is also why it never changes.
+        if let Some(id) = unused.unchanged {
+            self.variables[id.0].is_changed = true;
         }
         let one = self.globals.one(&ty);
         let span = unused.span;
@@ -298,11 +313,16 @@ pub(super) fn starts_like_a_rest(code: &str) -> bool {
     code.starts_with(['-', '(', '['])
 }
 
+/// The variable in `grid[y].width`.
+fn base_name(value: &ast::Expr) -> Option<&str> {
+    match &value.kind {
+        ast::ExprKind::Name(name) => Some(name),
+        ast::ExprKind::Field { base, .. } | ast::ExprKind::Index { base, .. } => base_name(base),
+        _ => None,
+    }
+}
+
 /// Whether the code names a variable or a part of one.
 fn is_place(value: &ast::Expr) -> bool {
-    match &value.kind {
-        ast::ExprKind::Name(_) => true,
-        ast::ExprKind::Field { base, .. } | ast::ExprKind::Index { base, .. } => is_place(base),
-        _ => false,
-    }
+    base_name(value).is_some()
 }
