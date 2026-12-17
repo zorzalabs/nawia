@@ -9,7 +9,7 @@ mod interactive;
 mod machine;
 mod methods;
 mod operators;
-mod panics;
+pub mod panics;
 mod patterns;
 mod places;
 mod text;

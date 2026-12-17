@@ -1,40 +1,72 @@
 //! The messages of programs that have to stop.
 //!
-//! Compiled programs give the same messages. They know the span in advance, but
-//! the values only when it happens, so the values are kept in a few places.
+//! Compiled programs give the same messages, so the compiler gets them from
+//! here too. It knows the span in advance, but the numbers only when it happens.
+//! So it passes something else that stands for them.
+
+use std::fmt::Display;
 
 use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::Method;
 use nawia_types::tree::BinaryOp;
 
-/// `a op b` doesn't fit into an Int.
-pub(crate) fn overflow(op: BinaryOp, a: i64, b: i64, span: Span) -> Diagnostic {
-    let (what, sign, is_positive) = match op {
-        BinaryOp::Add => ("addition", "+", a > 0),
-        BinaryOp::Subtract => ("subtraction", "-", a >= 0),
-        BinaryOp::Multiply => ("multiplication", "*", (a > 0) == (b > 0)),
+/// On which side a number doesn't fit into an Int.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Size {
+    /// It is above the biggest one.
+    TooBig,
+    /// It is below the smallest one.
+    TooSmall,
+}
+
+/// Says on which side the result of `a op b` is, if it doesn't fit.
+pub(crate) fn size(op: BinaryOp, a: i64, b: i64) -> Size {
+    let is_positive = match op {
+        BinaryOp::Add => a > 0,
+        BinaryOp::Subtract => a >= 0,
+        BinaryOp::Multiply => (a > 0) == (b > 0),
         // Only the smallest Int divided by -1.
-        _ => ("division", "/", true),
+        _ => true,
     };
-    too_big(what, is_positive, span, format!("{a} {sign} {b}"))
+    match is_positive {
+        true => Size::TooBig,
+        false => Size::TooSmall,
+    }
+}
+
+/// `a op b` doesn't fit into an Int.
+pub fn overflow(
+    op: BinaryOp,
+    size: Size,
+    a: impl Display,
+    b: impl Display,
+    span: Span,
+) -> Diagnostic {
+    let (what, sign) = match op {
+        BinaryOp::Add => ("addition", "+"),
+        BinaryOp::Subtract => ("subtraction", "-"),
+        BinaryOp::Multiply => ("multiplication", "*"),
+        _ => ("division", "/"),
+    };
+    does_not_fit(what, size, span, format!("{a} {sign} {b}"))
 }
 
 /// `-a` doesn't fit into an Int.
-pub(crate) fn negation(a: i64, span: Span) -> Diagnostic {
-    too_big("negation", true, span, format!("-({a})"))
+pub fn negation(a: impl Display, span: Span) -> Diagnostic {
+    does_not_fit("negation", Size::TooBig, span, format!("-({a})"))
 }
 
-fn too_big(what: &str, is_positive: bool, span: Span, label: String) -> Diagnostic {
-    let (size, limit) = match is_positive {
-        true => ("big", format!("up to {}", i64::MAX)),
-        false => ("small", format!("down to {}", i64::MIN)),
+fn does_not_fit(what: &str, size: Size, span: Span, label: String) -> Diagnostic {
+    let (size, limit) = match size {
+        Size::TooBig => ("big", format!("up to {}", i64::MAX)),
+        Size::TooSmall => ("small", format!("down to {}", i64::MIN)),
     };
     Diagnostic::panic(format!("this {what} is too {size} for an Int"), span, label)
         .with_explanation(format!("An Int holds whole numbers {limit}."))
 }
 
 /// `a / 0` or `a % 0`
-pub(crate) fn by_zero(op: BinaryOp, a: i64, span: Span) -> Diagnostic {
+pub fn by_zero(op: BinaryOp, a: impl Display, span: Span) -> Diagnostic {
     let sign = match op {
         BinaryOp::Divide => "/",
         _ => "%",

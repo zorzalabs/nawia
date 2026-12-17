@@ -64,5 +64,5 @@ fn calculate(op: BinaryOp, a: i64, b: i64, span: Span) -> Run<i64> {
         // Rust calls the smallest number % -1 an overflow. It is 0.
         _ => Some(a.wrapping_rem(b)),
     };
-    result.ok_or_else(|| panics::overflow(op, a, b, span).into())
+    result.ok_or_else(|| panics::overflow(op, panics::size(op, a, b), a, b, span).into())
 }
