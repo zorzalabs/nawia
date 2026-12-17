@@ -103,6 +103,7 @@ version = "0.1.0"
 dependencies = [
  "nawia-diagnostics",
  "nawia-syntax",
+ "nawia-types",
 ]
 
 [[package]]

@@ -11,13 +11,17 @@ use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 const HELP: &str = "\
 Nawia. Where your bugs go to die.
 
-Usage: nawia [OPTION]
+Usage: nawia check FILE
+       nawia [OPTION]
+
+Commands:
+  check FILE     Look for mistakes in a program, without running it
 
 Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage. Running and checking programs comes next.
+Nawia is at an early stage. Running programs comes next.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
@@ -30,6 +34,8 @@ fn main() -> ExitCode {
     match words[..] {
         [] | ["-h" | "--help", ..] => print!("{HELP}"),
         ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
+        ["check", _] => return check(&args[1]),
+        ["check", ..] => return fail("`check` needs one file\n\nhelp: nawia check FILE"),
         // For working on the compiler, so the help doesn't mention it.
         ["debug", ..] => return debug::run(&args[1..]),
         [other, ..] => {
@@ -39,6 +45,21 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// `nawia check FILE`
+fn check(path: &OsString) -> ExitCode {
+    let file = match read_source(path) {
+        Ok(file) => file,
+        Err(message) => return fail(&message),
+    };
+    let parsed = nawia_syntax::parse(file.text());
+    let checked = nawia_types::check(file.text(), &parsed, nawia_types::Options::default());
+    show(&file, &checked.diagnostics);
+    match checked.program {
+        Some(_) => ExitCode::SUCCESS,
+        None => ExitCode::from(FAILURE),
+    }
 }
 
 /// Reports a problem that has nothing to do with a place in the source.

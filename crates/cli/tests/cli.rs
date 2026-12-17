@@ -104,3 +104,33 @@ fn files_that_cannot_be_read() {
             .contains("UTF-8 text file. The first problem is on line 2")
     );
 }
+
+#[test]
+fn check_accepts_a_correct_program() {
+    let path = file("check_good", b"fn main() { print(\"hi\") }\n");
+    let out = nawia(&["check", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+}
+
+#[test]
+fn check_reports_mistakes() {
+    let path = file("check_bad", b"fn main() { print(1 + 2.0) }\n");
+    let out = nawia(&["check", &path]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0303]"));
+}
+
+#[test]
+fn check_lets_warnings_pass() {
+    let path = file("check_warning", b"fn main() { let x = 1 }\n");
+    let out = nawia(&["check", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("warning[W0002]"));
+}
+
+#[test]
+fn check_needs_a_file() {
+    assert_eq!(nawia(&["check"]).status.code(), Some(2));
+    assert_eq!(nawia(&["check", "missing.nwa"]).status.code(), Some(2));
+}
