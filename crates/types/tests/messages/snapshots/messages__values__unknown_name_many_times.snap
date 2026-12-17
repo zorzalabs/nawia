@@ -1,0 +1,22 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[\"fn a() {\\n  let total = 1\\n  let x = [totl, totl]\\n  let y = totl\\n}\\n\\\n         fn b() -> Int {\\n  totl\\n}\\n\",])"
+---
+error[E0201]: there is nothing called `totl` here
+
+  test.nwa:3:12
+
+  3 |   let x = [totl, totl]
+    |            ^^^^  ---- not a known name
+  4 |   let y = totl
+    |           ---- not a known name
+  ...
+  7 |   totl
+    |   ---- not a known name
+
+  help: did you mean `total`?
+
+  3 |   let x = [total, total]
+    |            ~~~~~  ~~~~~
+  4 |   let y = total
+    |           ~~~~~

@@ -1,0 +1,14 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate :: show(& [body!(\"  let xs = []\")])"
+---
+error[E0302]: what does this array hold?
+
+  test.nwa:2:12
+
+  2 |   let xs = []
+    |            ^^ the type of its items is not clear
+
+  Nothing in this function decides it.
+
+  help: write the type, for example like this: `let names: Array<String> = []`

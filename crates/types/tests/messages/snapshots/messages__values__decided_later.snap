@@ -1,0 +1,26 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[body!(\"  var xs = []\\n  xs = [1]\\n  xs = [\\\"a\\\"]\"),\nbody!(\"  var xs = []\\n  xs = [xs]\"),])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:4:9
+
+  2 |   var xs = []
+    |       -- `xs` is an Array<Int>
+  3 |   xs = [1]
+    |         - this is why it is an Int
+  4 |   xs = ["a"]
+    |         ^^^ this is a String
+
+----------
+
+error[E0318]: the type of this would never end
+
+  test.nwa:3:9
+
+  3 |   xs = [xs]
+    |         ^^ this would have to contain itself
+
+  An array can't be one of its own items, and the same goes for other values.
+  Such a type would be `Array<Array<Array<...` without an end.

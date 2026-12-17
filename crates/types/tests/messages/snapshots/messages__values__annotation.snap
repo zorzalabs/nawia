@@ -1,0 +1,146 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x: Int = \\\"one\\\"\"), body!(\"  let x: Float = 1\"),\nbody!(\"  let x: String = 1.5\"), body!(\"  let x: Int = 1.5\"),\nbody!(\"  let x: Int = \\\"12\\\"\"), body!(\"  let x: Option<Int> = 1\"),\nbody!(\"  let x: Array<Int> = [1, 2.0, 3]\"), body!(\"  let x: Int = main\"),\nbody!(\"  let x: Int = { let y = 1 }\"), body!(\"  let x: Int = ()\"),])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:16
+
+  2 |   let x: Int = "one"
+    |          ---   ^^^^^ this is a String
+    |          |
+    |          the type Int is written here
+
+----------
+
+error[E0301]: this should be a Float, but it is an Int
+
+  test.nwa:2:18
+
+  2 |   let x: Float = 1
+    |          -----   ^ this is an Int
+    |          |
+    |          the type Float is written here
+
+  help: write `1.0`
+
+  2 |   let x: Float = 1.0
+    |                   ~~
+
+----------
+
+error[E0301]: this should be a String, but it is a Float
+
+  test.nwa:2:19
+
+  2 |   let x: String = 1.5
+    |          ------   ^^^ this is a Float
+    |          |
+    |          the type String is written here
+
+  help: turn it into text
+
+  2 |   let x: String = 1.5.to_string()
+    |                      ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a Float
+
+  test.nwa:2:16
+
+  2 |   let x: Int = 1.5
+    |          ---   ^^^ this is a Float
+    |          |
+    |          the type Int is written here
+
+  help: turn it into an Int. This drops the part after the point
+
+  2 |   let x: Int = 1.5.to_int()
+    |                   ~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:16
+
+  2 |   let x: Int = "12"
+    |          ---   ^^^^ this is a String
+    |          |
+    |          the type Int is written here
+
+  help: a number has no quotes
+
+  2 |   let x: Int = 12
+    |                ~~
+
+----------
+
+error[E0301]: this should be an Option<Int>, but it is an Int
+
+  test.nwa:2:24
+
+  2 |   let x: Option<Int> = 1
+    |          -----------   ^ this is an Int
+    |          |
+    |          the type Option<Int> is written here
+
+  help: put it in a `Some`
+
+  2 |   let x: Option<Int> = Some(1)
+    |                        ~~~~~ ~
+
+----------
+
+error[E0301]: this should be an Int, but it is a Float
+
+  test.nwa:2:27
+
+  2 |   let x: Array<Int> = [1, 2.0, 3]
+    |          ----------       ^^^ this is a Float
+    |          |
+    |          the type Array<Int> is written here
+
+  help: turn it into an Int. This drops the part after the point
+
+  2 |   let x: Array<Int> = [1, 2.0.to_int(), 3]
+    |                              ~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a function `fn()`
+
+  test.nwa:2:16
+
+  2 |   let x: Int = main
+    |          ---   ^^^^ this is a function `fn()`
+    |          |
+    |          the type Int is written here
+
+----------
+
+error[E0301]: this block should give an Int, but it ends without a value
+
+  test.nwa:2:28
+
+  2 |   let x: Int = { let y = 1 }
+    |          ---               ^ a value is missing before this
+    |          |
+    |          the type Int is written here
+
+  help: the last line of a block is its value. Write it without a `let` or an
+  `=`
+
+----------
+
+error[E0301]: this should be an Int, but it is `()`
+
+  test.nwa:2:16
+
+  2 |   let x: Int = ()
+    |          ---   ^^ this is `()`
+    |          |
+    |          the type Int is written here
+
+  `()` is what code gives that has nothing to return.

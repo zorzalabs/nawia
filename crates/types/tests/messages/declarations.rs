@@ -1,5 +1,7 @@
 //! Messages about declarations.
 
+use crate::codes;
+
 snapshots! {
     unknown_type: [
         "struct Player { name: Srting, scores: List<Int> }\n",
@@ -27,10 +29,6 @@ snapshots! {
 
 #[test]
 fn mistakes_that_the_parser_reported_are_not_reported_again() {
-    let codes = |source: &str| -> Vec<&str> {
-        let found = crate::diagnostics(source);
-        found.iter().map(|d| d.code).collect()
-    };
     let generic = "struct Box<T> { x: T, y: Array<T> }\nstruct A { x: Box<Int> }\n";
     assert_eq!(codes(generic), ["E0122"]);
     let lowercase = "struct point { x: int }\nstruct A { x: point, y: Point }\n";

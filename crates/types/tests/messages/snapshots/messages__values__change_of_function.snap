@@ -1,0 +1,12 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate :: show(& [body!(\"  main = 1\")])"
+---
+error[E0207]: `main` can't change, because it is declared outside of functions
+
+  test.nwa:2:3
+
+  2 |   main = 1
+    |   ^^^^ this would change it
+
+  help: variables that change live inside of functions

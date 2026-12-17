@@ -69,6 +69,12 @@ impl Type {
             _ => Vec::new(),
         }
     }
+
+    /// Whether an error was already reported, or no value ever arrives. Then
+    /// there is nothing more to say about it.
+    pub(crate) fn is_settled(&self) -> bool {
+        matches!(self, Type::Error | Type::Never)
+    }
 }
 
 /// The types that every program has, and how many types go in their `< >`.

@@ -1,0 +1,38 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[body!(\"  let count = 1\\n  let next = cuont\"), body!(\"  println\"),\nbody!(\"  let first = [1]\\n  let y = banana\"),])"
+---
+error[E0201]: there is nothing called `cuont` here
+
+  test.nwa:3:14
+
+  3 |   let next = cuont
+    |              ^^^^^ not a known name
+
+  help: did you mean `count`?
+
+  3 |   let next = count
+    |              ~~~~~
+
+----------
+
+error[E0201]: there is nothing called `println` here
+
+  test.nwa:2:3
+
+  2 |   println
+    |   ^^^^^^^ not a known name
+
+  help: did you mean `print`?
+
+  2 |   print
+    |   ~~~~~
+
+----------
+
+error[E0201]: there is nothing called `banana` here
+
+  test.nwa:3:11
+
+  3 |   let y = banana
+    |           ^^^^^^ not a known name

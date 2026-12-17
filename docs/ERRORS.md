@@ -638,6 +638,24 @@ fn middle() -> Point {
 
 ## Names
 
+### E0201: unknown name
+
+There is no variable, function or constant with this name at this place. Often it is a typo. A variable can be used from the line after its `let` or `var` to the end of the block around it.
+
+```nawia
+fn main() {
+  let count = 3
+  let next = cuont
+}
+```
+
+```nawia
+fn next() -> Int {
+  let count = 3
+  count
+}
+```
+
 ### E0202: unknown type
 
 There is no type with this name. Often it is a typo, or the name that another language uses. The types that are always there are in the [specification](SPEC.md#3-types).
@@ -670,6 +688,26 @@ struct Move { from: Int, to: Int }
 enum Direction { Left, Right }
 ```
 
+### E0207: this can't change
+
+Only a `var` can change. A `let`, a parameter and everything outside of functions keep their values. This also goes for the parts of a value, such as the items of an array.
+
+```nawia
+fn count() -> Int {
+  let count = 0
+  count = 1
+  count
+}
+```
+
+```nawia
+fn count() -> Int {
+  var count = 0
+  count = 1
+  count
+}
+```
+
 ### E0211: a struct that contains itself
 
 To build such a struct, you would first need another one, and so on without an end. With an `Option`, an `Array` or an enum in between, it can stop somewhere.
@@ -689,6 +727,41 @@ struct Person {
 ```
 
 ## Types
+
+### E0301: wrong type
+
+The value has another type than its place needs. The message shows what decided the type. Types never convert by themselves, but there are methods for it, such as `to_float` and `to_string`.
+
+```nawia
+fn half() -> Float {
+  let half: Float = "0.5"
+  half
+}
+```
+
+```nawia
+fn half() -> Float {
+  let half: Float = 0.5
+  half
+}
+```
+
+### E0302: a type that nothing decides
+
+Most types are worked out from the code, also from code further down in the function. Here nothing says what the type is, so it has to be written.
+
+```nawia
+fn main() {
+  let names = []
+}
+```
+
+```nawia
+fn no_names() -> Array<String> {
+  let names: Array<String> = []
+  names
+}
+```
 
 ### E0308: wrong types in `< >`
 
@@ -723,5 +796,24 @@ struct Score { player: String, points: Int }
 
 struct Game {
   scores: Array<Score>,
+}
+```
+
+### E0318: an endless type
+
+The value would have to contain itself, such as an array that is one of its own items. Its type could never be written down.
+
+```nawia
+fn main() {
+  var items = []
+  items = [items]
+}
+```
+
+```nawia
+fn lists() -> Array<Array<Int>> {
+  var items: Array<Array<Int>> = []
+  items = [[1]]
+  items
 }
 ```

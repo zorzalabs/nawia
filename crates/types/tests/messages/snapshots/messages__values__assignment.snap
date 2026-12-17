@@ -1,0 +1,12 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate :: show(& [body!(\"  var x = 1\\n  x = \\\"two\\\"\")])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:3:7
+
+  2 |   var x = 1
+    |       - `x` is an Int
+  3 |   x = "two"
+    |       ^^^^^ this is a String

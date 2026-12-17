@@ -2,13 +2,10 @@
 
 use nawia_types::CHECKER_CODES;
 
+use crate::codes;
+
 fn nawia_blocks(text: &str) -> impl Iterator<Item = &str> {
     (text.split("```nawia\n").skip(1)).map(|block| block.split("```").next().unwrap_or(""))
-}
-
-fn codes(source: &str) -> Vec<&'static str> {
-    let found = crate::diagnostics(source);
-    found.iter().map(|diagnostic| diagnostic.code).collect()
 }
 
 /// Every code has an entry whose first example gives that message, and whose

@@ -1,0 +1,179 @@
+//! Checks the code in functions.
+//!
+//! Types flow in two directions. Where the context says what it needs, as in
+//! `let x: Float = ...`, that is handed down into the expression as a
+//! [`Want`]. So a mistake is found at the smallest piece of code that is wrong,
+//! and the message can point at the place that asked for the type. Where the
+//! context says nothing, the type is worked out from the parts of the
+//! expression.
+//!
+//! After a mistake, the type is [`Type::Error`], which fits everywhere.
+
+mod expressions;
+mod finish;
+mod mismatch;
+mod names;
+mod places;
+mod statements;
+
+use std::collections::{HashMap, HashSet};
+
+use nawia_diagnostics::Span;
+use nawia_syntax::ast;
+
+use crate::declarations::Globals;
+use crate::infer::Unknowns;
+use crate::reports::Reports;
+use crate::{FunctionId, LocalId, Type, tree};
+
+/// The type that the context needs, and why.
+#[derive(Debug, Clone)]
+pub(crate) struct Want {
+    pub ty: Type,
+    pub why: Why,
+}
+
+/// The code that decided which type is needed, and what to say about it.
+#[derive(Debug, Clone)]
+pub(crate) struct Why {
+    pub span: Option<Span>,
+    pub text: String,
+}
+
+impl Why {
+    pub fn new(span: Span, text: impl Into<String>) -> Self {
+        Why {
+            span: Some(span),
+            text: text.into(),
+        }
+    }
+}
+
+/// A local variable while its function is checked.
+#[derive(Debug, Clone)]
+struct Variable {
+    name: String,
+    span: Span,
+    ty: Type,
+    kind: VariableKind,
+}
+
+/// How a variable came to be.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum VariableKind {
+    /// `let`, and where that word is.
+    Let(Span),
+    /// `var`
+    Var,
+    /// A parameter of a function or closure.
+    Param,
+}
+
+/// A function or closure that is being checked.
+#[derive(Debug, Clone)]
+struct Frame {
+    /// The type of its result.
+    result: Want,
+}
+
+/// Checks one function.
+#[derive(Debug, Clone)]
+pub(crate) struct Body<'a> {
+    globals: &'a Globals,
+    source: &'a str,
+    reports: Reports,
+    /// How many mistakes there were before this function.
+    reports_before: usize,
+    unknowns: Unknowns,
+    variables: Vec<Variable>,
+    /// The names that can be used here, the innermost block last.
+    scopes: Vec<HashMap<String, LocalId>>,
+    frames: Vec<Frame>,
+    /// Like [`Globals::lost`], but only for this function.
+    lost: HashSet<String>,
+}
+
+impl<'a> Body<'a> {
+    pub fn new(globals: &'a Globals, source: &'a str, reports: Reports) -> Self {
+        Body {
+            globals,
+            source,
+            reports_before: reports.count,
+            reports,
+            unknowns: Unknowns::default(),
+            variables: Vec::new(),
+            scopes: Vec::new(),
+            frames: Vec::new(),
+            lost: HashSet::new(),
+        }
+    }
+
+    /// Checks a function, and gives back its tree and all messages so far.
+    pub fn function(mut self, id: FunctionId, item: &ast::Function) -> (tree::Function, Reports) {
+        let globals = self.globals;
+        let signature = &globals.functions[id.0];
+        // The parameters and the body share one scope.
+        self.scopes.push(HashMap::new());
+        let params = (signature.params.iter())
+            .map(|param| {
+                let variable = Variable {
+                    name: param.name.clone(),
+                    span: param.span,
+                    ty: param.ty.clone(),
+                    kind: VariableKind::Param,
+                };
+                let id = self.add_variable(variable);
+                // A repeated parameter is already reported.
+                self.scopes[0].entry(param.name.clone()).or_insert(id);
+                id
+            })
+            .collect();
+        let result = Want {
+            ty: signature.result.clone(),
+            why: match signature.result_span {
+                Some(span) => {
+                    let result = globals.one(&signature.result);
+                    Why::new(
+                        span,
+                        format!("`{}` says it returns {result}", signature.name),
+                    )
+                }
+                None => Why::new(
+                    signature.span,
+                    format!(
+                        "`{}` has no result type, so it returns nothing",
+                        signature.name
+                    ),
+                ),
+            },
+        };
+        self.frames.push(Frame {
+            result: result.clone(),
+        });
+        let mut body = self.block_here(&item.body, Some(&result));
+        self.finish_block(&mut body);
+        let function = tree::Function {
+            name: signature.name.clone(),
+            span: signature.span,
+            params,
+            result: signature.result.clone(),
+            locals: self.finish_locals(),
+            body,
+        };
+        (function, self.reports)
+    }
+
+    /// Whether this function has a mistake that could be the cause of others.
+    fn has_errors(&self) -> bool {
+        self.globals.is_incomplete || self.reports.count > self.reports_before
+    }
+
+    fn look(&self, ty: &Type) -> Type {
+        self.unknowns.look(ty)
+    }
+
+    /// The code of a span.
+    fn code(&self, span: Span) -> &'a str {
+        self.source.get(span.start..span.end).unwrap_or("")
+    }
+}

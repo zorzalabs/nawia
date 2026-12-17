@@ -1,0 +1,27 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[\"fn one() -> Int {\\n  \\\"one\\\"\\n}\\n\", \"fn one() -> Int {\\n  let x = 1\\n}\\n\",])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:3
+
+  1 | fn one() -> Int {
+    |             --- `one` says it returns an Int
+  2 |   "one"
+    |   ^^^^^ this is a String
+
+----------
+
+error[E0301]: this block should give an Int, but it ends without a value
+
+  test.nwa:3:1
+
+  1 | fn one() -> Int {
+    |             --- `one` says it returns an Int
+  2 |   let x = 1
+  3 | }
+    | ^ a value is missing before this
+
+  help: the last line of a block is its value. Write it without a `let` or an
+  `=`

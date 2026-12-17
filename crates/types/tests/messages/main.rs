@@ -12,8 +12,16 @@ macro_rules! snapshots {
     };
 }
 
+/// Puts statements into a function.
+macro_rules! body {
+    ($code:literal) => {
+        concat!("fn main() {\n", $code, "\n}\n")
+    };
+}
+
 mod declarations;
 mod docs;
+mod values;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 use nawia_syntax::parse;
@@ -39,4 +47,9 @@ fn show(sources: &[&str]) -> String {
         }
     }
     out
+}
+
+/// The codes of everything that is wrong with a program.
+fn codes(source: &str) -> Vec<&'static str> {
+    diagnostics(source).iter().map(|d| d.code).collect()
 }

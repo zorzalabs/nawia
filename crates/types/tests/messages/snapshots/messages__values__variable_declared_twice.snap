@@ -1,0 +1,14 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate :: show(& [body!(\"  let x = 1\\n  let x = 2\")])"
+---
+error[E0204]: there are two variables called `x`
+
+  test.nwa:3:7
+
+  2 |   let x = 1
+    |       - the first one is here
+  3 |   let x = 2
+    |       ^ this name is already taken
+
+  help: give one of them another name

@@ -5,18 +5,28 @@ use nawia_diagnostics::{Diagnostic, Edit, Span};
 /// The codes of all errors and warnings of this stage. Each one has an entry
 /// in `docs/ERRORS.md`.
 pub const CHECKER_CODES: &[&str] = &[
+    UNKNOWN_NAME,
     UNKNOWN_TYPE,
     DECLARED_TWICE,
+    CANT_CHANGE,
     CONTAINS_ITSELF,
+    MISMATCH,
+    UNDECIDED,
     TYPE_ARGUMENTS,
     NO_MAPS,
+    ENDLESS,
 ];
 
+const UNKNOWN_NAME: &str = "E0201";
 const UNKNOWN_TYPE: &str = "E0202";
 const DECLARED_TWICE: &str = "E0204";
+const CANT_CHANGE: &str = "E0207";
 const CONTAINS_ITSELF: &str = "E0211";
+const MISMATCH: &str = "E0301";
+const UNDECIDED: &str = "E0302";
 const TYPE_ARGUMENTS: &str = "E0308";
 const NO_MAPS: &str = "E0317";
+const ENDLESS: &str = "E0318";
 
 /// `1 value`, `2 values`
 pub(crate) fn count(number: usize, what: &str) -> String {
@@ -142,4 +152,151 @@ pub(crate) fn no_maps(span: Span) -> Diagnostic {
             "They are part of the language, but this version of the compiler can't build them.",
         )
         .with_help("until then, an array of structs with a key and a value can do the job")
+}
+
+// Names.
+
+pub(crate) fn unknown_name(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_NAME,
+        format!("there is nothing called `{name}` here"),
+        span,
+        "not a known name",
+    )
+}
+
+pub(crate) fn did_you_mean(error: Diagnostic, span: Span, name: &str) -> Diagnostic {
+    let message = format!("did you mean `{name}`?");
+    error.with_fix(message, vec![Edit::new(span, name)])
+}
+
+// Types of values.
+
+/// A value of the wrong type.
+pub(crate) fn mismatch(span: Span, found: &str, wanted: &str) -> Diagnostic {
+    let error = Diagnostic::error(
+        MISMATCH,
+        format!("this should be {wanted}, but it is {found}"),
+        span,
+        format!("this is {found}"),
+    );
+    match found {
+        "`()`" => error.with_explanation("`()` is what code gives that has nothing to return."),
+        _ => error,
+    }
+}
+
+/// A block without a value at its end. `end` is its closing brace.
+pub(crate) fn ends_without_value(end: Span, wanted: &str) -> Diagnostic {
+    Diagnostic::error(
+        MISMATCH,
+        format!("this block should give {wanted}, but it ends without a value"),
+        end,
+        "a value is missing before this",
+    )
+    .with_help("the last line of a block is its value. Write it without a `let` or an `=`")
+}
+
+pub(crate) fn endless_type(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        ENDLESS,
+        "the type of this would never end",
+        span,
+        "this would have to contain itself",
+    )
+    .with_explanation(
+        "An array can't be one of its own items, and the same goes for other values. Such a \
+         type would be `Array<Array<Array<...` without an end.",
+    )
+}
+
+fn unknown_part(span: Span, title: &str, label: &str, example: &str) -> Diagnostic {
+    Diagnostic::error(UNDECIDED, title, span, label)
+        .with_explanation("Nothing in this function decides it.")
+        .with_help(format!(
+            "write the type, for example like this: `{example}`"
+        ))
+}
+
+/// `[]`
+pub(crate) fn unknown_items(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "what does this array hold?",
+        "the type of its items is not clear",
+        "let names: Array<String> = []",
+    )
+}
+
+/// `None`
+pub(crate) fn unknown_value(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "what could be in this Option?",
+        "the type of the missing value is not clear",
+        "let winner: Option<String> = None",
+    )
+}
+
+/// `Ok(1)`
+pub(crate) fn unknown_error(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "what is the error type of this Result?",
+        "the type of a possible error is not clear",
+        "let answer: Result<Int, String> = Ok(1)",
+    )
+}
+
+/// `Err("no")`
+pub(crate) fn unknown_ok(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "what is the value type of this Result?",
+        "the type of a good value is not clear",
+        "let answer: Result<Int, String> = Err(\"no\")",
+    )
+}
+
+pub(crate) fn unknown_other(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "the type of this is not clear",
+        "this could be anything",
+        "let x: Int = ...",
+    )
+}
+
+// Changes.
+
+fn cant_change(span: Span, title: String) -> Diagnostic {
+    Diagnostic::error(CANT_CHANGE, title, span, "this would change it")
+}
+
+pub(crate) fn change_of_let(name: &str, span: Span, declared: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because it was made with `let`"),
+    )
+    .with_label(declared, "it is declared here")
+}
+
+pub(crate) fn change_of_param(name: &str, span: Span, declared: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because it is a parameter"),
+    )
+    .with_label(declared, "it is declared here")
+    .with_explanation("A function never changes the values of its caller.")
+    .with_help(format!(
+        "change a copy, and return it if the caller needs it: `var new_{name} = {name}`"
+    ))
+}
+
+pub(crate) fn change_of_global(name: &str, span: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because it is declared outside of functions"),
+    )
+    .with_help("variables that change live inside of functions")
 }

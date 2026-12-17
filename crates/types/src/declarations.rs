@@ -10,7 +10,7 @@ use crate::reports::Reports;
 use crate::similar::similar;
 use crate::tree::{Enum, Field, Struct, Variant};
 use crate::types::BUILT_IN;
-use crate::{EnumId, StructId, Type, errors};
+use crate::{EnumId, FunctionId, StructId, Type, errors};
 
 /// What a name of a type stands for, if the program declares it.
 #[derive(Debug, Clone, Copy)]
@@ -19,11 +19,40 @@ enum Declared {
     Enum(EnumId),
 }
 
+/// What a name of a value stands for, if the program declares it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Value {
+    Function(FunctionId),
+}
+
+/// What other code needs to know about a function.
+#[derive(Debug)]
+pub(crate) struct Signature {
+    pub name: String,
+    pub span: Span,
+    /// The parameters, with the place of each type.
+    pub params: Vec<Param>,
+    pub result: Type,
+    /// Where the result type is written.
+    pub result_span: Option<Span>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Param {
+    pub name: String,
+    pub span: Span,
+    pub ty: Type,
+    /// Where the type is written.
+    pub ty_span: Span,
+}
+
 /// Everything that is declared outside of functions.
 #[derive(Debug, Default)]
 pub(crate) struct Globals {
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
+    pub functions: Vec<Signature>,
+    pub values: HashMap<String, Value>,
     types: HashMap<String, Declared>,
     /// Types whose declaration is broken in a way that makes their uses look
     /// wrong too.
@@ -31,6 +60,13 @@ pub(crate) struct Globals {
     /// Names in code that the parser couldn't understand. They may have been
     /// meant as declarations, so it is better not to call them unknown.
     pub lost: HashSet<String>,
+    /// Names that start with the wrong kind of letter, with the fixed ones.
+    /// The parser reports the declaration and fixes the name in it, but other
+    /// code still has the name as it was written.
+    pub corrected: HashMap<String, String>,
+    /// Whether the parser found mistakes. Then a part of the program may be
+    /// missing, and it is better not to complain about what isn't there.
+    pub is_incomplete: bool,
 }
 
 /// The words in a piece of code.
@@ -44,7 +80,10 @@ pub(crate) fn words(source: &str, span: Span) -> impl Iterator<Item = String> {
 impl Globals {
     /// Collects all declarations of a program.
     pub fn collect(source: &str, parsed: &Parsed, reports: &mut Reports) -> Self {
-        let mut globals = Globals::default();
+        let mut globals = Globals {
+            is_incomplete: !parsed.diagnostics.is_empty(),
+            ..Globals::default()
+        };
         for diagnostic in &parsed.diagnostics {
             for label in [&diagnostic.main].into_iter().chain(&diagnostic.others) {
                 globals.lost.extend(words(source, label.span));
@@ -95,7 +134,13 @@ impl Globals {
                     globals.enums[enums].variants = globals.variants(&item.variants, reports);
                     enums += 1;
                 }
-                _ => {}
+                ast::ItemKind::Function(item) => {
+                    let id = FunctionId(globals.functions.len());
+                    let signature = globals.signature(item, reports);
+                    globals.functions.push(signature);
+                    globals.declare_value(source, &item.name, Value::Function(id), reports);
+                }
+                ast::ItemKind::Constant(_) => {}
             }
         }
         globals.find_endless_structs(&fields_of, reports);
@@ -118,6 +163,52 @@ impl Globals {
             return reports.add(error);
         }
         self.types.insert(name.text.clone(), declared);
+    }
+
+    fn signature(&self, item: &ast::Function, reports: &mut Reports) -> Signature {
+        let names = item.params.iter().map(|param| &param.name);
+        report_repeated("parameters", names, reports);
+        let params = item.params.iter().map(|param| Param {
+            name: param.name.text.clone(),
+            span: param.name.span,
+            ty: self.read_type(&param.ty, reports),
+            ty_span: param.ty.span,
+        });
+        let params = params.collect();
+        Signature {
+            name: item.name.text.clone(),
+            span: item.name.span,
+            params,
+            result: match &item.result {
+                Some(result) => self.read_type(result, reports),
+                None => Type::Unit,
+            },
+            result_span: item.result.as_ref().map(|result| result.span),
+        }
+    }
+
+    fn declare_value(
+        &mut self,
+        source: &str,
+        name: &ast::Name,
+        value: Value,
+        reports: &mut Reports,
+    ) {
+        if name.is_missing() {
+            return;
+        }
+        let written = &source[name.span.start..name.span.end];
+        if written != name.text {
+            self.corrected
+                .insert(written.to_string(), name.text.clone());
+        }
+        if let Some(first) = self.values.get(&name.text) {
+            let Value::Function(id) = first;
+            let first = self.functions[id.0].span;
+            let error = errors::declared_twice("functions", &name.text, name.span, first);
+            return reports.add(error);
+        }
+        self.values.insert(name.text.clone(), value);
     }
 
     fn fields(&self, fields: &[ast::Field], reports: &mut Reports) -> Vec<Field> {
@@ -197,6 +288,46 @@ impl Globals {
                 reports.join("map", errors::no_maps(ty.span));
                 Type::Error
             }
+        }
+    }
+
+    /// The name of a type, the way a program writes it.
+    pub fn show(&self, ty: &Type) -> String {
+        match ty {
+            Type::Int => "Int".to_string(),
+            Type::Float => "Float".to_string(),
+            Type::Bool => "Bool".to_string(),
+            Type::String => "String".to_string(),
+            Type::Unit => "Unit".to_string(),
+            Type::Array(item) => format!("Array<{}>", self.show(item)),
+            Type::Option(value) => format!("Option<{}>", self.show(value)),
+            Type::Result(value, error) => {
+                format!("Result<{}, {}>", self.show(value), self.show(error))
+            }
+            Type::Function(params, result) => {
+                let params: Vec<String> = params.iter().map(|param| self.show(param)).collect();
+                let start = format!("fn({})", params.join(", "));
+                match **result {
+                    Type::Unit => start,
+                    _ => format!("{start} -> {}", self.show(result)),
+                }
+            }
+            Type::Struct(id) => self.structs[id.0].name.clone(),
+            Type::Enum(id) => self.enums[id.0].name.clone(),
+            Type::Never | Type::Unknown(_) | Type::Error => "_".to_string(),
+        }
+    }
+
+    /// A value of this type in a sentence: `an Int`, `a Point`, `()`.
+    pub fn one(&self, ty: &Type) -> String {
+        if *ty == Type::Unit {
+            return "`()`".to_string();
+        }
+        let name = self.show(ty);
+        match (ty, name.starts_with(['A', 'E', 'I', 'O', 'U'])) {
+            (Type::Function(..), _) => format!("a function `{name}`"),
+            (_, true) => format!("an {name}"),
+            (_, false) => format!("a {name}"),
         }
     }
 
