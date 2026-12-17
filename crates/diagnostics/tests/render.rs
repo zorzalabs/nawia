@@ -1,0 +1,230 @@
+//! Snapshots of rendered messages. The codes and texts are made up, so that
+//! the layout can be tested before the compiler has real errors to show.
+
+use insta::assert_snapshot;
+use nawia_diagnostics::{Color, Diagnostic, Edit, SourceFile, Span, render};
+use proptest::prelude::*;
+
+/// The span of the `n`th time `needle` appears, counted from 0.
+fn nth(file: &SourceFile, needle: &str, n: usize) -> Span {
+    let (start, _) = file.text().match_indices(needle).nth(n).expect(needle);
+    Span::new(start, start + needle.len())
+}
+
+fn find(file: &SourceFile, needle: &str) -> Span {
+    nth(file, needle, 0)
+}
+
+fn show(file: &SourceFile, diagnostic: &Diagnostic) -> String {
+    render(file, diagnostic, Color::Off)
+}
+
+fn typo() -> (SourceFile, Diagnostic) {
+    let file = SourceFile::new(
+        "scores.nwa",
+        "fn main() {\n  let scores = [12, 7, 30]\n  let n = scores.lenght()\n}\n",
+    );
+    let method = find(&file, "lenght");
+    let error = Diagnostic::error(
+        "E0304",
+        "Array<Int> has no method called `lenght`",
+        method,
+        "not a method of Array<Int>",
+    )
+    .with_context(find(&file, "scores"))
+    .with_fix("did you mean `length`?", vec![Edit::new(method, "length")]);
+    (file, error)
+}
+
+/// The example from `docs/DESIGN.md` §3, letter for letter.
+#[test]
+fn design_example() {
+    let (file, error) = typo();
+    let design = include_str!("../../../docs/DESIGN.md");
+    assert!(
+        design.contains(&show(&file, &error)),
+        "{}",
+        show(&file, &error)
+    );
+}
+
+/// The example from `docs/SPEC.md` §6, letter for letter.
+#[test]
+fn spec_example() {
+    let file = SourceFile::new(
+        "shapes.nwa",
+        format!("{}  print(plot.area(2.0))\n}}\n", "\n".repeat(8)),
+    );
+    let error = Diagnostic::error(
+        "E0312",
+        "the field `area` can't be called, because it holds a Float",
+        find(&file, "area"),
+        "this is the field `area` of Plot",
+    )
+    .with_explanation(
+        "There is also a function called `area`. After a dot, fields come before functions, \
+         so the function was not used.",
+    )
+    .with_fix(
+        "to call the function, write it in front",
+        vec![Edit::new(find(&file, "plot.area(2.0)"), "area(plot, 2.0)")],
+    );
+    let spec = include_str!("../../../docs/SPEC.md");
+    assert!(
+        spec.contains(&show(&file, &error)),
+        "{}",
+        show(&file, &error)
+    );
+}
+
+#[test]
+fn colors() {
+    let (file, error) = typo();
+    let error = error.with_label(find(&file, "scores"), "this is an Array<Int>");
+    let colored = render(&file, &error, Color::On);
+    assert_snapshot!(colored.replace('\x1b', "<esc>"));
+    // Colour must not change anything but the colour.
+    let mut plain = String::new();
+    for part in colored.split('\x1b') {
+        plain.push_str(
+            part.strip_prefix('[')
+                .map_or(part, |p| p.split_once('m').unwrap().1),
+        );
+    }
+    assert_eq!(plain, show(&file, &error));
+}
+
+#[test]
+fn several_labels_on_one_line() {
+    let file = SourceFile::new("a.nwa", "let total = price + name + count\n");
+    let error = Diagnostic::error(
+        "E0000",
+        "these don't add up",
+        find(&file, "name"),
+        "a String",
+    )
+    .with_label(find(&file, "price"), "an Int")
+    .with_label(find(&file, "count"), "an Int too");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn labels_that_overlap() {
+    let file = SourceFile::new("a.nwa", "let total = price + name\n");
+    let error = Diagnostic::error(
+        "E0000",
+        "these don't add up",
+        find(&file, "name"),
+        "a String",
+    )
+    .with_label(find(&file, "price + name"), "in this sum")
+    .with_label(find(&file, "price"), "an Int");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn labels_far_apart() {
+    let file = SourceFile::new(
+        "a.nwa",
+        "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n",
+    );
+    let error = Diagnostic::error("E0000", "too many numbers", find(&file, "ten"), "the last")
+        .with_label(find(&file, "one"), "the first")
+        .with_label(find(&file, "three"), "one line between is shown");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn span_over_a_few_lines() {
+    let file = SourceFile::new("a.nwa", "let x = add(\n  1,\n\n  2)\n");
+    let error = Diagnostic::error(
+        "E0000",
+        "bad call",
+        find(&file, "add(\n  1,\n\n  2)"),
+        "all of this",
+    );
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn span_over_many_lines() {
+    let file = SourceFile::new("a.nwa", "fn f() {\n  1\n  2\n  3\n  4\n}\n");
+    let body = Span::new(7, file.text().len() - 1);
+    let error = Diagnostic::warning("W0000", "long body", body, "this body");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn tabs_wide_characters_and_emoji() {
+    let file = SourceFile::new("a.nwa", "\tlet x = \"日本 👩‍🚀 é\" + oops\n");
+    let error = Diagnostic::error("E0000", "unknown name", find(&file, "oops"), "here")
+        .with_label(find(&file, "👩‍🚀"), "an astronaut")
+        .with_label(find(&file, "日本"), "Japan");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn control_and_hidden_characters_are_made_visible() {
+    let file = SourceFile::new("a\x1b[31m.nwa", "let a = \x1b[31m\u{202e}b\r\n");
+    let error = Diagnostic::error("E0000", "bad \x07 title", find(&file, "b"), "here");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn end_of_file() {
+    let file = SourceFile::new("a.nwa", "fn main() {\n  print(1)\n\n");
+    let end = Span::at(file.text().len());
+    let error = Diagnostic::error("E0000", "missing `}`", end, "the file ends here")
+        .with_label(find(&file, "{"), "opened here");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn empty_file() {
+    let file = SourceFile::new("a.nwa", "");
+    let error = Diagnostic::error("E0000", "nothing to run", Span::at(0), "an empty file");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn fix_that_inserts_deletes_and_adds_lines() {
+    let file = SourceFile::new("a.nwa", "let a = 1; let b = f(2\nlet c = 3;\n");
+    let edits = vec![
+        Edit::new(nth(&file, ";", 1), ""),
+        Edit::new(nth(&file, "; ", 0), "\n"),
+        Edit::new(Span::at(file.text().find('2').unwrap() + 1), ")"),
+    ];
+    let error =
+        Diagnostic::error("E0000", "messy", nth(&file, ";", 0), "").with_fix("tidy up", edits);
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn long_fix_is_cut_short() {
+    let file = SourceFile::new("a.nwa", "a;\nb;\nc;\nd;\ne;\n");
+    let edits = (0..5).map(|n| Edit::new(nth(&file, ";", n), "!")).collect();
+    let error =
+        Diagnostic::error("E0000", "messy", find(&file, ";"), "").with_fix("tidy up", edits);
+    assert_snapshot!(show(&file, &error));
+}
+
+proptest! {
+    /// Spans that make no sense must still give a message and not a crash.
+    #[test]
+    fn never_panics(
+        text in "([a-z żó👩‍🚀\t\r\n]|\\PC){0,40}",
+        spans in prop::collection::vec((0usize..90, 0usize..90), 4),
+    ) {
+        let file = SourceFile::new("a.nwa", text);
+        let span = |i: usize| {
+            let (a, b) = spans[i];
+            Span::new(a.min(b), a.max(b))
+        };
+        let error = Diagnostic::error("E0000", "title", span(0), "main")
+            .with_label(span(1), "other")
+            .with_context(span(2))
+            .with_fix("fix", vec![Edit::new(span(3), "new\ntext")]);
+        prop_assert!(show(&file, &error).ends_with('\n'));
+        render(&file, &error, Color::On);
+    }
+}

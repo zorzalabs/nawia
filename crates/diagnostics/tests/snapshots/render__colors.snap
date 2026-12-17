@@ -1,0 +1,17 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "colored.replace('\\x1b', \"<esc>\")"
+---
+<esc>[1;31merror[E0304]<esc>[0m<esc>[1m: Array<Int> has no method called `lenght`<esc>[0m
+
+<esc>[2m  scores.nwa:3:18<esc>[0m
+
+<esc>[2m  2 |<esc>[0m   let scores = [12, 7, 30]
+<esc>[2m    |<esc>[0m       <esc>[36m------<esc>[0m <esc>[36mthis is an Array<Int><esc>[0m
+<esc>[2m  3 |<esc>[0m   let n = scores.lenght()
+<esc>[2m    |<esc>[0m                  <esc>[1;31m^^^^^^<esc>[0m <esc>[1;31mnot a method of Array<Int><esc>[0m
+
+  <esc>[1;32mhelp:<esc>[0m did you mean `length`?
+
+<esc>[2m  3 |<esc>[0m   let n = scores.length()
+<esc>[2m    |<esc>[0m                  <esc>[1;32m~~~~~~<esc>[0m

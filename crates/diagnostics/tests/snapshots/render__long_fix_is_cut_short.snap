@@ -1,0 +1,20 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: messy
+
+  a.nwa:1:2
+
+  1 | a;
+    |  ^
+
+  help: tidy up
+
+  1 | a!
+    |  ~
+  2 | b!
+    |  ~
+  3 | c!
+    |  ~
+  ...

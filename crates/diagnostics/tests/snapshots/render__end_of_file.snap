@@ -1,0 +1,12 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: missing `}`
+
+  a.nwa:2:11
+
+  1 | fn main() {
+    |           - opened here
+  2 |   print(1)
+    |           ^ the file ends here

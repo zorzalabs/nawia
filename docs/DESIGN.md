@@ -58,7 +58,16 @@ error[E0304]: Array<Int> has no method called `lenght`
     |                  ~~~~~~
 ```
 
-Rules:
+How the layout works:
+
+- `^` marks the main span, `-` the other spots that explain it, and `~` what a fix changed.
+- Only lines with a mark are shown, plus lines the diagnostic asks for as context, such as line 2 above.
+- Several labels can share a line. The rightmost text stands next to its mark and the others hang below.
+- A span over several lines is underlined on each of them. Long ones show only the first and the last line.
+- A fix shows the lines as they look after it. If it changes many lines, only the first three are shown.
+- Columns count what the reader sees, so wide characters, emoji and tabs line up. Control characters and invisible ones are shown as symbols, so a file can't mess up the terminal or hide what it says.
+
+Rules for the messages:
 
 - **Say what was found, what was expected, and why it was expected.** A type mismatch points at the place that set the expectation.
 - **One mistake, one error.** Broken code becomes an error node with an error type. That type fits everywhere, so it causes no follow-up errors.
@@ -240,4 +249,4 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. Planned: `wasm-encoder` to write modules, `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. Planned: `wasm-encoder` to write modules, `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).

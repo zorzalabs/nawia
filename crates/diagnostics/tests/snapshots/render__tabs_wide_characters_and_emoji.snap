@@ -1,0 +1,13 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: unknown name
+
+  a.nwa:1:23
+
+  1 |     let x = "日本 👩‍🚀 é" + oops
+    |              ---- --      ^^^^ here
+    |              |    |
+    |              |    an astronaut
+    |              Japan

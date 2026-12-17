@@ -1,0 +1,10 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: nothing to run
+
+  a.nwa:1:1
+
+  1 |
+    | ^ an empty file

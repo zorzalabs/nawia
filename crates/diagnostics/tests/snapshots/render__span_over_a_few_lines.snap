@@ -1,0 +1,15 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: bad call
+
+  a.nwa:1:9
+
+  1 | let x = add(
+    |         ^^^^
+  2 |   1,
+    |   ^^
+  3 |
+  4 |   2)
+    |   ^^ all of this

@@ -1,0 +1,13 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+warning[W0000]: long body
+
+  a.nwa:1:8
+
+  1 | fn f() {
+    |        ^
+  ...
+  6 | }
+    | ^ this body

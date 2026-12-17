@@ -1,0 +1,17 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: messy
+
+  a.nwa:1:10
+
+  1 | let a = 1; let b = f(2
+    |          ^
+
+  help: tidy up
+
+  1 | let a = 1
+  2 | let b = f(2)
+    |            ~
+  3 | let c = 3

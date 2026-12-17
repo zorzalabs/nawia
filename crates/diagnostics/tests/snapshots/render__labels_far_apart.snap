@@ -1,0 +1,16 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: too many numbers
+
+  a.nwa:10:1
+
+   1 | one
+     | --- the first
+   2 | two
+   3 | three
+     | ----- one line between is shown
+  ...
+  10 | ten
+     | ^^^ the last

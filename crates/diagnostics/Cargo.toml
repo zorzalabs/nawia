@@ -8,3 +8,10 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+insta = { version = "1.49", default-features = false }
+proptest = { version = "1.12", default-features = false, features = ["std"] }

@@ -1,0 +1,10 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: bad ␇ title
+
+  a␛[31m.nwa:1:15
+
+  1 | let a = ␛[31m�b
+    |               ^ here

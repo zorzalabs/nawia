@@ -1,0 +1,13 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: these don't add up
+
+  a.nwa:1:21
+
+  1 | let total = price + name
+    |             --------^^^^ a String
+    |             |
+    |             an Int
+    |             in this sum
