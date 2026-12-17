@@ -8,6 +8,10 @@ error[E0010]: names can only use the letters a to z
 
   1 | let żółw = 1
     |     ^^^ `żół` can't be in a name
+  2 | print(żółw)
+    |       --- `żół` can't be in a name
+  3 | print(żółw + 1)
+    |       --- `żół` can't be in a name
 
   Capital letters, digits and `_` are fine too. Strings and comments can hold
   any text.

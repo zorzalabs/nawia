@@ -22,6 +22,12 @@ error[E0011]: Nawia doesn't use semicolons
 
   2 |   let a = 'x';
     |              ^ not needed
+  3 |   let b = 1. + .5;
+    |                  - not needed
+  4 |   print("a is {a");
+    |                   - not needed
+  5 |   print("b is \b);
+    |                  - not needed
 
   A statement ends where its line ends.
   There are 3 more like this in the file.

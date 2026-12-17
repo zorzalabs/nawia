@@ -21,7 +21,9 @@ pub struct Diagnostic {
     pub title: String,
     /// The exact spot that is wrong.
     pub main: Label,
-    /// Other spots that help to explain it.
+    /// Other spots that help to explain it. If the same mistake was made many
+    /// times, these are all the other places, in the order of the file. There
+    /// can be thousands, so the terminal shows only the first few.
     pub others: Vec<Label>,
     /// Lines that are shown without any marks, because they give context.
     pub context: Vec<Span>,

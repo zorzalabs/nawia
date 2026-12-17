@@ -4,7 +4,7 @@ Every message of the compiler has a code, such as `E0001`. This page has an entr
 
 The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, and `E04xx` about patterns. Warnings start with `W`.
 
-When the same habit from another language shows up many times in a file, such as semicolons, it is reported once and the fix covers all of them.
+When the same habit from another language shows up many times in a file, such as semicolons, it is reported once. The message marks the first few places, and the fix covers all of them.
 
 ## Words, numbers and characters
 

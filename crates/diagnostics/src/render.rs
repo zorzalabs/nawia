@@ -29,6 +29,9 @@ const MAX_SPAN_LINES: usize = 4;
 /// A fix that changes more lines than this shows only the first ones.
 const MAX_FIX_LINES: usize = 3;
 
+/// If more spots than this explain the main one, only the first ones are shown.
+const MAX_OTHER_LABELS: usize = 3;
+
 /// How a tab looks. Terminals disagree about tabs, so we never print one.
 const TAB: &str = "    ";
 
@@ -60,12 +63,18 @@ pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> Strin
     for &span in &diagnostic.context {
         snippet.show(visible_span(file, span));
     }
-    for label in &diagnostic.others {
+    let shown = diagnostic.others.len().min(MAX_OTHER_LABELS);
+    let (shown, hidden) = diagnostic.others.split_at(shown);
+    for label in shown {
         let span = visible_span(file, label.span);
         snippet.mark(span, '-', Style::Other, &label.text);
     }
     // The main label comes last, so its `^` wins where two labels overlap.
     snippet.mark(main, '^', severity_style, &diagnostic.main.text);
+    let last_line = snippet.lines.keys().next_back().copied();
+    snippet.more_below = hidden
+        .iter()
+        .any(|label| Some(file.line_index(file.clamp(label.span.start))) > last_line);
     snippet.print(&mut out);
 
     if let Some(explanation) = &diagnostic.explanation {
@@ -320,6 +329,14 @@ fn print_marks(out: &mut Output, segments: &[Segment], gutter: usize) {
 
     let mut texts: Vec<&Segment> = segments.iter().filter(|s| !s.text.is_empty()).collect();
     texts.sort_by_key(|s| s.start);
+    // The same mistake twice on one line needs its text only once.
+    texts.dedup_by(|right, left| {
+        let same = right.text == left.text;
+        if same {
+            std::mem::swap(right, left);
+        }
+        same
+    });
     // A text fits next to its underline only if nothing comes after it.
     let beside = texts.pop_if(|s| s.end == width);
     print_mark_row(out, gutter, &cells, beside);

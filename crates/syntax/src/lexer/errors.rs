@@ -120,31 +120,34 @@ pub(super) enum NumberMistake {
 /// Turns the problems into diagnostics, in the order of the file.
 ///
 /// A habit from another language, such as semicolons, shows up many times in
-/// one file. That is one mistake, so it gives one error: the first place is
-/// shown, and the fix covers all of them.
+/// one file. That is one mistake, so it gives one error: it is about the first
+/// place, the others are attached as labels, and the fix covers all of them.
 pub(super) fn explain(source: &str, mut problems: Vec<Problem>) -> Vec<Diagnostic> {
     problems.sort_by_key(|problem| problem.span.start);
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
-    // For each habit, the index of its diagnostic and how often it came back.
-    let mut habits: HashMap<(&str, &str), (usize, usize)> = HashMap::new();
+    // For each habit, the index of its diagnostic.
+    let mut habits: HashMap<(&str, &str), usize> = HashMap::new();
     for problem in problems {
         let habit = habit(source, &problem);
         let diagnostic = diagnostic(source, problem);
         if let Some(text) = habit {
             let key = (diagnostic.code, text);
-            if let Some((first, repeats)) = habits.get_mut(&key) {
-                *repeats += 1;
+            if let Some(&first) = habits.get(&key) {
+                let first = &mut diagnostics[first];
+                first.others.push(diagnostic.main);
                 let edits = diagnostic.help.into_iter().flat_map(|help| help.edits);
-                if let Some(help) = diagnostics[*first].help.first_mut() {
+                if let Some(help) = first.help.first_mut() {
                     help.edits.extend(edits);
                 }
                 continue;
             }
-            habits.insert(key, (diagnostics.len(), 0));
+            habits.insert(key, diagnostics.len());
         }
         diagnostics.push(diagnostic);
     }
-    for (index, repeats) in habits.into_values() {
+    for index in habits.into_values() {
+        // Errors about habits have no other labels than the repeats.
+        let repeats = diagnostics[index].others.len();
         let note = match repeats {
             0 => continue,
             1 => "There is 1 more like this in the file.".to_string(),

@@ -362,6 +362,17 @@ fn a_habit_gives_one_error_with_one_fix_for_all() {
     let lexed = lex(source);
     let codes: Vec<_> = lexed.diagnostics.iter().map(|d| d.code).collect();
     assert_eq!(codes, ["E0011", "E0010"]);
+    // Every place is marked, so that an editor can underline all of them.
+    let marked: Vec<Vec<_>> = (lexed.diagnostics.iter())
+        .map(|d| std::iter::once(&d.main).chain(&d.others))
+        .map(|labels| labels.map(|l| (l.span.start, l.text.as_str())).collect())
+        .collect();
+    let places = |text| source.match_indices(text).map(|(at, _)| at);
+    let semicolons: Vec<_> = places(";").map(|at| (at, "not needed")).collect();
+    let names: Vec<_> = places("żó")
+        .map(|at| (at, "`żó` can't be in a name"))
+        .collect();
+    assert_eq!(marked, [semicolons, names]);
     assert_eq!(
         fixed(source),
         "let a = 1\nlet b = 2\nlet c = zo\nlet d = zo\n"

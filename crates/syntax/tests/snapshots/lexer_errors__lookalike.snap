@@ -39,6 +39,8 @@ error[E0009]: this space is not a normal one
 
   1 | let x = 1
     |    ^ this is U+00A0
+  2 | let y = 2
+    |    - this is U+00A0
 
   Characters like this often come along when code is copied from a web page or
   a document.

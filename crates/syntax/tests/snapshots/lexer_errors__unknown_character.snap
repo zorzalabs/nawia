@@ -67,7 +67,7 @@ error[E0008]: Nawia doesn't use backticks
   test.nwa:1:9
 
   1 | let x = `name`
-    |         ^ this has no meaning outside of strings and comments
+    |         ^    - this has no meaning outside of strings and comments
 
   There is 1 more like this in the file.
 

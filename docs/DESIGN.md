@@ -63,6 +63,7 @@ How the layout works:
 - `^` marks the main span, `-` the other spots that explain it, and `~` what a fix changed.
 - Only lines with a mark are shown, plus lines the diagnostic asks for as context, such as line 2 above.
 - Several labels can share a line. The rightmost text stands next to its mark and the others hang below.
+- If many spots are marked, the main one and the first three others are shown. The data always holds all of them. Two spots on one line with the same text show it once.
 - A span over several lines is underlined on each of them. Long ones show only the first and the last line.
 - A fix shows the lines as they look after it. If it changes many lines, only the first three are shown.
 - Columns count what the reader sees, so wide characters, emoji and tabs line up. Control characters and invisible ones are shown as symbols, so a file can't mess up the terminal or hide what it says.
@@ -100,7 +101,7 @@ Each token records whether a newline came before it. The lexer doesn't decide wh
 
 After a mistake the lexer repairs the tokens, so that the parser doesn't complain about the same thing again. Strings end on their line, so a missing quote or brace is noticed at the end of the line. Then the lexer looks for the likely place: in `print("hello)` the quote belongs before the `)`, and in `"hi {name"` the brace belongs before the quote. It goes back there and reads on. A lookalike such as `–` is read as the character that was meant. A semicolon counts as a newline.
 
-A habit from another language, such as semicolons, would give an error on every line. It is reported once, at the first place, with a fix for the whole file.
+A habit from another language, such as semicolons, would give an error on every line. It is reported once, at the first place, with a fix for the whole file. All the other places are attached as labels, so an editor can underline each of them.
 
 **The parser** is recursive descent, with Pratt parsing for expressions. Each operator has a binding power from the table in SPEC §5. Hand written parsers give the best errors, because at every point the code knows what it was trying to read.
 

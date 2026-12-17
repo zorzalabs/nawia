@@ -39,6 +39,13 @@ error[E0011]: Nawia doesn't use semicolons
 
   1 | a;
     |  ^ not needed
+  2 | b;
+    |  - not needed
+  3 | c;
+    |  - not needed
+  4 | d;
+    |  - not needed
+  ...
 
   A statement ends where its line ends.
   There are 4 more like this in the file.

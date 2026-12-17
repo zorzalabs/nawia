@@ -208,6 +208,16 @@ fn long_fix_is_cut_short() {
     assert_snapshot!(show(&file, &error));
 }
 
+#[test]
+fn the_same_mistake_many_times() {
+    let file = SourceFile::new("a.nwa", "a; b;\nc;\nd;\ne;\n");
+    let mut error = Diagnostic::error("E0000", "messy", find(&file, ";"), "not needed");
+    for n in 1..5 {
+        error = error.with_label(nth(&file, ";", n), "not needed");
+    }
+    assert_snapshot!(show(&file, &error));
+}
+
 proptest! {
     /// Spans that make no sense must still give a message and not a crash.
     #[test]
