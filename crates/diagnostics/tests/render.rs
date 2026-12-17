@@ -259,3 +259,16 @@ proptest! {
         render(&file, &error, Color::On);
     }
 }
+
+/// Both lines of the fix are shown, also if the second one has no indent.
+#[test]
+fn fix_that_splits_a_line() {
+    let file = SourceFile::new("repl", "f() g()\n");
+    let second = find(&file, "g()");
+    let error = Diagnostic::error("E0102", "two statements on one line", second, "").with_fix(
+        "put it on its own line",
+        vec![Edit::new(Span::new(3, 4), "\n")],
+    );
+    let text = show(&file, &error);
+    assert!(text.ends_with("\n  1 | f()\n  2 | g()\n"), "{text}");
+}

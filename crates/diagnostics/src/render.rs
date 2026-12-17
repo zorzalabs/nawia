@@ -166,6 +166,8 @@ fn print_fix(out: &mut Output, file: &SourceFile, edits: &[Edit]) {
         // A deletion leaves nothing to underline, but its line is still shown.
         if fixed.slice(span).trim().is_empty() {
             snippet.show(span);
+            // A new line without an indent: what follows it is worth seeing.
+            snippet.show(Span::at(span.end));
         } else {
             snippet.mark(span, '~', Style::Fix, "");
         }
