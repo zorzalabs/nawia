@@ -1,0 +1,16 @@
+---
+source: crates/types/tests/messages/to_string.rs
+expression: "crate ::\nshow(&\n[&with(\"fn to_string(p: P) -> String { \\\"a\\\" }\\nfn to_string(q: P) -> String { \\\"b\\\" }\"),])"
+---
+error[E0204]: there are two `to_string` functions for P
+
+  test.nwa:5:4
+
+  4 | fn to_string(p: P) -> String { "a" }
+    |    --------- the first one is here
+  5 | fn to_string(q: P) -> String { "b" }
+    |    ^^^^^^^^^ this is the second one
+
+  Each type can have only one, or `print` wouldn't know which to use.
+
+  help: keep one, and give the other another name

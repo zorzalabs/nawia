@@ -35,6 +35,8 @@ pub struct Struct {
     pub span: Span,
     /// Its fields, in the order of the declaration.
     pub fields: Vec<Field>,
+    /// The program's own `to_string` for it, see [`Enum::to_string`].
+    pub to_string: Option<FunctionId>,
 }
 
 /// A field of a struct.
@@ -57,6 +59,11 @@ pub struct Enum {
     pub span: Span,
     /// Its variants, in the order of the declaration.
     pub variants: Vec<Variant>,
+    /// The program's own `to_string` for it. Whenever a value of this type
+    /// becomes text, this has to be called, also if the value is inside of
+    /// another one, as in `print([shape])`. Only `shape.to_string()` is already
+    /// turned into a plain call.
+    pub to_string: Option<FunctionId>,
 }
 
 /// A variant of an enum.

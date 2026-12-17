@@ -49,7 +49,7 @@ snapshots! {
     ];
     hidden: [
         "fn length(xs: Array<Int>) -> Int { 0 }\n",
-        "struct Point { x: Int }\nfn to_string(p: Point) -> String { \"\" }\n",
+        "fn to_string(n: Int) -> String { \"\" }\n",
     ];
     printing: [
         body!("  print(main)"),

@@ -13,6 +13,9 @@ use crate::tree::{Enum, Field, Struct, Variant};
 use crate::types::BUILT_IN;
 use crate::{ConstantId, EnumId, FunctionId, StructId, Type, errors};
 
+/// The only name that several functions can have, one for each type.
+pub(crate) const TO_STRING: &str = "to_string";
+
 /// What a name of a type stands for, if the program declares it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Declared {
@@ -131,6 +134,7 @@ impl Globals {
                         name: item.name.text.clone(),
                         span: item.name.span,
                         fields: Vec::new(),
+                        to_string: None,
                     });
                     let id = StructId(globals.structs.len() - 1);
                     (&item.name, Declared::Struct(id))
@@ -140,6 +144,7 @@ impl Globals {
                         name: item.name.text.clone(),
                         span: item.name.span,
                         variants: Vec::new(),
+                        to_string: None,
                     });
                     let id = EnumId(globals.enums.len() - 1);
                     (&item.name, Declared::Enum(id))
@@ -179,9 +184,18 @@ impl Globals {
                 ast::ItemKind::Function(item) => {
                     let id = FunctionId(globals.functions.len());
                     let signature = globals.signature(item, reports);
-                    globals.report_hidden(&signature, reports);
+                    let is_to_string = signature.name == TO_STRING;
+                    match is_to_string {
+                        true => globals.declare_to_string(id, &signature, reports),
+                        false => globals.report_hidden(&signature, reports),
+                    }
                     globals.functions.push(signature);
-                    globals.declare_value(source, &item.name, Value::Function(id), reports);
+                    // There can be one `to_string` for each type. The name
+                    // stands for the first one, and calls look for the right
+                    // one on their own.
+                    if !is_to_string || globals.function_called(TO_STRING).is_none() {
+                        globals.declare_value(source, &item.name, Value::Function(id), reports);
+                    }
                 }
                 ast::ItemKind::Constant(item) => {
                     let id = ConstantId(globals.constants.len());
@@ -298,6 +312,54 @@ impl Globals {
         }
     }
 
+    /// Structs and enums have a `to_string`, but a program can write its own.
+    fn declare_to_string(&mut self, id: FunctionId, signature: &Signature, reports: &mut Reports) {
+        let Some(first) = signature.params.first() else {
+            return reports.add(errors::wrong_to_string(signature.span, None));
+        };
+        if !matches!(first.ty, Type::Struct(_) | Type::Enum(_)) {
+            return self.report_hidden(signature, reports);
+        }
+        let ty = self.show(&first.ty);
+        if signature.params.len() > 1 {
+            let last = signature.params[signature.params.len() - 1].ty_span;
+            let span = signature.params[1].span.to(last);
+            return reports.add(errors::wrong_to_string(span, Some(&ty)));
+        }
+        match signature.result {
+            Type::String => {}
+            Type::Error => return,
+            _ => {
+                let span = signature.result_span.unwrap_or(signature.span);
+                return reports.add(errors::wrong_to_string(span, Some(&ty)));
+            }
+        }
+        if let Some(other) = self.own_to_string(&first.ty) {
+            let other = self.functions[other.0].span;
+            return reports.add(errors::two_to_strings(signature.span, &ty, other));
+        }
+        match first.ty {
+            Type::Struct(of) => self.structs[of.0].to_string = Some(id),
+            Type::Enum(of) => self.enums[of.0].to_string = Some(id),
+            _ => {}
+        }
+    }
+
+    /// The `to_string` that the program declares for this type.
+    pub fn own_to_string(&self, ty: &Type) -> Option<FunctionId> {
+        match ty {
+            Type::Struct(id) => self.structs[id.0].to_string,
+            Type::Enum(id) => self.enums[id.0].to_string,
+            _ => None,
+        }
+    }
+
+    /// All types for which the program declares a `to_string`.
+    pub fn own_to_strings(&self) -> impl Iterator<Item = FunctionId> {
+        let structs = self.structs.iter().filter_map(|item| item.to_string);
+        structs.chain(self.enums.iter().filter_map(|item| item.to_string))
+    }
+
     fn declare_value(
         &mut self,
         source: &str,
@@ -412,6 +474,17 @@ impl Globals {
 
     /// Whether a value of this type can have a function somewhere inside.
     pub fn has_function(&self, ty: &Type) -> bool {
+        self.finds_function(ty, |_| false)
+    }
+
+    /// Whether a value of this type can become text. If the program has its own
+    /// `to_string` for a part, it doesn't matter what is in there.
+    pub fn can_print(&self, ty: &Type) -> bool {
+        !self.finds_function(ty, |ty| self.own_to_string(ty).is_some())
+    }
+
+    /// Looks for a function in a type, but not in the parts to skip.
+    fn finds_function(&self, ty: &Type, skips: impl Fn(&Type) -> bool) -> bool {
         // The list is there instead of recursion, because types can contain
         // each other, and can be many steps deep.
         let mut todo = vec![ty];
@@ -420,6 +493,7 @@ impl Globals {
         while let Some(ty) = todo.pop() {
             match ty {
                 Type::Function(..) => return true,
+                _ if skips(ty) => {}
                 Type::Struct(id) if structs.insert(*id) => {
                     todo.extend(self.structs[id.0].fields.iter().map(|field| &field.ty));
                 }

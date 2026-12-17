@@ -1,0 +1,52 @@
+---
+source: crates/types/tests/messages/to_string.rs
+expression: "crate ::\nshow(&\n[&with_both(\"fn f() { print(to_string(5)) }\"),\n&with_both(\"fn f(p: P) { print(p.to_string(1)) }\"),\n&with_both(\"fn f() { let g = to_string }\"),\n&with(\"fn f(q: Q) { print(q) }\"),])"
+---
+error[E0201]: `to_string` is a method, so it comes after a dot
+
+  test.nwa:8:16
+
+  8 | fn f() { print(to_string(5)) }
+    |                ^^^^^^^^^ a method can't be called like this
+
+  help: write the value first, and then a dot
+
+  8 | fn f() { print(5.to_string()) }
+    |                ~~~~~~~~~~~~~
+
+----------
+
+error[E0306]: `to_string` takes no values, but gets 1
+
+  test.nwa:8:32
+
+  4 | fn to_string(p: P) -> String { "P{p.x}" }
+    |    --------- it is declared here
+  ...
+  8 | fn f(p: P) { print(p.to_string(1)) }
+    |                                ^ this one is too much
+
+----------
+
+error[E0302]: which `to_string` is this?
+
+  test.nwa:8:18
+
+  8 | fn f() { let g = to_string }
+    |                  ^^^^^^^^^ several types have their own
+
+  help: write a closure with the type: `fn(value: YourType) {
+  value.to_string() }`
+
+----------
+
+error[E0313]: a function can't be printed
+
+  test.nwa:4:20
+
+  4 | fn f(q: Q) { print(q) }
+    |                    ^ this is a Q
+
+  There is a function somewhere inside of this value.
+
+  help: say how it looks as text: `fn to_string(value: Q) -> String`

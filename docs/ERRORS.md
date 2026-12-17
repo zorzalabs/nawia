@@ -728,6 +728,8 @@ fn stop() -> Light { Light.Red }
 
 After a dot, built-in methods come before functions. So `name.length()` would never call this function. Give it another name.
 
+This also goes for `to_string` on built-in types. Only your own structs and enums can have their own one (see E0213).
+
 ```nawia
 fn length(name: String) -> Int { 0 }
 ```
@@ -839,6 +841,22 @@ let size = 100 / parts
 ```nawia
 let parts = 4
 let size = 100 / parts
+```
+
+### E0213: a `to_string` of the wrong form
+
+A struct or an enum can have its own `to_string`. Then `print`, `{ }` in strings and `value.to_string()` use it. For that it has to take one value of the type, and return a String.
+
+```nawia
+struct Money { cents: Int }
+
+fn to_string(money: Money, sign: String) -> String { "{money.cents}{sign}" }
+```
+
+```nawia
+struct Money { cents: Int }
+
+fn to_string(money: Money) -> String { "{money.cents} cents" }
 ```
 
 ### E0301: wrong type

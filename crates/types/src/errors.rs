@@ -17,6 +17,7 @@ pub const CHECKER_CODES: &[&str] = &[
     NOT_CONSTANT,
     CONTAINS_ITSELF,
     BAD_NUMBER,
+    WRONG_TO_STRING,
     MISMATCH,
     UNDECIDED,
     OPERATOR,
@@ -61,6 +62,7 @@ const WRONG_MAIN: &str = "E0209";
 const NOT_CONSTANT: &str = "E0210";
 const CONTAINS_ITSELF: &str = "E0211";
 const BAD_NUMBER: &str = "E0212";
+const WRONG_TO_STRING: &str = "E0213";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
@@ -620,7 +622,51 @@ pub(crate) fn hidden(name: &str, span: Span, ty: &str) -> Diagnostic {
     .with_explanation(format!(
         "`value.{name}()` would always call the method, and never this function.",
     ))
-    .with_help("give the function another name")
+    .with_help(match name {
+        "to_string" => "only your own structs and enums can have their own `to_string`",
+        _ => "give the function another name",
+    })
+}
+
+/// `ty` is the struct or enum that it is for. `None` if it takes nothing.
+pub(crate) fn wrong_to_string(span: Span, ty: Option<&str>) -> Diagnostic {
+    let ty = ty.unwrap_or("YourType");
+    Diagnostic::error(
+        WRONG_TO_STRING,
+        "`to_string` has to take one value and return a String",
+        span,
+        "this doesn't fit",
+    )
+    .with_explanation(
+        "It says how a struct or enum looks as text. `print` and `{ }` in strings use it too, so \
+         it always has the same form.",
+    )
+    .with_help(format!(
+        "write it like this, or give the function another name: `fn to_string(value: {ty}) -> \
+         String`"
+    ))
+}
+
+pub(crate) fn two_to_strings(span: Span, ty: &str, first: Span) -> Diagnostic {
+    Diagnostic::error(
+        DECLARED_TWICE,
+        format!("there are two `to_string` functions for {ty}"),
+        span,
+        "this is the second one",
+    )
+    .with_label(first, "the first one is here")
+    .with_explanation("Each type can have only one, or `print` wouldn't know which to use.")
+    .with_help("keep one, and give the other another name")
+}
+
+pub(crate) fn which_to_string(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        UNDECIDED,
+        "which `to_string` is this?",
+        span,
+        "several types have their own",
+    )
+    .with_help("write a closure with the type: `fn(value: YourType) { value.to_string() }`")
 }
 
 pub(crate) fn unknown_method(of: &str, name: &str, span: Span) -> Diagnostic {
@@ -638,7 +684,7 @@ pub(crate) fn method_as_function(span: Span, name: &str) -> Diagnostic {
         UNKNOWN_NAME,
         format!("`{name}` is a method, so it comes after a dot"),
         span,
-        "there is no function with this name",
+        "a method can't be called like this",
     )
 }
 

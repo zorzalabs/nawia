@@ -5,6 +5,7 @@ use nawia_syntax::ast;
 
 use super::{Body, Want, Why};
 use crate::built_in::BuiltIn;
+use crate::declarations::TO_STRING;
 use crate::tree::{Expr, ExprKind};
 use crate::{FunctionId, Type, errors};
 
@@ -35,6 +36,11 @@ impl Body<'_> {
             ast::ExprKind::Name(name)
                 if self.find_variable(name).is_none() && !self.globals.is_constant(name) =>
             {
+                if name == TO_STRING
+                    && let Some(call) = self.call_to_string(callee.span, args, span)
+                {
+                    return call;
+                }
                 match self.globals.function_called(name) {
                     Some(id) => self.call_function(id, args, span),
                     None => {

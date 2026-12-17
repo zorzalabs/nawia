@@ -167,7 +167,7 @@ fn ages() {
 
 ## 4. Declarations
 
-A program is a list of `fn`, `struct`, `enum` and constant declarations, in any order. Names of types share one scope, and names of functions and constants another. Declaring a name twice is an error.
+A program is a list of `fn`, `struct`, `enum` and constant declarations, in any order. Names of types share one scope, and names of functions and constants another. Declaring a name twice is an error, except for `to_string` (§8).
 
 **Functions** always state their parameter types. `-> T` states the result type, and leaving it out means `Unit`. The body's last expression is the result.
 
@@ -408,7 +408,7 @@ error[E0312]: the field `area` can't be called, because it holds a Float
     |         ~~~~~~~~~~~~~~~
 ```
 
-Declaring a function that a built-in method would always hide is an error.
+Declaring a function that a built-in method would always hide is an error. The one exception is `to_string` for your own structs and enums, which replaces the built-in one (§8).
 
 ## 7. Values and copies
 
@@ -472,6 +472,28 @@ Notes:
 - `sorted_by` takes a function that says whether its first item has to come before its second: `people.sorted_by(fn(a, b) { a.age < b.age })`. It keeps the order of items if neither comes first.
 - `join` works on an `Array<String>`.
 - Every value that can be printed has `to_string`, also structs, enums and arrays.
+
+**Your own `to_string`.** A program can say how its own structs and enums look as text:
+
+```nawia
+struct Money { cents: Int }
+
+fn to_string(money: Money) -> String {
+  "{money.cents / 100}.{money.cents % 100 / 10}{money.cents % 10} zł"
+}
+
+fn pay(price: Money) {
+  print(price)              // 12.50 zł
+  print("pay {price} now")  // pay 12.50 zł now
+  print([price])            // [12.50 zł]
+}
+```
+
+- It replaces the default everywhere: in `print`, in interpolation, in `price.to_string()`, and where the value is inside of another one, such as an array, an `Option` or a struct without its own `to_string`. There its text has no quotes.
+- It takes one value and returns a `String`. This is the only name that several functions can have, one for each type. Two for the same type are an error.
+- The built-in types (`Int`, `Float`, `Bool`, `String`, arrays, `Option`, `Result`, `Map`) keep theirs. Declaring one for them is an error.
+- A type with its own `to_string` can be printed even if it contains a function.
+- If it prints the same value again, as in `"{money}"`, it calls itself without an end, and the program stops with a panic (§9).
 
 ## 9. Panics and exit codes
 

@@ -5,6 +5,7 @@ use nawia_syntax::ast::{self, StringPart};
 
 use super::{Body, Want, Why};
 use crate::built_in::Needs;
+use crate::declarations::TO_STRING;
 use crate::infer::Origin;
 use crate::tree::{Expr, ExprKind};
 use crate::{Type, errors};
@@ -85,7 +86,16 @@ impl Body<'_> {
             },
             ast::ExprKind::String(parts) => self.string(parts, span),
             ast::ExprKind::Array(items) => self.array(items, want, span),
-            ast::ExprKind::Name(name) => self.name(name, span),
+            ast::ExprKind::Name(name) => {
+                let is_to_string = name == TO_STRING
+                    && self.find_variable(name).is_none()
+                    && !self.globals.is_constant(name);
+                let value = match is_to_string {
+                    true => self.name_to_string(want, span),
+                    false => None,
+                };
+                value.unwrap_or_else(|| self.name(name, span))
+            }
             ast::ExprKind::Unary { op, operand } => self.unary(*op, operand, span),
             ast::ExprKind::Binary {
                 op,

@@ -1,0 +1,61 @@
+---
+source: crates/types/tests/messages/to_string.rs
+expression: "crate ::\nshow(&\n[&with(\"fn to_string(p: P, digits: Int) -> String { \\\"a\\\" }\"),\n&with(\"fn to_string(p: P) -> Int { 1 }\"), &with(\"fn to_string(p: P) { }\"),\n&with(\"fn to_string() -> String { \\\"a\\\" }\"),])"
+---
+error[E0213]: `to_string` has to take one value and return a String
+
+  test.nwa:4:20
+
+  4 | fn to_string(p: P, digits: Int) -> String { "a" }
+    |                    ^^^^^^^^^^^ this doesn't fit
+
+  It says how a struct or enum looks as text. `print` and `{ }` in strings use
+  it too, so it always has the same form.
+
+  help: write it like this, or give the function another name: `fn
+  to_string(value: P) -> String`
+
+----------
+
+error[E0213]: `to_string` has to take one value and return a String
+
+  test.nwa:4:23
+
+  4 | fn to_string(p: P) -> Int { 1 }
+    |                       ^^^ this doesn't fit
+
+  It says how a struct or enum looks as text. `print` and `{ }` in strings use
+  it too, so it always has the same form.
+
+  help: write it like this, or give the function another name: `fn
+  to_string(value: P) -> String`
+
+----------
+
+error[E0213]: `to_string` has to take one value and return a String
+
+  test.nwa:4:4
+
+  4 | fn to_string(p: P) { }
+    |    ^^^^^^^^^ this doesn't fit
+
+  It says how a struct or enum looks as text. `print` and `{ }` in strings use
+  it too, so it always has the same form.
+
+  help: write it like this, or give the function another name: `fn
+  to_string(value: P) -> String`
+
+----------
+
+error[E0213]: `to_string` has to take one value and return a String
+
+  test.nwa:4:4
+
+  4 | fn to_string() -> String { "a" }
+    |    ^^^^^^^^^ this doesn't fit
+
+  It says how a struct or enum looks as text. `print` and `{ }` in strings use
+  it too, so it always has the same form.
+
+  help: write it like this, or give the function another name: `fn
+  to_string(value: YourType) -> String`

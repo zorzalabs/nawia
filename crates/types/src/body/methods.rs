@@ -7,6 +7,7 @@ use super::calls::Callee;
 use super::operators::works_on;
 use super::{Body, Later, Want, Why};
 use crate::built_in::{BuiltIn, MethodInfo, Needs, methods_of};
+use crate::declarations::TO_STRING;
 use crate::infer::Origin;
 use crate::similar::similar;
 use crate::tree::{Expr, ExprKind, Place, Step, StepKind};
@@ -60,6 +61,11 @@ impl Body<'_> {
                 return self.call_field(base, (index, name), args, span);
             }
         }
+        if name.text == TO_STRING
+            && let Some(id) = self.globals.own_to_string(&ty)
+        {
+            return self.call_function_on(id, base, args, span);
+        }
         if let Some(info) = methods_of(&ty).find(|info| info.name == name.text) {
             return self.call_method(info, base, args, name.span, span);
         }
@@ -77,9 +83,57 @@ impl Body<'_> {
     /// The function of the program with this name, if its first parameter
     /// takes a value of this type.
     fn function_for(&self, name: &str, ty: &Type) -> Option<FunctionId> {
+        if name == TO_STRING {
+            return self.globals.own_to_string(ty);
+        }
         let id = self.globals.function_called(name)?;
         let first = self.globals.functions[id.0].params.first()?;
         self.unknowns.could_be(ty, &first.ty).then_some(id)
+    }
+
+    /// `to_string(value)`, if the program has its own one for some types.
+    pub(super) fn call_to_string(
+        &mut self,
+        name_span: Span,
+        args: &[ast::Expr],
+        span: Span,
+    ) -> Option<Expr> {
+        self.globals.own_to_strings().next()?;
+        let (first, rest) = args.split_first()?;
+        let value = self.expr(first, None);
+        let ty = self.look(&value.ty);
+        if matches!(ty, Type::Unknown(_)) {
+            self.need_type(&ty);
+        } else if let Some(id) = self.globals.own_to_string(&ty) {
+            return Some(self.call_function_on(id, value, rest, span));
+        } else if !ty.is_settled() {
+            // The others have only the method.
+            self.method_as_function(TO_STRING, name_span, args, &[value], span);
+        }
+        Some(self.broken_call(rest, span))
+    }
+
+    /// `to_string` as a value, as in `shapes.map(to_string)`.
+    pub(super) fn name_to_string(&mut self, want: Option<&Want>, span: Span) -> Option<Expr> {
+        let globals = self.globals;
+        let first = globals.own_to_strings().next()?;
+        let wanted = match want.map(|want| self.unknowns.fill(&want.ty)) {
+            Some(Type::Function(params, _)) => {
+                params.first().and_then(|ty| globals.own_to_string(ty))
+            }
+            _ => None,
+        };
+        let Some(id) = wanted.or_else(|| (globals.own_to_strings().count() == 1).then_some(first))
+        else {
+            self.reports.add(errors::which_to_string(span));
+            return Some(self.error(span));
+        };
+        let param = globals.functions[id.0].params[0].ty.clone();
+        Some(Expr {
+            kind: ExprKind::Function(id),
+            ty: Type::Function(vec![param], Box::new(Type::String)),
+            span,
+        })
     }
 
     fn call_function_on(
@@ -398,10 +452,16 @@ impl Body<'_> {
         match needs {
             Needs::Nothing | Needs::Text => {}
             Needs::Printing => {
-                if globals.has_function(&ty) {
+                if !globals.can_print(&ty) {
                     let is_function = matches!(ty, Type::Function(..));
-                    self.reports
-                        .add(errors::print_function(span, &one, is_function));
+                    let error = errors::print_function(span, &one, is_function);
+                    self.reports.add(match ty {
+                        Type::Struct(_) | Type::Enum(_) => error.with_help(format!(
+                            "say how it looks as text: `fn to_string(value: {}) -> String`",
+                            globals.show(&ty)
+                        )),
+                        _ => error,
+                    });
                 }
             }
             Needs::Equality => {

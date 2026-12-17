@@ -27,7 +27,7 @@ pub(crate) fn check_main(globals: &Globals, reports: &mut Reports) -> Option<Fun
             );
         }
         Type::Result(_, error) => {
-            if globals.has_function(error) {
+            if !globals.can_print(error) {
                 reports.add(errors::main_error(span, &globals.one(error)));
             }
         }
