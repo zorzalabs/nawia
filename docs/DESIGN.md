@@ -1,6 +1,6 @@
 # How the Nawia compiler works
 
-Status: **draft, under review.** [SPEC.md](SPEC.md) says what programs mean. This document says how the compiler gets there, and why it is built this way.
+Status: **reviewed, version 0.1.** [SPEC.md](SPEC.md) says what programs mean. This document says how the compiler gets there, and why it is built this way.
 
 ## 1. Overview
 
@@ -102,6 +102,10 @@ Inside a body, types flow both ways. Where the context expects a type, it is pus
 
 The generic built-in types are ordinary type constructors inside the checker, so user defined generics can come later without a rewrite.
 
+**Dot calls** are resolved here: field, then built-in method, then function (SPEC §6). When a field wins but the call doesn't fit it, the checker tries the function as well, only to write a better error.
+
+**`?`** is checked against the result type of the nearest function or closure. A mix of `Option` and `Result` is its own error, with the conversion as a suggested edit.
+
 Exhaustiveness uses Maranget's "usefulness" algorithm. The same algorithm finds missing cases, builds an example of one for the error message, and finds arms that can never run.
 
 The result is a typed tree: every node has its type, names are resolved, dot calls are turned into plain calls, and captured variables are listed. Both backends start from it, so they can't disagree about what the program says.
@@ -141,7 +145,7 @@ We also tested it, with a module that has the shapes Nawia needs: enum variants 
 | Node 26 (V8 14.6) | correct; the same 20 GB in 6.9 s, using 76 MB |
 | Chrome 159 | correct; 2 GB of the same garbage |
 
-Firefox and Safari were not run; the playground tests will cover them. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
+Firefox and Safari have not been run yet. Before the playground is released, the same module must pass in both, including the real Safari and not only a WebKit test build, and the results go in this table. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
 
 We would reconsider if a target without WasmGC became important. Only `nawia-codegen` would change.
 
@@ -157,21 +161,42 @@ Each concrete type in the program gets its own WasmGC type, so `Array<Int>` hold
 | `Unit` | nothing |
 | `String` | immutable use of `(array (mut i8))` |
 | `Array<T>` | struct: shared flag, length, backing array |
+| `Map<K, V>` | struct: shared flag, entries in insertion order, hash index into them |
 | struct | struct: shared flag, fields |
 | enum, `Option`, `Result` | base struct with a tag, one subtype for each variant |
 | closure | base struct with a typed function reference, one subtype for each set of captures |
 | captured `var` | a one-field box |
 
-### Copies
+### Values with copy on write
 
-Arrays and structs are values (SPEC §7), but copying on every assignment would be slow. The usual answer, copy on write, needs a reference count to know if a value is shared, and WasmGC has none. So each array and struct has a one-bit version of the count, a **shared flag**:
+**Decision:** arrays, maps and structs are values (SPEC §7), implemented with copy on write. Assigning, passing or returning one copies a reference, never the contents. The contents are copied only when one side is changed while the other may still see them.
+
+The interpreter keeps these values behind Rust's `Rc` and changes them through `Rc::make_mut`, which copies only if the count is above one. It must change them in place inside the variable. Taking the value out first would raise the count and cause a needless copy.
+
+WasmGC has no reference counts. So each array, map and struct has a one-bit version of the count, a **shared flag**:
 
 - A new object is not shared.
 - When a value is read out of a variable, field or element to be kept somewhere else, it is marked as shared. Reading through it (`a[i]`, `p.x`, `xs.length()`) doesn't count.
-- Before a write, each object on the path from the variable to the target is checked. If it is shared, it is replaced by a fresh copy that isn't.
-- Copying an object marks the arrays and structs directly inside it as shared, because now two parents hold them. Enum values never change in place, but they can hold arrays and structs, so the mark must pass through them too: a value taken out of an enum counts as shared.
+- Before a write, each array, map and struct on the path from the variable to the target is checked. If it is shared, it is replaced by a fresh copy that isn't.
+- Copying an object marks the arrays, maps and structs directly inside it as shared, because now two parents hold them. Enum values never change in place, but they can hold values that do, so the mark must pass through them too: a value taken out of an enum counts as shared.
 
-The flag never goes back to "not shared". So a value that was shared once may be copied one time too many. That costs time, never correctness. The interpreter gets the same behaviour from Rust's `Rc::make_mut`. Random programs that copy and change nested values compare the two.
+The flag never goes back to "not shared". So a value that was shared once may be copied one time too many. That costs time, never correctness.
+
+**Tests.** Wrong results and needless copies are separate bugs, and the second kind is invisible in a program's output. So both backends count the elements they copy for copy on write. The interpreter always counts. The WebAssembly backend adds a counter only when tests ask for it. The tests check the counts:
+
+| Program | Elements copied |
+|---|---|
+| assign and pass an array of 100,000 items 1,000 times, only reading it | 0 |
+| the same with a big struct, a map, and an array inside a struct | 0 |
+| `push` 100,000 times to one array nobody else sees | 0 (growing the backing array is counted apart) |
+| share an array of 100,000 items, then change one side 1,000 times | 100,000: one copy, not 1,000 |
+| change one row of a shared 1,000 × 1,000 grid | 2,000: the outer array and that row |
+
+Because the flag never resets, WebAssembly may copy more than the interpreter in other programs, so only these counts are compared exactly. Random programs that copy and change nested values check that the results are the same.
+
+### Maps
+
+A map keeps its entries in an array, in the order they were added, plus a hash index that points into it. Order is part of the language, so the hash function can't be seen from a program and both backends may use their own. Keys are only `String`, `Int` and `Bool`, so hashing and comparing them needs no user code.
 
 ### Printing floats, and the runtime
 
@@ -185,7 +210,15 @@ The runtime is compiled to WebAssembly once and stored in the repository, so bui
 
 `nawia build` writes a `.wasm` file that uses WASI preview 1 for output and exit codes, so `wasmtime program.wasm` runs it. The playground supplies the same few functions in JavaScript. To print, the program copies a string from the GC heap to a buffer in linear memory and passes that on. That is linear memory's only use.
 
-`Int` operations check for overflow. A panic writes its message and source position, then exits with code 101.
+### Panics
+
+A panic message underlines the exact expression that failed, in the same layout as compile errors (SPEC §9). Compiled programs don't have their source file at hand, so the compiler prepares this while building:
+
+- Every operation that can panic has a site: `Int` maths, indexing, `panic`, `expect`. The typed tree keeps the span of the whole expression, so `a + b` is underlined and not just the `+`.
+- For each site, the compiler renders the position, source line and underline with the normal renderer, without colour, and stores the text in the program. Sites on the same line share the source line.
+- At run time the program passes the site's number and the values involved, such as the index and the length. The runtime fills them in, writes the message to standard error and exits with code 101.
+
+The interpreter builds the same message from the same parts. Differential tests compare the full text, so a wrong span in either backend fails a test. Running out of stack has no single site; it gives a message without a source line if the engine reports none.
 
 ## 7. Interpreter and differential testing
 
@@ -197,7 +230,7 @@ Every example and many generated programs run in both the interpreter and compil
 
 - **Formatter:** one style, no options. It works on the tree and puts the saved comments back by position. Tests: formatting twice changes nothing, and the tree and comments stay the same.
 - **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter.
-- **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs.
+- **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs. After a dot it offers fields, built-in methods, and every function whose first parameter fits, since that is how people find functions in a language with dot calls.
 
 ## 9. Names
 
