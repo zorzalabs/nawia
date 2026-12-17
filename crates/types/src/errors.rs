@@ -675,3 +675,50 @@ pub(crate) fn wrong_items(name: &str, span: Span, one: &str) -> Diagnostic {
         format!("this is used on {one}"),
     )
 }
+
+// Closures.
+
+pub(crate) fn closure_count(span: Span, wanted: usize, found: usize) -> Diagnostic {
+    let found = match found {
+        0 => "none".to_string(),
+        _ => found.to_string(),
+    };
+    Diagnostic::error(
+        WRONG_COUNT,
+        format!(
+            "this closure should take {}, but it takes {found}",
+            count(wanted, "value")
+        ),
+        span,
+        "these are its parameters",
+    )
+}
+
+pub(crate) fn untyped_param(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNDECIDED,
+        format!("what is the type of `{name}`?"),
+        span,
+        "nothing decides its type",
+    )
+    .with_explanation(
+        "A closure can leave out the types of its parameters only where its place says what they \
+         are, as in `names.each(fn(name) { ... })`.",
+    )
+    .with_help(format!(
+        "write the type, for example like this: `{name}: Int`"
+    ))
+}
+
+pub(crate) fn closure_calls_itself(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_NAME,
+        format!("there is nothing called `{name}` here yet"),
+        span,
+        "the closure is not finished at this point",
+    )
+    .with_explanation("A variable exists only after its value. So a closure can't use itself.")
+    .with_help(format!(
+        "write a function instead: `fn {name}(...) {{ ... }}`"
+    ))
+}

@@ -1,0 +1,13 @@
+---
+source: crates/types/tests/messages/closures.rs
+expression: "crate :: show(& [body!(\"  while true {\\n    [1].each(fn(x) { break })\\n  }\")])"
+---
+error[E0208]: `break` works only in a loop
+
+  test.nwa:3:22
+
+  3 |     [1].each(fn(x) { break })
+    |                      ^^^^^ there is no loop around this
+
+  There is a loop further out, but a closure is a function of its own, and
+  can't control the code that calls it.

@@ -1,0 +1,73 @@
+---
+source: crates/types/tests/messages/closures.rs
+expression: "crate ::\nshow(&\n[body!(\"  let double = fn(x) { x * 2 }\"),\nbody!(\"  let xs = [1].map(fn(a, b) { a })\"),\nbody!(\"  let xs = [1].fold(0, fn() { 1 })\"),\nbody!(\"  let xs = [1].map(fn(x: String) { x })\"),\n\"fn f(g: fn(Int) -> Int) { }\\nfn h() {\\n  f(fn() { 1 })\\n}\\n\",\nbody!(\"  let x: Int = fn(a) { a }\"),])"
+---
+error[E0302]: what is the type of `x`?
+
+  test.nwa:2:19
+
+  2 |   let double = fn(x) { x * 2 }
+    |                   ^ nothing decides its type
+
+  A closure can leave out the types of its parameters only where its place
+  says what they are, as in `names.each(fn(name) { ... })`.
+
+  help: write the type, for example like this: `x: Int`
+
+----------
+
+error[E0306]: this closure should take 1 value, but it takes 2
+
+  test.nwa:2:20
+
+  2 |   let xs = [1].map(fn(a, b) { a })
+    |                    ^^^^^^^^ these are its parameters
+
+  `map` on Array<Int> takes a function `fn(Int) -> _`.
+
+----------
+
+error[E0306]: this closure should take 2 values, but it takes none
+
+  test.nwa:2:24
+
+  2 |   let xs = [1].fold(0, fn() { 1 })
+    |                        ^^^^ these are its parameters
+
+  `fold` on Array<Int> takes a function `fn(_, Int) -> _`.
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:26
+
+  2 |   let xs = [1].map(fn(x: String) { x })
+    |             -            ^^^^^^ this is a String
+    |             |
+    |             this is why it should be an Int
+
+  `map` on Array<Int> takes a function `fn(Int) -> _`.
+
+----------
+
+error[E0306]: this closure should take 1 value, but it takes none
+
+  test.nwa:3:5
+
+  1 | fn f(g: fn(Int) -> Int) { }
+    |         -------------- `f` takes a function `fn(Int) -> Int` here
+  2 | fn h() {
+  3 |   f(fn() { 1 })
+    |     ^^^^ these are its parameters
+
+----------
+
+error[E0301]: this should be an Int, but it is a function `fn(_) -> _`
+
+  test.nwa:2:16
+
+  2 |   let x: Int = fn(a) { a }
+    |          ---   ^^^^^^^^^^^ this is a function `fn(_) -> _`
+    |          |
+    |          the type Int is written here

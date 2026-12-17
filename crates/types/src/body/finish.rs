@@ -19,7 +19,7 @@ impl Body<'_> {
                     span: variable.span,
                     ty: variable.ty,
                     is_mutable: variable.kind == VariableKind::Var,
-                    is_captured: false,
+                    is_captured: variable.is_captured,
                 }
             })
             .collect()

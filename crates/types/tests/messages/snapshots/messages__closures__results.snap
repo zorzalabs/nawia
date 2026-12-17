@@ -1,0 +1,64 @@
+---
+source: crates/types/tests/messages/closures.rs
+expression: "crate ::\nshow(&\n[body!(\"  let xs = [1].filter(fn(x) { x + 1 })\"),\nbody!(\"  let f = fn(x: Int) -> String { x }\"),\nbody!(\"  let f = fn(x: Int) {\\n    if x > 1 { return 1 }\\n    \\\"a\\\"\\n  }\"),\nbody!(\"  let x = [1, 2].fold(\\\"\\\", fn(all, x) { all + x })\"),])"
+---
+error[E0301]: this should be a Bool, but it is an Int
+
+  test.nwa:2:31
+
+  2 |   let xs = [1].filter(fn(x) { x + 1 })
+    |                               ^^^^^ this is an Int
+
+  `filter` on Array<Int> takes a function `fn(Int) -> Bool`.
+
+  help: compare it with something
+
+  2 |   let xs = [1].filter(fn(x) { x + 1 != 0 })
+    |                                    ~~~~~
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:34
+
+  2 |   let f = fn(x: Int) -> String { x }
+    |                         ------   ^ this is an Int
+    |                         |
+    |                         the closure says it returns a String
+
+  help: turn it into text
+
+  2 |   let f = fn(x: Int) -> String { x.to_string() }
+    |                                   ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:4:5
+
+  3 |     if x > 1 { return 1 }
+    |                       - this is why it should be an Int
+  4 |     "a"
+    |     ^^^ this is a String
+
+  All results of a closure have the same type.
+
+----------
+
+error[E0303]: `+` doesn't work on a String and an Int
+
+  test.nwa:2:44
+
+  2 |   let x = [1, 2].fold("", fn(all, x) { all + x })
+    |                                        --- ^ - this is an Int
+    |                                        |
+    |                                        this is a String
+
+  Both sides need to have the same type.
+
+  help: turn the other side into text
+
+  2 |   let x = [1, 2].fold("", fn(all, x) { all + x.to_string() })
+    |                                               ~~~~~~~~~~~~

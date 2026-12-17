@@ -1,0 +1,14 @@
+---
+source: crates/types/tests/messages/closures.rs
+expression: "crate ::\nshow(&\n[body!(\"  let fact = fn(n: Int) -> Int { if n < 2 { 1 } else { n * fact(n - 1) } }\")])"
+---
+error[E0201]: there is nothing called `fact` here yet
+
+  test.nwa:2:60
+
+  2 |   let fact = fn(n: Int) -> Int { if n < 2 { 1 } else { n * fact(n - 1) } }
+    |                                                            ^^^^ the closure is not finished at this point
+
+  A variable exists only after its value. So a closure can't use itself.
+
+  help: write a function instead: `fn fact(...) { ... }`

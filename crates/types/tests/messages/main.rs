@@ -20,6 +20,7 @@ macro_rules! body {
 }
 
 mod calls;
+mod closures;
 mod control;
 mod declarations;
 mod docs;

@@ -10,6 +10,7 @@
 //! After a mistake, the type is [`Type::Error`], which fits everywhere.
 
 mod calls;
+mod closures;
 mod control;
 mod expressions;
 mod finish;
@@ -86,6 +87,8 @@ struct Variable {
     span: Span,
     ty: Type,
     kind: VariableKind,
+    /// Whether a closure uses it from outside.
+    is_captured: bool,
 }
 
 /// How a variable came to be.
@@ -108,6 +111,10 @@ struct Frame {
     result: Want,
     /// How many loops there are around the current code.
     loops: usize,
+    /// How many variables there were before it.
+    first_variable: usize,
+    /// The variables from outside that it uses.
+    captures: Vec<LocalId>,
 }
 
 /// Checks one function.
@@ -126,6 +133,8 @@ pub(crate) struct Body<'a> {
     later: Vec<Later>,
     /// Whether this is a copy that only finds out if something would work.
     is_trying: bool,
+    /// The variable whose value is being checked, if that is a closure.
+    naming: Option<String>,
     /// Like [`Globals::lost`], but only for this function.
     lost: HashSet<String>,
 }
@@ -143,6 +152,7 @@ impl<'a> Body<'a> {
             frames: Vec::new(),
             later: Vec::new(),
             is_trying: false,
+            naming: None,
             lost: HashSet::new(),
         }
     }
@@ -160,6 +170,7 @@ impl<'a> Body<'a> {
                     span: param.span,
                     ty: param.ty.clone(),
                     kind: VariableKind::Param,
+                    is_captured: false,
                 };
                 let id = self.add_variable(variable);
                 // A repeated parameter is already reported.
@@ -189,6 +200,8 @@ impl<'a> Body<'a> {
         self.frames.push(Frame {
             result: result.clone(),
             loops: 0,
+            first_variable: 0,
+            captures: Vec::new(),
         });
         let mut body = self.block_here(&item.body, Some(&result));
         self.check_later();

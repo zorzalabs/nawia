@@ -7,7 +7,7 @@ error[E0301]: this should be an Int, but it is a String
   test.nwa:3:11
 
   2 |   var xs = [1]
-    |             - this is why it is an Int
+    |             - this is why it should be an Int
   3 |   xs.push("a")
     |           ^^^ this is a String
 
@@ -20,7 +20,7 @@ error[E0301]: this should be an Int, but it is a String
   test.nwa:4:11
 
   3 |   xs.push(1)
-    |           - this is why it is an Int
+    |           - this is why it should be an Int
   4 |   xs.push("a")
     |           ^^^ this is a String
 
@@ -53,7 +53,7 @@ error[E0301]: this should be an Int, but it is a String
   2 |   let x = [1].first().unwrap_or("a")
     |            -                    ^^^ this is a String
     |            |
-    |            this is why it is an Int
+    |            this is why it should be an Int
 
   `unwrap_or` on Option<Int> takes an Int.
 
@@ -66,7 +66,7 @@ error[E0301]: this should be an Int, but it is a Float
   2 |   let x = min(1, 2.0)
     |               -  ^^^ this is a Float
     |               |
-    |               this is why it is an Int
+    |               this is why it should be an Int
 
   Both values need to have the same type.
 

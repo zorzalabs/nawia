@@ -49,7 +49,7 @@ error[E0301]: this should be an Int, but it is a String
   test.nwa:3:14
 
   2 |   var xs = [[1]]
-    |       --     - this is why it is an Int
+    |       --     - this is why it should be an Int
     |       |
     |       `xs[0][0]` is an Int
   3 |   xs[0][0] = "a"

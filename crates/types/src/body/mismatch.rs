@@ -11,13 +11,27 @@ impl Body<'_> {
     /// Makes sure that a value has the type that its place needs.
     pub(super) fn fit(&mut self, mut value: Expr, want: &Want) -> Expr {
         if let Err(clash) = self.unknowns.unify(&value.ty, &want.ty, value.span) {
-            self.report_mismatch(&value, want, clash);
+            self.report_mismatch(&value, want, clash, true);
             value.ty = Type::Error;
         }
         value
     }
 
-    fn report_mismatch(&mut self, value: &Expr, want: &Want, clash: Clash) {
+    /// Makes sure that a type which is written in the program is the one that
+    /// its place needs. Returns whether it is.
+    pub(super) fn fit_type(&mut self, ty: &Type, span: Span, want: &Want) -> bool {
+        let Err(clash) = self.unknowns.unify(ty, &want.ty, span) else {
+            return true;
+        };
+        let value = Expr {
+            ty: ty.clone(),
+            ..self.error(span)
+        };
+        self.report_mismatch(&value, want, clash, false);
+        false
+    }
+
+    fn report_mismatch(&mut self, value: &Expr, want: &Want, clash: Clash, can_convert: bool) {
         let found = self.unknowns.fill(&value.ty);
         let wanted = self.unknowns.fill(&want.ty);
         let globals = self.globals;
@@ -35,12 +49,15 @@ impl Body<'_> {
         if let Some(span) = decided
             && want.why.span != Some(span)
         {
-            error = error.with_label(span, format!("this is why it is {}", globals.one(&wanted)));
+            error = error.with_label(
+                span,
+                format!("this is why it should be {}", globals.one(&wanted)),
+            );
         }
         if want.why.span.is_none() {
             error = error.with_explanation(want.why.text.as_str());
         }
-        if let Some((message, edits)) = self.conversion(value, &found, &wanted) {
+        if can_convert && let Some((message, edits)) = self.conversion(value, &found, &wanted) {
             error = error.with_fix(message, edits);
         }
         self.reports.add(error);

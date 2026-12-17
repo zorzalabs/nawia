@@ -46,6 +46,11 @@ impl Body<'_> {
             ast::ExprKind::Variant { enum_name, name } => {
                 self.variant(enum_name.as_ref(), name, want, span)
             }
+            ast::ExprKind::Closure {
+                params,
+                result,
+                body,
+            } => self.closure(params, result.as_ref(), body, want, span),
             ast::ExprKind::Int(value) => Expr {
                 kind: ExprKind::Int(*value),
                 ty: Type::Int,

@@ -55,6 +55,7 @@ impl Body<'_> {
     /// A name as a value.
     pub(super) fn name(&mut self, name: &str, span: Span) -> Expr {
         let (kind, ty) = if let Some(id) = self.find_variable(name) {
+            self.capture(id);
             (ExprKind::Local(id), self.variables[id.0].ty.clone())
         } else if let Some(value) = self.globals.values.get(name) {
             let Value::Function(id) = *value;
@@ -80,6 +81,11 @@ impl Body<'_> {
             || globals.corrected.contains_key(name);
         if is_explained {
             return;
+        }
+        if self.naming.as_deref() == Some(name) {
+            return self
+                .reports
+                .join(name, errors::closure_calls_itself(span, name));
         }
         // `circle` for `Circle`
         let mut variants = globals.variants.keys().map(String::as_str);

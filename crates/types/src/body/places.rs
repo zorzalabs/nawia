@@ -71,6 +71,7 @@ impl Body<'_> {
                     self.change_of_global(name, span);
                     return None;
                 };
+                self.capture(local);
                 self.change_of_variable(local.0, span);
                 Some(Place {
                     local,

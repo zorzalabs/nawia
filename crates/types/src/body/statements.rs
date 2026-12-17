@@ -122,7 +122,12 @@ impl Body<'_> {
             }
         });
         // The name is not there yet, so `let x = x` means an `x` from outside.
+        let before = self.naming.take();
+        if let (Binding::Name(name), ast::ExprKind::Closure { .. }) = (name, &value.kind) {
+            self.naming = Some(name.text.clone());
+        }
         let value = self.expr(value, want.as_ref());
+        self.naming = before;
         // If a type is written, it counts, even if the value doesn't fit.
         let ty = want.map_or_else(|| value.ty.clone(), |want| want.ty);
         let local = self.bind(name, ty, kind);
@@ -139,6 +144,7 @@ impl Body<'_> {
             span: name.span,
             ty,
             kind,
+            is_captured: false,
         };
         self.declare(name, variable)
     }
