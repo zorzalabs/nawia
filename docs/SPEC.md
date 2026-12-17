@@ -1,6 +1,6 @@
 # The Nawia language
 
-Status: **draft 0.1, under review.** Nothing here is final until version 1.0.
+Status: **version 0.1, reviewed.** Details may still change until version 1.0.
 
 Nawia is a small, statically typed, general purpose language. This document says what programs mean. [DESIGN.md](DESIGN.md) says how the compiler works.
 
@@ -68,7 +68,7 @@ There are no semicolons. A newline ends a statement, with these exceptions:
 2. A statement continues if the line ends where it can't be complete, for example after an operator, a comma or `=`.
 3. A statement continues if the next line starts with `.`, `else`, or a binary operator other than `-`.
 
-A line that starts with `-`, `(` or `[` always begins a new statement. When that was not the intention, the first line's value is unused, and that is an error (§6), so the mistake can't go unnoticed.
+A line that starts with `-`, `(` or `[` always begins a new statement. When that was not the intention, the first line's value is unused, and the compiler points that out (§6).
 
 ```nawia
 fn adults(people: Array<Person>) -> Array<String> {
@@ -92,6 +92,7 @@ Two statements on one line are an error. `return` takes a value only if it start
 | `String` | Unicode text, immutable |
 | `Unit` | only `()`, the result of code that has nothing to return |
 | `Array<T>` | a growable list of `T` |
+| `Map<K, V>` | values of type `V`, each stored under a key of type `K` |
 | `Option<T>` | `Some(value)` or `None` |
 | `Result<T, E>` | `Ok(value)` or `Err(error)` |
 | `fn(A, B) -> C` | functions and closures |
@@ -126,15 +127,41 @@ enum Json {
   Number(Float),
   Text(String),
   List(Array<Json>),
-  Object(Array<Member>),
+  Object(Map<String, Json>),
 }
-
-struct Member { key: String, value: Json }
 ```
 
 A variant is used by its bare name (`Number(1.0)`) or its full name (`Json.Number(1.0)`). If two enums share a variant name, the bare name is an error outside patterns, and the message shows the full names. In a pattern the type is known, so the bare name always works. A variant with data is also a function: `numbers.map(Number)`.
 
-A struct that contains itself directly could never be built, so it is an error. Go through `Option`, `Array` or an enum.
+A struct that contains itself directly could never be built, so it is an error. Go through `Option`, `Array`, `Map` or an enum.
+
+### Maps
+
+```nawia
+fn count_words(words: Array<String>) -> Map<String, Int> {
+  var counts: Map<String, Int> = [:]
+  for word in words {
+    counts[word] = counts.get(word).unwrap_or(0) + 1
+  }
+  counts
+}
+
+fn ages() {
+  let ages = ["Ada": 36, "Alan": 41]
+  for name in ages.keys() {
+    print("{name} is {ages[name]}")
+  }
+}
+```
+
+- `["a": 1, "b": 2]` is a map, and `[:]` is the empty one.
+- **Keys are `String`, `Int` or `Bool`.** Any other key type is an error that says so. Values can have any type.
+- `map[key] = value` adds the key or replaces its value.
+- `map.get(key)` returns an `Option<V>`. `map[key]` gives the value itself and panics if the key is missing, like an array index. So does changing something inside a value, as in `map[key] += 1`.
+- A map remembers the order in which keys were added. Replacing a value keeps the key's place. Removing a key and adding it again moves it to the end.
+- Two maps are equal if they hold the same keys with equal values, in any order.
+- Writing the same literal key twice in a map literal is an error. If two computed keys turn out equal, the later value wins.
+- `for` doesn't walk a map directly. The error suggests `keys()` or `values()`.
 
 ## 4. Declarations
 
@@ -181,7 +208,7 @@ From tightest to loosest:
 - `+ - * /` work on two `Int`s or two `Float`s, `%` likewise. `+` also joins two `String`s.
 - `Int` `/` rounds toward zero, and `%` takes the sign of the left side.
 - `< <= > >=` work on two `Int`s, `Float`s or `String`s. Strings compare by Unicode code point.
-- `==` and `!=` work on two values of the same type and compare contents, through arrays, structs and enums. Functions can't be compared. `Float` follows IEEE 754, so NaN is not equal to itself.
+- `==` and `!=` work on two values of the same type and compare contents, through arrays, maps, structs and enums. Functions can't be compared. `Float` follows IEEE 754, so NaN is not equal to itself.
 - `a < b < c` is an error that suggests `a < b && b < c`.
 
 **`Int` overflow and dividing an `Int` by zero stop the program** with a panic (§9). They never wrap around silently. `Float` maths never panics.
@@ -271,6 +298,16 @@ A closure can use the variables around it. It shares a captured `var` with the c
 
 `e?` on a `Result` gives the value inside `Ok`, or returns the `Err` from the current function at once. The function must return a `Result` with the same error type; use `map_err` to convert. In the same way, `?` on an `Option` returns `None` early from a function that returns an `Option`.
 
+The two don't mix by themselves. The error names both types, points at the function's result type, and suggests the conversion:
+
+| `?` on | in a function returning | write |
+|---|---|---|
+| `Option<T>` | `Result<_, E>` | `value.ok_or(error)?` |
+| `Result<T, E>` | `Option<_>` | `value.ok()?`, which drops the error |
+| either | anything else | handle it with `match` or `unwrap_or`, or change the result type |
+
+Inside a closure, the closure's own result type counts.
+
 ```nawia
 enum BankError {
   NotEnough(Int),
@@ -303,18 +340,24 @@ Declaring the same name twice in one scope is an error. An inner block may reuse
 
 **Assignment** is a statement, not an expression, so `if x = 5` is an error that suggests `==`. The target is a `var`, or a field or element reached from one: `grid[y][x] = true`, `player.pos.x += 1.0`. Also: `+=` `-=` `*=` `/=` `%=`. The index expressions run first, then the right side, then the write with its bounds check. For `a += b` the old value of `a` is read before `b` runs, and index expressions run once.
 
-**An unused value is an error.** A statement that is an expression must have type `()`. This catches a forgotten `return`, a `==` meant as `=`, and above all an ignored `Result`.
+**Unused values.** A statement that is an expression should have type `()`. If it has another type, its value is lost:
 
-**Warnings:** a local that is never used (start its name with `_` to say it's on purpose), a `var` that never changes, and code that can never run. Warnings don't stop the program.
+- An unused `Result` or `Option` is an **error**. A failure or a missing value was ignored, and that is how bugs hide.
+- Any other unused value is a **warning**. It often means a forgotten `return`, or a `==` meant as `=`.
+
+`let _ = value` drops any value on purpose, with no message. The last expression of a block counts as unused when the block should give `()`, as in a function without a result type. The REPL skips this check, since it prints every value.
+
+**Other warnings:** a local that is never used (start its name with `_` to say it's on purpose), a `var` that never changes, and code that can never run. Warnings don't stop the program.
 
 ### Calls with a dot
 
 `value.name(args)` is looked up in this order:
 
-1. A built-in method of the value's type, such as `length` on arrays.
-2. A function called `name` whose first parameter has the value's type. Then `value.name(args)` means `name(value, args)`.
+1. A struct field called `name`. The call runs the function stored in that field.
+2. A built-in method of the value's type, such as `length` on arrays.
+3. A function called `name` whose first parameter has the value's type. Then `value.name(args)` means `name(value, args)`.
 
-So any function can be used like a method, and there is no separate syntax for methods:
+The first one found is used. So any function can be used like a method, and there is no separate syntax for methods:
 
 ```nawia
 fn deposit(account: Account, amount: Int) -> Account {
@@ -328,11 +371,30 @@ fn demo() -> Account {
 }
 ```
 
-Declaring a function that a built-in method would always hide is an error. To call a closure kept in a field, use parentheses: `(button.on_click)()`.
+**When a field and a function share a name, the field wins.** If the call then fails, because the field holds no function or takes other arguments, and the function would have accepted the call, the error says so and shows how to call it:
+
+```
+error[E0312]: the field `area` can't be called, because it holds a Float
+
+  shapes.nwa:9:14
+
+  9 |   print(plot.area(2.0))
+    |              ^^^^ this is the field `area` of Plot
+
+  There is also a function called `area`. After a dot, fields come before
+  functions, so the function was not used.
+
+  help: to call the function, write it in front
+
+  9 |   print(area(plot, 2.0))
+    |         ~~~~~~~~~~~~~~~
+```
+
+Declaring a function that a built-in method would always hide is an error.
 
 ## 7. Values and copies
 
-**Structs, arrays and every other value behave as if they were copied** when they are assigned, passed, returned, or put in another value. Changing one never changes another:
+**Structs, arrays, maps and every other value behave as if they were copied** when they are assigned, passed, returned, or put in another value. Changing one never changes another:
 
 ```nawia
 fn copies() {
@@ -346,7 +408,7 @@ fn copies() {
 
 It follows that `let` means the whole value is fixed, not just the name, and that a function can't change its caller's data. It returns a new value instead.
 
-The compiler shares the memory and copies only when a shared value is about to change, so passing a big array costs nothing.
+This is cheap. Assigning or passing a value never copies its contents, however big it is. Both names share the same memory until one side changes, and only then is a copy made (copy on write).
 
 Memory is managed automatically. Programs can't see when it is freed.
 
@@ -360,9 +422,9 @@ Functions:
 | `panic(message)` | stops the program (§9) |
 | `min(a, b)` `max(a, b)` | on two `Int`s or two `Float`s |
 
-Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
+Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`, `["a": 1]`. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
 
-Methods. A star marks the ones that change the array in place, so they need a `var`:
+Methods. A star marks the ones that change the array or map in place, so they need a `var`:
 
 | Type | Methods |
 |---|---|
@@ -371,6 +433,7 @@ Methods. A star marks the ones that change the array in place, so they need a `v
 | `Bool` | `to_string` |
 | `String` | `length` `is_empty` `chars` `slice(from, to)` `contains` `starts_with` `ends_with` `index_of` `split` `trim` `replace` `repeat` `to_upper` `to_lower` `lines` `parse_int` `parse_float` `code_point` |
 | `Array<T>` | `length` `is_empty` `get` `first` `last` `push`* `pop`* `insert`* `remove`* `clear`* `map` `filter` `each` `fold` `any` `all` `find` `index_of` `contains` `slice` `concat` `reversed` `sorted` `sorted_by` `join` |
+| `Map<K, V>` | `length` `is_empty` `get` `contains_key` `remove`* `clear`* `keys` `values` `each` |
 | `Option<T>` | `is_some` `is_none` `unwrap_or` `map` `and_then` `ok_or` `expect(message)` |
 | `Result<T, E>` | `is_ok` `is_err` `unwrap_or` `map` `map_err` `and_then` `ok` `expect(message)` |
 
@@ -383,12 +446,28 @@ Notes:
 - `a[i]` panics if `i` is outside the array. `a.get(i)` returns an `Option<T>` instead. Indexes start at 0.
 - Strings have no `s[i]`. `length`, `slice` and `index_of` count Unicode code points, and `chars()` gives an array of one-character strings. `"a".code_point()` is 97, and it panics on an empty string.
 - `parse_int`, `parse_float`, `index_of`, `find`, `first`, `last` and `pop` return an `Option`.
+- `pop` returns an `Option`, so using it only to drop the last item is written `let _ = xs.pop()`. `push`, `insert`, `remove` and `clear` return `()`.
+- `remove(index)` panics if the index is outside the array. `remove(key)` on a map does nothing if the key is missing.
+- `keys` and `values` give arrays in the map's order. `each` on a map takes a function of the key and the value.
 - `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
 - `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
 
 ## 9. Panics and exit codes
 
-A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It prints a message with the source line to standard error and stops the program.
+A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, reading a key that a map doesn't have, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It stops the program and prints a message to standard error.
+
+The message looks like a compile error and is just as exact: it shows the source line and underlines the expression that failed, not only its line. This holds in every way of running a program.
+
+```
+panic: this addition is too big for an Int
+
+  bank.nwa:12:15
+
+  12 |   let total = balance + deposit
+     |               ^^^^^^^^^^^^^^^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.
+```
 
 | How the program ends | Exit code |
 |---|---|
@@ -440,11 +519,13 @@ primary     = number | string | "true" | "false" | "(" ")" | "(" expr ")"
             | (Upper ".")? Upper
             | Upper "{" lower ":" expr ("," lower ":" expr)* ","? "}"
             | "[" list(expr) "]"
+            | "[" ":" "]" | "[" entry ("," entry)* ","? "]"
             | block
             | "if" expr block ("else" (block | if_expr))?
             | "match" expr "{" arm* "}"
             | "fn" "(" list(lower (":" type)?) ")" ("->" type)? block
             | "return" expr? | "break" | "continue" ;
+entry       = expr ":" expr ;
 if_expr     = "if" expr block ("else" (block | if_expr))? ;
 
 arm         = pattern ("if" expr)? "=>" expr ("," | end) ;
@@ -462,4 +543,4 @@ int         = "-"? number ;
 
 ## 11. Not in version 1
 
-User defined generics, modules and imports, maps and sets, tuples, reading input, files, concurrency, operator overloading, bitwise operators, multi-line strings. Some will come later. The syntax leaves room for all of them.
+User defined generics, modules and imports, sets, map keys of other types, tuples, reading input, files, concurrency, operator overloading, bitwise operators, multi-line strings. Some will come later. The syntax leaves room for all of them.
