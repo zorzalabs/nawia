@@ -61,6 +61,32 @@ impl Parser<'_> {
         Program { items }
     }
 
+    /// Declarations and statements in any order.
+    pub(super) fn input(&mut self) -> (Program, Block) {
+        let start = self.span().start;
+        let mut items = Vec::new();
+        let mut statements = Vec::new();
+        while *self.peek() != TokenKind::Eof {
+            let before = self.pos;
+            if brackets::starts_declaration(&self.tokens, self.pos) {
+                items.extend(self.item());
+                self.end_of_statement(None);
+            } else {
+                let statement = self.statement();
+                self.end_of_statement(Some(&statement));
+                statements.push(statement);
+            }
+            items.append(&mut self.misplaced);
+            if self.pos == before {
+                // At this level there can be no closing bracket.
+                self.skip_one();
+                self.skip_line();
+            }
+        }
+        let code = block_of(statements, self.since(start));
+        (Program { items }, code)
+    }
+
     fn starts_item(&self) -> bool {
         matches!(self.peek(), TokenKind::Let | TokenKind::Var)
             || brackets::starts_declaration(&self.tokens, self.pos)

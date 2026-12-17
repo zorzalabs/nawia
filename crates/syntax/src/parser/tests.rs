@@ -838,6 +838,7 @@ proptest! {
         }
         check_invariants(&source);
         check_invariants(&format!("fn main() {{\n{source}\n}}\n"));
+        parse_input(&source);
     }
 
     /// Correct programs with one piece missing, doubled or replaced.
@@ -850,5 +851,23 @@ proptest! {
         let end = source.floor_char_boundary((start + length).min(source.len()));
         source.replace_range(start..end.max(start), &add);
         check_invariants(&source);
+    }
+}
+
+/// In an interactive session, code needs no function around it.
+#[test]
+fn inputs() {
+    let parsed = parse_input("fn f() -> Int { 1 }\nlet a = f()\nstruct P { x: Int }\na + 1\n");
+    assert_eq!(parsed.diagnostics, []);
+    assert_eq!(parsed.program.items.len(), 2);
+    assert_eq!(parsed.code.statements.len(), 1);
+    assert!(parsed.code.value.is_some());
+
+    let empty = parse_input("  // only a comment");
+    assert_eq!((empty.diagnostics.len(), empty.code.value), (0, None));
+    for broken in [
+        ")", "let", "fn f( {", "a b c", "= 1", "}", "\"{", "import x",
+    ] {
+        assert!(!parse_input(broken).diagnostics.is_empty(), "{broken}");
     }
 }

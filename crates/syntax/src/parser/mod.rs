@@ -38,7 +38,7 @@ mod types;
 
 use nawia_diagnostics::{Diagnostic, Span};
 
-use crate::ast::Program;
+use crate::ast::{Block, Program};
 use crate::habits::{self, Found};
 use crate::{Comment, Token, TokenKind, lexer};
 pub use errors::PARSER_CODES;
@@ -55,8 +55,40 @@ pub struct Parsed {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// What the parser found in one input of an interactive session.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParsedInput {
+    /// The functions, structs and enums in it.
+    pub program: Program,
+    /// The statements in it, with the last expression as the value.
+    pub code: Block,
+    /// What is wrong, in the order of the text.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
 /// Reads a source text. Works for every input, however broken.
 pub fn parse(source: &str) -> Parsed {
+    let (program, comments, diagnostics) = read(source, |parser| parser.program());
+    Parsed {
+        program,
+        comments,
+        diagnostics,
+    }
+}
+
+/// Reads one input of an interactive session. It can have declarations as well
+/// as statements, which don't need a function around them.
+pub fn parse_input(source: &str) -> ParsedInput {
+    let ((program, code), _, diagnostics) = read(source, |parser| parser.input());
+    ParsedInput {
+        program,
+        code,
+        diagnostics,
+    }
+}
+
+/// Runs the parser. `rule` reads the whole text.
+fn read<T>(source: &str, rule: impl Fn(&mut Parser) -> T) -> (T, Vec<Comment>, Vec<Diagnostic>) {
     let (mut tokens, comments, mut found) = lexer::scan(source);
     let reported: Vec<Span> = found.iter().map(|f| f.diagnostic.main.span).collect();
 
@@ -66,7 +98,7 @@ pub fn parse(source: &str) -> Parsed {
         let mut parser = Parser::new(source, tokens.clone(), &reported);
         parser.ordinary.clone_from(&ordinary);
         parser.may_retry = missing_braces.len() < MAX_RETRIES;
-        let program = parser.program();
+        let result = rule(&mut parser);
 
         // Sometimes the parser learns something that it needed to know at the
         // start. Then it reads the file again. That happens only a few times.
@@ -97,11 +129,7 @@ pub fn parse(source: &str) -> Parsed {
         });
         found.append(&mut parser.found);
         found.append(&mut missing_braces);
-        return Parsed {
-            program,
-            comments,
-            diagnostics: habits::join(found),
-        };
+        return (result, comments, habits::join(found));
     }
 }
 
