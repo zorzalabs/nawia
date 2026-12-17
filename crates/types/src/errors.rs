@@ -13,6 +13,7 @@ pub const CHECKER_CODES: &[&str] = &[
     HIDDEN,
     CANT_CHANGE,
     OUTSIDE_OF_LOOP,
+    WRONG_MAIN,
     NOT_CONSTANT,
     CONTAINS_ITSELF,
     BAD_NUMBER,
@@ -56,6 +57,7 @@ const SEVERAL_VARIANTS: &str = "E0205";
 const HIDDEN: &str = "E0206";
 const CANT_CHANGE: &str = "E0207";
 const OUTSIDE_OF_LOOP: &str = "E0208";
+const WRONG_MAIN: &str = "E0209";
 const NOT_CONSTANT: &str = "E0210";
 const CONTAINS_ITSELF: &str = "E0211";
 const BAD_NUMBER: &str = "E0212";
@@ -1102,4 +1104,59 @@ pub(crate) fn constant_too_big(span: Span) -> Diagnostic {
         i64::MAX
     ))
     .with_help("a Float can hold bigger numbers, but not all of them exactly")
+}
+
+// `main`.
+
+pub(crate) fn main_params(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_MAIN,
+        "`main` takes no parameters",
+        span,
+        "nothing can fill these in",
+    )
+    .with_explanation("The program starts with `main`, so no other code calls it with values.")
+    .with_help("use a `let` inside of `main`")
+}
+
+pub(crate) fn main_result(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_MAIN,
+        format!("`main` can't return {one}"),
+        span,
+        "nothing would use this",
+    )
+    .with_explanation(
+        "`main` returns nothing, or a `Result<Unit, E>`. With an `Err`, the program prints the \
+         error and fails.",
+    )
+}
+
+pub(crate) fn main_error(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_MAIN,
+        format!("`main` can't have {one} as its error"),
+        span,
+        "the program can't print this",
+    )
+    .with_explanation("If `main` returns an `Err`, the program prints the error in it.")
+    .with_help("use a String or an enum without functions in it")
+}
+
+/// `span` is the end of the program.
+pub(crate) fn no_main(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_MAIN,
+        "this program has no `main`",
+        span,
+        "the file ends here without one",
+    )
+    .with_explanation("`main` is the function that the program starts with.")
+}
+
+pub(crate) fn did_you_mean_main(error: Diagnostic, span: Span, name: &str) -> Diagnostic {
+    error.with_fix(
+        format!("did you mean `{name}`?"),
+        vec![Edit::new(span, "main")],
+    )
 }

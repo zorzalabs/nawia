@@ -1,0 +1,58 @@
+---
+source: crates/types/tests/messages/entry.rs
+expression: out
+---
+error[E0209]: this program has no `main`
+
+  test.nwa:1:1
+
+  1 |
+    | ^ the file ends here without one
+
+  `main` is the function that the program starts with.
+
+  help: add a function: `fn main() { ... }`
+
+----------
+
+error[E0209]: this program has no `main`
+
+  test.nwa:1:16
+
+  1 | fn helper() { }
+    |                ^ the file ends here without one
+
+  `main` is the function that the program starts with.
+
+  help: add a function: `fn main() { ... }`
+
+----------
+
+error[E0209]: this program has no `main`
+
+  test.nwa:1:14
+
+  1 | fn mian() { }
+    |              ^ the file ends here without one
+
+  `main` is the function that the program starts with.
+
+  help: did you mean `mian`?
+
+  1 | fn main() { }
+    |    ~~~~
+
+----------
+
+error[E0209]: this program has no `main`
+
+  test.nwa:1:13
+
+  1 | let main = 1
+    |             ^ the file ends here without one
+
+  `main` is the function that the program starts with.
+
+  help: `main` is a constant here, but it has to be a function
+
+----------

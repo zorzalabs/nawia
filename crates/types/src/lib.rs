@@ -4,6 +4,7 @@ mod body;
 mod built_in;
 mod constants;
 mod declarations;
+mod entry;
 mod errors;
 mod exhaustive;
 mod infer;
@@ -22,6 +23,7 @@ use constants::Numbers;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
 use reports::Reports;
+use tree::{Constant, Expr, Program};
 pub use types::{ConstantId, EnumId, FunctionId, LocalId, StructId, Type, UnknownId};
 
 /// What the checker found in a program.
@@ -30,6 +32,8 @@ pub struct Checked {
     /// What is wrong, in the order of the file. It includes the mistakes that
     /// the parser found.
     pub diagnostics: Vec<Diagnostic>,
+    /// The program, if there are no errors.
+    pub program: Option<Program>,
 }
 
 /// What to look for.
@@ -37,12 +41,15 @@ pub struct Checked {
 pub struct Options {
     /// Whether to report values that nobody uses. A REPL prints them instead.
     pub unused_values: bool,
+    /// Whether the program needs a `main`.
+    pub needs_main: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Options {
             unused_values: true,
+            needs_main: true,
         }
     }
 }
@@ -59,6 +66,7 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
         .collect();
     let mut numbers = Numbers(vec![None; items.len()]);
     let order = constants::order(&globals, &items, &mut reports);
+    let mut values: Vec<Option<Expr>> = vec![None; items.len()];
     for &id in &order {
         let body = Body::new(&globals, source, options, reports);
         let (value, after) = body.constant(id, items[id.0]);
@@ -66,8 +74,9 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
         numbers.0[id.0] = numbers.work_out(&value, &mut reports);
         let info = &mut globals.constants[id.0];
         if info.ty_span.is_none() {
-            info.ty = value.ty;
+            info.ty = value.ty.clone();
         }
+        values[id.0] = Some(value);
     }
     let mut functions = Vec::new();
     for item in &parsed.program.items {
@@ -79,13 +88,42 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
             reports = after;
         }
     }
+    let main = entry::check_main(&globals, &mut reports);
+    let has_errors = !parsed.diagnostics.is_empty() || reports.count > 0;
+    if options.needs_main && main.is_none() && !has_errors {
+        entry::report_missing(&globals, source, &mut reports);
+    }
     let mut diagnostics = parsed.diagnostics.clone();
     diagnostics.append(&mut reports.list);
     // Warnings are not urgent while there are errors, and a broken program
     // gives wrong ones.
-    if (diagnostics.iter()).any(|diagnostic| diagnostic.severity == Severity::Error) {
-        diagnostics.retain(|diagnostic| diagnostic.severity == Severity::Error);
+    let is_error = |diagnostic: &Diagnostic| diagnostic.severity == Severity::Error;
+    let has_errors = diagnostics.iter().any(is_error);
+    if has_errors {
+        diagnostics.retain(is_error);
     }
     diagnostics.sort_by_key(|diagnostic| diagnostic.main.span.start);
-    Checked { diagnostics }
+    let constants = (globals.constants.into_iter().zip(values)).map(|(info, value)| {
+        Some(Constant {
+            name: info.name,
+            span: info.span,
+            value: value?,
+        })
+    });
+    let program = match has_errors {
+        true => None,
+        // Without errors, every constant has a value.
+        false => constants.collect::<Option<_>>().map(|constants| Program {
+            structs: globals.structs,
+            enums: globals.enums,
+            functions,
+            constants,
+            constant_order: order,
+            main,
+        }),
+    };
+    Checked {
+        diagnostics,
+        program,
+    }
 }

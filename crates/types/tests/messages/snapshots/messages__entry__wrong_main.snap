@@ -1,0 +1,55 @@
+---
+source: crates/types/tests/messages/entry.rs
+expression: "crate ::\nshow(&\n[\"fn main(args: Array<String>, n: Int) { print(args[n]) }\\n\",\n\"fn main() -> Int { 0 }\\n\", \"fn main() -> Result<Int, String> { Ok(1) }\\n\",\n\"fn main() -> Result<Unit, fn()> { Ok(()) }\\n\",])"
+---
+error[E0209]: `main` takes no parameters
+
+  test.nwa:1:9
+
+  1 | fn main(args: Array<String>, n: Int) { print(args[n]) }
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ nothing can fill these in
+
+  The program starts with `main`, so no other code calls it with values.
+
+  help: use a `let` inside of `main`
+
+----------
+
+error[E0209]: `main` can't return an Int
+
+  test.nwa:1:14
+
+  1 | fn main() -> Int { 0 }
+    |              ^^^ nothing would use this
+
+  `main` returns nothing, or a `Result<Unit, E>`. With an `Err`, the program
+  prints the error and fails.
+
+  help: leave the result type out, and `print` what the reader should see
+
+----------
+
+error[E0209]: `main` can't return a Result<Int, String>
+
+  test.nwa:1:14
+
+  1 | fn main() -> Result<Int, String> { Ok(1) }
+    |              ^^^^^^^^^^^^^^^^^^^ nothing would use this
+
+  `main` returns nothing, or a `Result<Unit, E>`. With an `Err`, the program
+  prints the error and fails.
+
+  help: write `Result<Unit, String>`, and end `main` with `Ok(())`
+
+----------
+
+error[E0209]: `main` can't have a function `fn()` as its error
+
+  test.nwa:1:14
+
+  1 | fn main() -> Result<Unit, fn()> { Ok(()) }
+    |              ^^^^^^^^^^^^^^^^^^ the program can't print this
+
+  If `main` returns an `Err`, the program prints the error in it.
+
+  help: use a String or an enum without functions in it

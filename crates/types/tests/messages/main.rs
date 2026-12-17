@@ -25,6 +25,7 @@ mod constants;
 mod control;
 mod declarations;
 mod docs;
+mod entry;
 mod exhaustive;
 mod matches;
 mod methods;
@@ -39,9 +40,14 @@ use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 use nawia_syntax::parse;
 use nawia_types::{Options, check};
 
-/// Everything that is wrong with a program.
+/// Everything that is wrong with a program. Most programs in these tests have
+/// no `main`.
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
-    check(source, &parse(source), Options::default()).diagnostics
+    let options = Options {
+        needs_main: false,
+        ..Options::default()
+    };
+    check(source, &parse(source), options).diagnostics
 }
 
 /// Renders everything that is wrong with each source.

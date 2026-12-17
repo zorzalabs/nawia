@@ -777,6 +777,23 @@ fn main() {
 }
 ```
 
+### E0209: a missing or wrong `main`
+
+A program starts with the function `main`. It takes no parameters, because nothing calls it with values. It returns nothing, or a `Result<Unit, E>`.
+
+```nawia
+fn main() -> Int {
+  print("Hello")
+  0
+}
+```
+
+```nawia
+fn main() {
+  print("Hello")
+}
+```
+
 ### E0210: a constant without a fixed value
 
 A `let` outside of functions is a constant. Its value has to be known before the program runs. So it can have fixed values, operators on them and other constants, but no calls. It also can't need its own value, not even through other constants.

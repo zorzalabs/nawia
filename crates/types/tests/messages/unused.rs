@@ -94,6 +94,7 @@ fn unused_values_can_be_allowed() {
     assert_eq!(codes(&source), ["E0310", "E0310"]);
     let options = Options {
         unused_values: false,
+        needs_main: false,
     };
     assert_eq!(check(&source, &parse(&source), options).diagnostics, []);
 }
