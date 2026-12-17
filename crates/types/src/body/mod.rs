@@ -23,6 +23,7 @@ mod places;
 mod question;
 mod statements;
 mod structs;
+mod unused;
 mod variants;
 
 use std::collections::{HashMap, HashSet};
@@ -34,7 +35,7 @@ use crate::built_in::Needs;
 use crate::declarations::Globals;
 use crate::infer::Unknowns;
 use crate::reports::Reports;
-use crate::{FunctionId, LocalId, Type, tree};
+use crate::{FunctionId, LocalId, Options, Type, tree};
 
 /// The type that the context needs, and why.
 #[derive(Debug, Clone)]
@@ -48,6 +49,8 @@ pub(crate) struct Want {
 pub(crate) struct Why {
     pub span: Option<Span>,
     pub text: String,
+    /// Whether the first branch of an `if` or `match` decided it.
+    pub is_branch: bool,
 }
 
 impl Why {
@@ -55,6 +58,7 @@ impl Why {
         Why {
             span: Some(span),
             text: text.into(),
+            is_branch: false,
         }
     }
 
@@ -63,6 +67,7 @@ impl Why {
         Why {
             span: None,
             text: text.into(),
+            is_branch: false,
         }
     }
 }
@@ -76,6 +81,8 @@ enum Later {
         span: Span,
         ty: Type,
     },
+    /// Whether it is fine that nobody uses this value.
+    Unused(unused::Unused),
     /// Whether values of this type can be compared with `==`.
     Compare { span: Span, ty: Type },
     /// Whether a `match` covers everything.
@@ -143,12 +150,15 @@ pub(crate) struct Body<'a> {
     is_trying: bool,
     /// The variable whose value is being checked, if that is a closure.
     naming: Option<String>,
+    /// If the function has no result type: its name, and where one would go.
+    missing_result: Option<(Span, usize)>,
+    options: Options,
     /// Like [`Globals::lost`], but only for this function.
     lost: HashSet<String>,
 }
 
 impl<'a> Body<'a> {
-    pub fn new(globals: &'a Globals, source: &'a str, reports: Reports) -> Self {
+    pub fn new(globals: &'a Globals, source: &'a str, options: Options, reports: Reports) -> Self {
         Body {
             globals,
             source,
@@ -161,6 +171,8 @@ impl<'a> Body<'a> {
             later: Vec::new(),
             is_trying: false,
             naming: None,
+            missing_result: None,
+            options,
             lost: HashSet::new(),
         }
     }
@@ -211,6 +223,11 @@ impl<'a> Body<'a> {
             first_variable: 0,
             captures: Vec::new(),
         });
+        // What `main` returns has its own rules.
+        if signature.result_span.is_none() && signature.name != "main" {
+            let head = self.source[..item.body.span.start].trim_end();
+            self.missing_result = Some((signature.span, head.len()));
+        }
         let mut body = self.block_here(&item.body, Some(&result));
         self.check_later();
         self.finish_block(&mut body);

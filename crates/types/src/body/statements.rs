@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, Binding};
 
+use super::unused::{Place, starts_like_a_rest};
 use super::{Body, Variable, VariableKind, Want, Why};
 use crate::declarations::words;
 use crate::tree::{Block, Expr, Stmt, StmtKind};
@@ -23,17 +24,41 @@ impl Body<'_> {
         let mut statements = Vec::new();
         // Whether the code gets to this point at all.
         let mut is_reached = true;
-        for statement in &block.statements {
-            let Some(statement) = self.statement(statement) else {
+        for (index, statement) in block.statements.iter().enumerate() {
+            let after = block.statements.get(index + 1);
+            let next = match (after, &block.value) {
+                (Some(after), _) => Some(after.span),
+                (None, Some(value)) => Some(value.span),
+                (None, None) => None,
+            };
+            let next = next
+                .map(|span| Span::new(span.start, span.start + 1))
+                .filter(|&span| starts_like_a_rest(self.code(span)));
+            let Some(statement) = self.statement(statement, next) else {
                 continue;
             };
             is_reached &= !never_ends(&statement);
             statements.push(statement);
         }
-        let value = (block.value.as_ref()).map(|value| Box::new(self.expr(value, want)));
+        let drops = want.is_some_and(|want| want.drops_values(self));
+        let value = match (&block.value, want) {
+            (Some(value), Some(want)) if drops => {
+                let value = self.unused_value(value, Some(&want.why), Place::End);
+                let statement = Stmt {
+                    span: value.span,
+                    kind: StmtKind::Expr(value),
+                };
+                is_reached &= !never_ends(&statement);
+                statements.push(statement);
+                None
+            }
+            (Some(value), _) => Some(Box::new(self.expr(value, want))),
+            (None, _) => None,
+        };
         let ty = match &value {
             _ if !is_reached => Type::Never,
             Some(value) => value.ty.clone(),
+            None if drops => Type::Unit,
             None => self.no_value(block, want),
         };
         Block {
@@ -70,8 +95,9 @@ impl Body<'_> {
         Type::Error
     }
 
-    /// Checks a statement. `None` if the parser didn't understand it.
-    fn statement(&mut self, statement: &ast::Stmt) -> Option<Stmt> {
+    /// Checks a statement. `None` if the parser didn't understand it. `next`
+    /// is there if the next line looks like a part of this one.
+    fn statement(&mut self, statement: &ast::Stmt, next: Option<Span>) -> Option<Stmt> {
         let kind = match &statement.kind {
             ast::StmtKind::Let {
                 mutable,
@@ -87,7 +113,9 @@ impl Body<'_> {
                 self.let_statement(kind, name, ty.as_ref(), value)
             }
             ast::StmtKind::Assign { target, op, value } => self.assignment(target, *op, value)?,
-            ast::StmtKind::Expr(value) => StmtKind::Expr(self.expr(value, None)),
+            ast::StmtKind::Expr(value) => {
+                StmtKind::Expr(self.unused_value(value, None, Place::Statement { next }))
+            }
             ast::StmtKind::Error => {
                 // It may have declared something.
                 self.lost.extend(words(self.source, statement.span));

@@ -946,6 +946,31 @@ fn start() -> Point {
 }
 ```
 
+### E0310: a Result or an Option that nobody looks at
+
+A function that can fail says so with its result. If nothing looks at that, a failure goes by unseen.
+
+```nawia
+fn save(text: String) -> Result<Int, String> { Ok(text.length()) }
+
+fn main() {
+  save("hello")
+}
+```
+
+Use `match` or `?`, or write `let _ =` to say that it doesn't matter.
+
+```nawia
+fn save(text: String) -> Result<Int, String> { Ok(text.length()) }
+
+fn main() {
+  match save("hello") {
+    Ok(size) => print("saved {size} characters"),
+    Err(problem) => print("not saved: {problem}"),
+  }
+}
+```
+
 ### E0311: `?` on an Option in a function with a Result, or the other way round
 
 `?` returns early from the function, so what it returns has to fit. It doesn't turn one kind into the other by itself.
@@ -1256,6 +1281,26 @@ fn steps(move: Move) -> Int {
 ## Warnings
 
 A program with warnings can run. They are shown only if there are no errors.
+
+### W0001: a value that nobody uses
+
+The code works out a value, and then nothing happens with it. Often a `return` or a result type is missing, or `==` should be `=`.
+
+```nawia
+fn main() {
+  var names = ["Maja", "Ada"]
+  names.sorted()
+  print(names.join(", "))
+}
+```
+
+```nawia
+fn main() {
+  var names = ["Maja", "Ada"]
+  names = names.sorted()
+  print(names.join(", "))
+}
+```
 
 ### W0005: an arm that can never run
 

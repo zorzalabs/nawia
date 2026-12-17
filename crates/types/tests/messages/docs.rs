@@ -2,7 +2,7 @@
 
 use nawia_types::CHECKER_CODES;
 
-use crate::codes;
+use crate::all_codes;
 
 fn nawia_blocks(text: &str) -> impl Iterator<Item = &str> {
     (text.split("```nawia\n").skip(1)).map(|block| block.split("```").next().unwrap_or(""))
@@ -19,12 +19,12 @@ fn error_docs() {
             .unwrap_or_else(|| panic!("{code} is missing in docs/ERRORS.md"));
         let entry = entry.split("\n### ").next().unwrap_or("");
         let mut examples = nawia_blocks(entry);
-        let wrong = codes(examples.next().expect(code));
+        let wrong = all_codes(examples.next().expect(code));
         assert!(
             !wrong.is_empty() && wrong.iter().all(|c| c == code),
             "{code}: {wrong:?}"
         );
-        assert_eq!(codes(examples.next().expect(code)), [""; 0], "{code}");
+        assert_eq!(all_codes(examples.next().expect(code)), [""; 0], "{code}");
     }
 }
 

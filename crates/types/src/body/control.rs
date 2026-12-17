@@ -33,7 +33,10 @@ impl Branches {
             let one = body.globals.one(&body.unknowns.fill(ty));
             self.want = Some(Want {
                 ty: ty.clone(),
-                why: Why::new(span, format!("the first branch gives {one}")),
+                why: Why {
+                    is_branch: true,
+                    ..Why::new(span, format!("the first branch gives {one}"))
+                },
             });
         }
     }

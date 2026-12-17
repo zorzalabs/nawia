@@ -23,6 +23,7 @@ pub const CHECKER_CODES: &[&str] = &[
     NOT_A_FUNCTION,
     TYPE_ARGUMENTS,
     FIELDS,
+    UNUSED_RESULT,
     MIXED_QUESTION,
     FIELD_OVER_FUNCTION,
     PRINT_FUNCTION,
@@ -38,6 +39,7 @@ pub const CHECKER_CODES: &[&str] = &[
     PATTERN_TYPE,
     PATTERN_COUNT,
     NAMES_IN_PATTERN,
+    UNUSED_VALUE,
     USELESS_ARM,
 ];
 
@@ -59,6 +61,7 @@ const WRONG_COUNT: &str = "E0306";
 const NOT_A_FUNCTION: &str = "E0307";
 const TYPE_ARGUMENTS: &str = "E0308";
 const FIELDS: &str = "E0309";
+const UNUSED_RESULT: &str = "E0310";
 const MIXED_QUESTION: &str = "E0311";
 const FIELD_OVER_FUNCTION: &str = "E0312";
 const PRINT_FUNCTION: &str = "E0313";
@@ -74,6 +77,7 @@ const MISSING_CASES: &str = "E0401";
 const PATTERN_TYPE: &str = "E0402";
 const PATTERN_COUNT: &str = "E0403";
 const NAMES_IN_PATTERN: &str = "E0404";
+const UNUSED_VALUE: &str = "W0001";
 const USELESS_ARM: &str = "W0005";
 
 /// `1 value`, `2 values`
@@ -955,4 +959,35 @@ pub(crate) fn useless_arm(span: Span, is_whole: bool, is_empty: bool) -> Diagnos
         ),
         false => warning,
     }
+}
+
+// Values that nobody uses.
+
+pub(crate) fn unused_result(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNUSED_RESULT,
+        "nobody looks at this Result",
+        span,
+        format!("this is {one}"),
+    )
+    .with_explanation("If it is an `Err`, the program would go on as if nothing had happened.")
+}
+
+pub(crate) fn unused_option(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNUSED_RESULT,
+        "nobody looks at this Option",
+        span,
+        format!("this is {one}"),
+    )
+    .with_explanation("If it is `None`, the program would go on as if nothing had happened.")
+}
+
+pub(crate) fn unused_value(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::warning(
+        UNUSED_VALUE,
+        "this value is never used",
+        span,
+        format!("this is {one}, and it goes nowhere"),
+    )
 }

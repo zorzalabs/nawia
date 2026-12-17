@@ -30,15 +30,31 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// What to look for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Options {
+    /// Whether to report values that nobody uses. A REPL prints them instead.
+    pub unused_values: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            unused_values: true,
+        }
+    }
+}
+
 /// Checks a program. `parsed` is the tree of `source`.
-pub fn check(source: &str, parsed: &Parsed) -> Checked {
+pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
     let mut reports = Reports::default();
     let globals = Globals::collect(source, parsed, &mut reports);
     let mut functions = Vec::new();
     for item in &parsed.program.items {
         if let ItemKind::Function(item) = &item.kind {
             let id = FunctionId(functions.len());
-            let (function, after) = Body::new(&globals, source, reports).function(id, item);
+            let (function, after) =
+                Body::new(&globals, source, options, reports).function(id, item);
             functions.push(function);
             reports = after;
         }

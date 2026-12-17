@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 
-use nawia_diagnostics::Diagnostic;
+use nawia_diagnostics::{Diagnostic, Severity};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Reports {
     pub list: Vec<Diagnostic>,
-    /// How many mistakes were found, also counting those that were joined.
+    /// How many errors were found, also counting those that were joined.
     pub count: usize,
     /// For each mistake that can show up in many places, its message.
     joined: HashMap<(&'static str, String), usize>,
@@ -15,7 +15,7 @@ pub(crate) struct Reports {
 
 impl Reports {
     pub fn add(&mut self, diagnostic: Diagnostic) {
-        self.count += 1;
+        self.count += usize::from(diagnostic.severity == Severity::Error);
         self.list.push(diagnostic);
     }
 
@@ -28,7 +28,7 @@ impl Reports {
             self.joined.insert(key, self.list.len());
             return self.add(diagnostic);
         };
-        self.count += 1;
+        self.count += usize::from(diagnostic.severity == Severity::Error);
         let first = &mut self.list[first];
         if first.main.span == diagnostic.main.span {
             return;

@@ -39,8 +39,11 @@ impl Body<'_> {
                 Some(Why {
                     span: Some(span),
                     text,
+                    ..
                 }) => error.with_label(*span, text.as_str()),
-                Some(Why { span: None, text }) => error.with_explanation(text.as_str()),
+                Some(Why {
+                    span: None, text, ..
+                }) => error.with_explanation(text.as_str()),
                 None => error,
             });
         }

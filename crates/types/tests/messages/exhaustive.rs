@@ -1,6 +1,6 @@
 //! Messages about what a `match` covers.
 
-use crate::{codes, diagnostics};
+use crate::{all_codes, codes, diagnostics};
 
 const TYPES: &str = "enum Json { Null, Bool(Bool), Number(Float), List(Array<Json>) }
 enum Tree { Leaf, Node(Option<Json>, Int) }
@@ -36,7 +36,7 @@ fn complete(ty: &str, arms: &[&str]) {
 
 #[track_caller]
 fn useless(ty: &str, arms: &[&str], number: usize) {
-    let found = codes(&cases(ty, arms));
+    let found = all_codes(&cases(ty, arms));
     assert_eq!(found, vec!["W0005"; number]);
 }
 

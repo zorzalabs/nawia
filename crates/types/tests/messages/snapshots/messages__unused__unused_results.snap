@@ -1,0 +1,107 @@
+---
+source: crates/types/tests/messages/unused.rs
+expression: "crate ::\nshow(&\n[&with(\"fn main() {\\n  save()\\n  find()\\n}\"),\n&with(\"fn f() -> Result<Bool, String> {\\n  save()\\n  Ok(true)\\n}\"),\n&with(\"fn f(stack: Array<Int>) {\\n  var s = stack\\n  s.pop()\\n}\"),\n&with(\"fn f(n: Int) {\\n  match n {\\n    0 => save(),\\n    _ => print(n),\\n  }\\n}\"),])"
+---
+error[E0310]: nobody looks at this Result
+
+  test.nwa:5:3
+
+  5 |   save()
+    |   ^^^^^^ this is a Result<Int, String>
+
+  If it is an `Err`, the program would go on as if nothing had happened.
+
+  help: use `match` to say what happens if it is an `Err`
+
+  help: if it really doesn't matter, say so
+
+  5 |   let _ = save()
+    |   ~~~~~~~~
+
+----------
+
+error[E0310]: nobody looks at this Option
+
+  test.nwa:6:3
+
+  4 | fn main() {
+    |    ---- `main` has no result type, so it returns nothing
+  5 |   save()
+  6 |   find()
+    |   ^^^^^^ this is an Option<Int>
+
+  If it is `None`, the program would go on as if nothing had happened.
+
+  help: if it really doesn't matter, say so
+
+  6 |   let _ = find()
+    |   ~~~~~~~~
+
+----------
+
+error[E0310]: nobody looks at this Result
+
+  test.nwa:5:3
+
+  5 |   save()
+    |   ^^^^^^ this is a Result<Int, String>
+
+  If it is an `Err`, the program would go on as if nothing had happened.
+
+  help: to return early if it is an `Err`, write `?`
+
+  5 |   let _ = save()?
+    |   ~~~~~~~~      ~
+
+  help: if it really doesn't matter, say so
+
+  5 |   let _ = save()
+    |   ~~~~~~~~
+
+----------
+
+error[E0310]: nobody looks at this Option
+
+  test.nwa:6:3
+
+  4 | fn f(stack: Array<Int>) {
+    |    - `f` has no result type, so it returns nothing
+  5 |   var s = stack
+  6 |   s.pop()
+    |   ^^^^^^^ this is an Option<Int>
+
+  If it is `None`, the program would go on as if nothing had happened.
+
+  help: if the function should return it, add the type
+
+  4 | fn f(stack: Array<Int>) -> Option<Int> {
+    |                        ~~~~~~~~~~~~~~~
+
+  help: if it really doesn't matter, say so
+
+  6 |   let _ = s.pop()
+    |   ~~~~~~~~
+
+----------
+
+error[E0310]: nobody looks at this Result
+
+  test.nwa:6:10
+
+  4 | fn f(n: Int) {
+    |    - `f` has no result type, so it returns nothing
+  5 |   match n {
+  6 |     0 => save(),
+    |          ^^^^^^ this is a Result<Int, String>
+
+  If it is an `Err`, the program would go on as if nothing had happened.
+
+  help: if the function should return it, add the type
+
+  4 | fn f(n: Int) -> Result<Int, String> {
+    |             ~~~~~~~~~~~~~~~~~~~~~~~
+
+  help: if it really doesn't matter, say so
+
+  6 |     0 => { let _ = save() },
+    |          ~~~~~~~~~~      ~~

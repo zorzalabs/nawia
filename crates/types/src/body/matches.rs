@@ -6,6 +6,7 @@ use nawia_diagnostics::{Diagnostic, Edit, Span};
 use nawia_syntax::ast::{self, Name, PatternKind};
 
 use super::control::Branches;
+use super::unused::Place;
 use super::{Body, Later, Variable, VariableKind, Want, Why};
 use crate::declarations::{Owner, VariantRef};
 use crate::exhaustive::{Example, Table};
@@ -52,7 +53,12 @@ impl Body<'_> {
                 scope.insert(name.text, id);
             }
             let guard = (arm.guard.as_ref()).map(|guard| self.condition(guard, "a `match` arm"));
-            let body = self.expr(&arm.body, branches.want.clone().as_ref());
+            let body = match branches.want.clone() {
+                Some(want) if want.drops_values(self) => {
+                    self.unused_value(&arm.body, Some(&want.why), Place::Arm)
+                }
+                want => self.expr(&arm.body, want.as_ref()),
+            };
             branches.add(self, &body.ty, body.span);
             self.scopes.pop();
             typed.push(Arm {

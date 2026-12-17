@@ -1,0 +1,140 @@
+---
+source: crates/types/tests/messages/unused.rs
+expression: "crate ::\nshow(&\n[&with(\"fn f() {\\n  count()\\n  print(1)\\n}\"), &with(\"fn f() {\\n  count()\\n}\"),\n&with(\"fn f(n: Int) {\\n  if n > 1 { n + 1 } else { 2 }\\n}\"),\n&with(\"fn fact(n: Int) -> Int {\\n  if n < 2 { 1 }\\n  n * fact(n - 1)\\n}\"),\n&with(\"fn main() {\\n  var x = 1\\n  x == 2\\n  print(x)\\n}\"),\n&with(\"fn f(xs: Array<Int>) {\\n  xs.map(fn(x) { print(x) })\\n  xs.sorted()\\n  print(xs)\\n}\"),\n&with(\"fn f() {\\n  count\\n  print(1)\\n}\"),\n&with(\"fn f(a: Int, b: Int) -> Int {\\n  let c = a\\n    - b\\n  c\\n}\"),\n&with(\"fn f(a: Int, b: Int) -> Int {\\n  a\\n  - b\\n}\"),])"
+---
+warning[W0001]: this value is never used
+
+  test.nwa:5:3
+
+  5 |   count()
+    |   ^^^^^^^ this is an Int, and it goes nowhere
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:3
+
+  4 | fn f() {
+    |    - `f` has no result type, so it returns nothing
+  5 |   count()
+    |   ^^^^^^^ this is an Int, and it goes nowhere
+
+  help: if the function should return it, add the type
+
+  4 | fn f() -> Int {
+    |       ~~~~~~~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:14
+
+  4 | fn f(n: Int) {
+    |    - `f` has no result type, so it returns nothing
+  5 |   if n > 1 { n + 1 } else { 2 }
+    |              ^^^^^          - this is an Int, and it goes nowhere
+
+  help: if the function should return it, add the type
+
+  4 | fn f(n: Int) -> Int {
+    |             ~~~~~~~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:14
+
+  5 |   if n < 2 { 1 }
+    |              ^ this is an Int, and it goes nowhere
+
+  help: to end the function with this value, write `return`
+
+  5 |   if n < 2 { return 1 }
+    |              ~~~~~~~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:6:3
+
+  6 |   x == 2
+    |   ^^^^^^ this is a Bool, and it goes nowhere
+
+  help: `==` compares two values. To change the variable, write `=`
+
+  6 |   x = 2
+    |     ~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:3
+
+  5 |   xs.map(fn(x) { print(x) })
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^ this is an Array<Unit>, and it goes nowhere
+
+  help: to only do something with each item, use `each`
+
+  5 |   xs.each(fn(x) { print(x) })
+    |      ~~~~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:6:3
+
+  6 |   xs.sorted()
+    |   ^^^^^^^^^^^ this is an Array<Int>, and it goes nowhere
+
+  help: `sorted` doesn't change `xs`. It gives a new value, so do something
+  with that
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:3
+
+  5 |   count
+    |   ^^^^^ this is a function `fn() -> Int`, and it goes nowhere
+
+  help: to call it, add `()`
+
+  5 |   count()
+    |        ~~
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:6:5
+
+  6 |     - b
+    |     ^^^ this is an Int, and it goes nowhere
+
+  A line that starts with `-` is always a new statement. It doesn't continue
+  the line before it.
+
+  help: to continue the line, put the `-` at its end
+
+----------
+
+warning[W0001]: this value is never used
+
+  test.nwa:5:3
+
+  5 |   a
+    |   ^ this is an Int, and it goes nowhere
+  6 |   - b
+    |   - this line starts a new statement
+
+  A line that starts with `-` is always a new statement. It doesn't continue
+  the line before it.
+
+  help: to continue the line, put the `-` at its end

@@ -30,16 +30,17 @@ mod methods;
 mod operators;
 mod question;
 mod structs;
+mod unused;
 mod values;
 mod variants;
 
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 use nawia_syntax::parse;
-use nawia_types::check;
+use nawia_types::{Options, check};
 
 /// Everything that is wrong with a program.
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
-    check(source, &parse(source)).diagnostics
+    check(source, &parse(source), Options::default()).diagnostics
 }
 
 /// Renders everything that is wrong with each source.
@@ -60,6 +61,13 @@ fn show(sources: &[&str]) -> String {
 }
 
 /// The codes of everything that is wrong with a program.
-fn codes(source: &str) -> Vec<&'static str> {
+fn all_codes(source: &str) -> Vec<&'static str> {
     diagnostics(source).iter().map(|d| d.code).collect()
+}
+
+/// The codes of all errors in a program.
+fn codes(source: &str) -> Vec<&'static str> {
+    let mut codes = all_codes(source);
+    codes.retain(|code| code.starts_with('E'));
+    codes
 }
