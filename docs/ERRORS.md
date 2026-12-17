@@ -2,7 +2,7 @@
 
 Every message of the compiler has a code, such as `E0001`. This page has an entry for each one: what it means, an example, and a way to fix it.
 
-The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, and `E04xx` about patterns. Warnings start with `W`.
+The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, `E04xx` about patterns, and `E05xx` about compiling to WebAssembly. Warnings start with `W`.
 
 When the same habit from another language shows up many times in a file, such as semicolons, it is reported once. The message marks the first few places, and the fix covers all of them.
 
@@ -1336,6 +1336,32 @@ fn steps(move: Move) -> Int {
   match move {
     Left(n) | Right(n) => n,
     Stop => 0,
+  }
+}
+```
+
+## Compiling to WebAssembly
+
+Only `nawia build` gives these messages. The program itself is fine.
+
+### E0501: something that can't be compiled yet
+
+`nawia build` is new, and parts of the language are still missing. For now it knows `Int`, `Float` and `Bool`, functions, `if` and loops. There is one message for each kind of thing that is missing, with the places where the program uses it.
+
+```nawia
+fn main() {
+  for n in [1, 2, 3] {
+    print(n * n)
+  }
+}
+```
+
+Use `nawia run`, which can run every program. Or do without it for now:
+
+```nawia
+fn main() {
+  for n in 1..=3 {
+    print(n * n)
   }
 }
 ```

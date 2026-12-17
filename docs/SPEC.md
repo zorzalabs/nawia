@@ -523,7 +523,7 @@ panic: this addition is too big for an Int
 | the program has compile errors | 2 |
 | panic | 101 |
 
-How deep calls can nest depends on the machine, and is the only behaviour that may differ between ways of running a program.
+How deep calls can nest depends on the machine, and is the only behaviour that may differ between ways of running a program. In a compiled program, the WebAssembly engine notices calls that are nested too deeply, and stops the program with a message and an exit code of its own.
 
 ## 10. Grammar
 

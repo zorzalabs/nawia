@@ -22,7 +22,10 @@ pub const OUTPUT: u32 = 1;
 /// The number of standard error.
 pub const ERRORS: u32 = 2;
 
-/// WASI calls it `pipe`: nobody reads the output any more.
+/// WASI calls it `pipe`: nobody reads the output any more. Node says this, but
+/// wasmtime 51 gives the same code for this and for a full disk. Then the
+/// program says that it couldn't write, because lost output is worse than a
+/// message too many.
 const CLOSED: u32 = 64;
 
 /// The exit code if the output can't be written, as for `nawia run`.
