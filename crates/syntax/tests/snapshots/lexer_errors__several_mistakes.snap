@@ -1,0 +1,112 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"fn main() {\\n  let a = 'x';\\n  let b = 1. + .5;\\n  print(\\\"a is {a\\\");\\n  print(\\\"b is \\\\b);\\n}\\n\",])"
+---
+error[E0002]: strings need plain double quotes
+
+  test.nwa:2:11
+
+  2 |   let a = 'x';
+    |           ^ this is a single quote
+
+  help: use `"` on both sides
+
+  2 |   let a = "x";
+    |           ~ ~
+
+----------
+
+error[E0011]: Nawia doesn't use semicolons
+
+  test.nwa:2:14
+
+  2 |   let a = 'x';
+    |              ^ not needed
+
+  A statement ends where its line ends.
+  There are 3 more like this in the file.
+
+  help: leave it out, and put each statement on its own line
+
+  2 |   let a = 'x'
+  3 |   let b = 1. + .5
+  4 |   print("a is {a")
+  ...
+
+----------
+
+error[E0006]: a digit has to follow the decimal point
+
+  test.nwa:3:12
+
+  3 |   let b = 1. + .5;
+    |            ^ nothing comes after it
+
+  help: add a zero
+
+  3 |   let b = 1.0 + .5;
+    |             ~
+
+----------
+
+error[E0006]: a digit has to come before the decimal point
+
+  test.nwa:3:16
+
+  3 |   let b = 1. + .5;
+    |                ^ nothing comes before it
+
+  help: add a zero
+
+  3 |   let b = 1. + 0.5;
+    |                ~
+
+----------
+
+error[E0003]: this `{` in a string is never closed
+
+  test.nwa:4:15
+
+  4 |   print("a is {a");
+    |               ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: close it after the code
+
+  4 |   print("a is {a}");
+    |                 ~
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:5:9
+
+  5 |   print("b is \b);
+    |         ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  5 |   print("b is \b");
+    |                 ~
+
+----------
+
+error[E0004]: Nawia doesn't know the escape `\b`
+
+  test.nwa:5:15
+
+  5 |   print("b is \b);
+    |               ^^ a `\` gives the next character a special meaning
+
+  These exist: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`.
+
+  help: for a plain backslash, write two
+
+  5 |   print("b is \\b);
+    |               ~

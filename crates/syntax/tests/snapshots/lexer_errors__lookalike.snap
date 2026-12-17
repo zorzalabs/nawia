@@ -1,0 +1,100 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let x = a – b\\n\", \"let ok = a ≤ b\\n\",\n\"let\\u{a0}x = 1\\nlet\\u{a0}y = 2\\n\", \"let x\\u{200b} = 1\\n\", \"print（1）\\n\",])"
+---
+error[E0009]: this looks like `-`, but it's a different character
+
+  test.nwa:1:11
+
+  1 | let x = a – b
+    |           ^ this is `–`, U+2013
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+
+  help: use the plain `-`
+
+  1 | let x = a - b
+    |           ~
+
+----------
+
+error[E0009]: Nawia writes `≤` as `<=`
+
+  test.nwa:1:12
+
+  1 | let ok = a ≤ b
+    |            ^ this character has no meaning here
+
+  help: write `<=`
+
+  1 | let ok = a <= b
+    |            ~~
+
+----------
+
+error[E0009]: this space is not a normal one
+
+  test.nwa:1:4
+
+  1 | let x = 1
+    |    ^ this is U+00A0
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+  There is 1 more like this in the file.
+
+  help: replace it with a normal space
+
+  1 | let x = 1
+  2 | let y = 2
+
+----------
+
+error[E0009]: there is an invisible character here
+
+  test.nwa:1:6
+
+  1 | let x� = 1
+    |      ^ this is U+200B
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+
+  help: remove it
+
+  1 | let x = 1
+
+----------
+
+error[E0009]: this looks like `(`, but it's a different character
+
+  test.nwa:1:6
+
+  1 | print（1）
+    |      ^^ this is `（`, U+FF08
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+
+  help: use the plain `(`
+
+  1 | print(1）
+    |      ~
+
+----------
+
+error[E0009]: this looks like `)`, but it's a different character
+
+  test.nwa:1:8
+
+  1 | print（1）
+    |         ^^ this is `）`, U+FF09
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+
+  help: use the plain `)`
+
+  1 | print（1)
+    |         ~

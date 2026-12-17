@@ -33,3 +33,59 @@ fn unknown_command_fails_and_points_to_help() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("`dance`") && err.contains("nawia --help"));
 }
+
+/// Writes a file to a folder of its own, so that tests don't get in each
+/// other's way.
+fn file(name: &str, content: &[u8]) -> String {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&folder).expect("the folder should be created");
+    let path = folder.join("test.nwa");
+    std::fs::write(&path, content).expect("the file should be written");
+    path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn debug_tokens_lists_tokens() {
+    let out = nawia(&["debug", "tokens", &file("good", b"let x = 1\nx\n")]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    let expected = "     1:1   Let                  let
+     1:5   Lower                x
+     1:7   Equal                =
+     1:9   Int(1)               1
+     2:1 \u{21b5} Lower                x
+     3:1 \u{21b5} Eof
+";
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
+}
+
+#[test]
+fn debug_tokens_reports_mistakes_without_colour() {
+    let out = nawia(&[
+        "debug",
+        "tokens",
+        &file("bad", b"let x = 1;\nlet y = 2 @\n"),
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("Let"));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("error[E0011]") && err.contains("\n\nerror[E0008]"),
+        "{err}"
+    );
+    assert!(!err.contains('\x1b'), "colours are only for terminals");
+}
+
+#[test]
+fn files_that_cannot_be_read() {
+    let out = nawia(&["debug", "tokens", "no/such/file.nwa"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("there is no file"));
+
+    let out = nawia(&["debug", "tokens", &file("latin1", b"a\n\xff")]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("UTF-8 text file. The first problem is on line 2")
+    );
+}

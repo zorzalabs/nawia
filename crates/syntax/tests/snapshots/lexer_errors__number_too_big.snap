@@ -1,0 +1,36 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let x = 99999999999999999999\\n\", \"let x = 0xffff_ffff_ffff_ffff\\n\",\n\"let x = 1e999\\n\",])"
+---
+error[E0007]: this number is too big for an Int
+
+  test.nwa:1:9
+
+  1 | let x = 99999999999999999999
+    |         ^^^^^^^^^^^^^^^^^^^^ it doesn't fit
+
+  An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.
+
+  help: if it doesn't have to be exact, add `.0` to make it a Float
+
+----------
+
+error[E0007]: this number is too big for an Int
+
+  test.nwa:1:9
+
+  1 | let x = 0xffff_ffff_ffff_ffff
+    |         ^^^^^^^^^^^^^^^^^^^^^ it doesn't fit
+
+  An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.
+
+----------
+
+error[E0007]: this number is too big for a Float
+
+  test.nwa:1:9
+
+  1 | let x = 1e999
+    |         ^^^^^ it doesn't fit
+
+  The biggest Float is about 1.8e308.

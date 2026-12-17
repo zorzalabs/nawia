@@ -1,6 +1,12 @@
 //! The `nawia` command.
 
+mod debug;
+
+use std::ffi::OsString;
+use std::io::IsTerminal;
 use std::process::ExitCode;
+
+use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 
 const HELP: &str = "\
 Nawia. Where your bugs go to die.
@@ -15,19 +21,65 @@ Nawia is at an early stage. Running and checking programs comes next.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
-const USAGE_ERROR: u8 = 2;
+const FAILURE: u8 = 2;
 
 fn main() -> ExitCode {
-    let first = std::env::args_os().nth(1);
-    match first.as_ref().map(|arg| arg.to_string_lossy()).as_deref() {
-        None | Some("-h" | "--help") => print!("{HELP}"),
-        Some("-V" | "--version") => println!("nawia {}", env!("CARGO_PKG_VERSION")),
-        Some(other) => {
-            eprintln!(
-                "error: nawia doesn't know `{other}`\n\nhelp: run `nawia --help` to see what it can do"
-            );
-            return ExitCode::from(USAGE_ERROR);
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let words: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
+    let words: Vec<&str> = words.iter().map(|word| word.as_ref()).collect();
+    match words[..] {
+        [] | ["-h" | "--help", ..] => print!("{HELP}"),
+        ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
+        // For working on the compiler, so the help doesn't mention it.
+        ["debug", ..] => return debug::run(&args[1..]),
+        [other, ..] => {
+            return fail(&format!(
+                "nawia doesn't know `{other}`\n\nhelp: run `nawia --help` to see what it can do"
+            ));
         }
     }
     ExitCode::SUCCESS
+}
+
+/// Reports a problem that has nothing to do with a place in the source.
+fn fail(message: &str) -> ExitCode {
+    eprintln!("error: {message}");
+    ExitCode::from(FAILURE)
+}
+
+/// Reads a source file, or says in plain words why that didn't work.
+fn read_source(path: &OsString) -> Result<SourceFile, String> {
+    use std::io::ErrorKind;
+    let name = path.to_string_lossy();
+    let bytes = std::fs::read(path).map_err(|error| match error.kind() {
+        ErrorKind::NotFound => format!("there is no file `{name}`"),
+        ErrorKind::IsADirectory => format!("`{name}` is a folder and not a file"),
+        ErrorKind::PermissionDenied => format!("no permission to read `{name}`"),
+        _ => format!("can't read `{name}`: {error}"),
+    })?;
+    let text = String::from_utf8(bytes).map_err(|error| {
+        let good = error.utf8_error().valid_up_to();
+        let line = error.as_bytes()[..good]
+            .iter()
+            .filter(|&&b| b == b'\n')
+            .count()
+            + 1;
+        format!(
+            "`{name}` is not a UTF-8 text file. The first problem is on line {line}\n\n\
+             help: if it is a text file, save it again with the encoding UTF-8"
+        )
+    })?;
+    Ok(SourceFile::new(name, text))
+}
+
+/// Prints messages to standard error, with an empty line between them.
+fn show(file: &SourceFile, diagnostics: &[Diagnostic]) {
+    // https://no-color.org: any value that isn't empty turns colours off.
+    let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+    let color = match std::io::stderr().is_terminal() && !no_color {
+        true => Color::On,
+        false => Color::Off,
+    };
+    let messages: Vec<String> = diagnostics.iter().map(|d| render(file, d, color)).collect();
+    eprint!("{}", messages.join("\n"));
 }

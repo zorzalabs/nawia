@@ -1,0 +1,112 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let x = @name\\n\", \"let x = a & b\\n\", \"show(&x)\\n\", \"let x = 2 ^ 8\\n\",\n\"let x = $name\\n\", \"let x = `name`\\n\", \"let x = don't\\n\", \"let x = \\0\\n\",\n\"let x = 👩‍🚀\\n\", \"let x = @@@@@@@@@@@@@@\\n\",])"
+---
+error[E0008]: Nawia doesn't use the character `@`
+
+  test.nwa:1:9
+
+  1 | let x = @name
+    |         ^ this has no meaning outside of strings and comments
+
+----------
+
+error[E0008]: Nawia doesn't use the character `&`
+
+  test.nwa:1:11
+
+  1 | let x = a & b
+    |           ^ this has no meaning outside of strings and comments
+
+  help: for "and", write `&&`
+
+  1 | let x = a && b
+    |           ~~
+
+----------
+
+error[E0008]: Nawia doesn't use the character `&`
+
+  test.nwa:1:6
+
+  1 | show(&x)
+    |      ^ this has no meaning outside of strings and comments
+
+  Nawia has no references. Passing a value never copies its contents.
+
+  help: leave it out
+
+  1 | show(x)
+
+----------
+
+error[E0008]: Nawia doesn't use the character `^`
+
+  test.nwa:1:11
+
+  1 | let x = 2 ^ 8
+    |           ^ this has no meaning outside of strings and comments
+
+  help: for powers, use `pow`, as in `2.pow(8)`
+
+----------
+
+error[E0008]: Nawia doesn't use the character `$`
+
+  test.nwa:1:9
+
+  1 | let x = $name
+    |         ^ this has no meaning outside of strings and comments
+
+  help: to put a value into a string, write `"hello {name}"`
+
+----------
+
+error[E0008]: Nawia doesn't use backticks
+
+  test.nwa:1:9
+
+  1 | let x = `name`
+    |         ^ this has no meaning outside of strings and comments
+
+  There is 1 more like this in the file.
+
+  help: strings go between double quotes, as in `"hello"`
+
+----------
+
+error[E0008]: Nawia doesn't use the character `'`
+
+  test.nwa:1:12
+
+  1 | let x = don't
+    |            ^ this has no meaning outside of strings and comments
+
+  help: strings go between double quotes, as in `"hello"`
+
+----------
+
+error[E0008]: Nawia doesn't use the character U+0000
+
+  test.nwa:1:9
+
+  1 | let x = ␀
+    |         ^ this has no meaning outside of strings and comments
+
+----------
+
+error[E0008]: Nawia doesn't use `👩‍🚀`
+
+  test.nwa:1:9
+
+  1 | let x = 👩‍🚀
+    |         ^^ this has no meaning outside of strings and comments
+
+----------
+
+error[E0008]: Nawia doesn't use the characters `@@@@@@@@@@...`
+
+  test.nwa:1:9
+
+  1 | let x = @@@@@@@@@@@@@@
+    |         ^^^^^^^^^^^^^^ this has no meaning outside of strings and comments

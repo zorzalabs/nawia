@@ -75,7 +75,7 @@ Rules for the messages:
 - **Suggest only when fairly sure.** Names are compared by edit distance, and only names that would work in that place are candidates.
 - **Never blame the reader**, and avoid compiler jargon.
 
-The exact edits also drive quick fixes in editors. The browser and the editor get the same data as JSON. Every message has a snapshot test, so wording changes show up in review.
+The exact edits also drive quick fixes in editors. The browser and the editor get the same data as JSON. Every message has a snapshot test, so wording changes show up in review, and every code has an entry in [ERRORS.md](ERRORS.md).
 
 We write our own renderer, although crates like `ariadne` and `miette` exist. The layout is our main feature, and we want full control over it.
 
@@ -94,8 +94,13 @@ Spans are byte offsets into the UTF-8 source. Lines and columns are worked out o
 | code | `}` | pop, back to the string or the block around it |
 | string | `{` | push code |
 | string | `"` | pop |
+| string, or code inside one | end of the line | report it, and pop everything up to the outermost string |
 
 Each token records whether a newline came before it. The lexer doesn't decide what newlines mean, because that depends on context, which the parser knows. Comments are kept on the side for the formatter and for documentation.
+
+After a mistake the lexer repairs the tokens, so that the parser doesn't complain about the same thing again. Strings end on their line, so a missing quote or brace is noticed at the end of the line. Then the lexer looks for the likely place: in `print("hello)` the quote belongs before the `)`, and in `"hi {name"` the brace belongs before the quote. It goes back there and reads on. A lookalike such as `–` is read as the character that was meant. A semicolon counts as a newline.
+
+A habit from another language, such as semicolons, would give an error on every line. It is reported once, at the first place, with a fix for the whole file.
 
 **The parser** is recursive descent, with Pratt parsing for expressions. Each operator has a binding power from the table in SPEC §5. Hand written parsers give the best errors, because at every point the code knows what it was trying to read.
 

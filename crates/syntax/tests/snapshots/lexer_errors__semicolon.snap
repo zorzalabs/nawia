@@ -1,0 +1,51 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(& [\"let a = 1;\\n\", \"  let a = 1; let b = 2\\n\", \"a;\\nb;\\nc;\\nd;\\ne;\\n\",])"
+---
+error[E0011]: Nawia doesn't use semicolons
+
+  test.nwa:1:10
+
+  1 | let a = 1;
+    |          ^ not needed
+
+  A statement ends where its line ends.
+
+  help: leave it out, and put each statement on its own line
+
+  1 | let a = 1
+
+----------
+
+error[E0011]: Nawia doesn't use semicolons
+
+  test.nwa:1:12
+
+  1 |   let a = 1; let b = 2
+    |            ^ not needed
+
+  A statement ends where its line ends.
+
+  help: leave it out, and put each statement on its own line
+
+  1 |   let a = 1
+  2 |   let b = 2
+
+----------
+
+error[E0011]: Nawia doesn't use semicolons
+
+  test.nwa:1:2
+
+  1 | a;
+    |  ^ not needed
+
+  A statement ends where its line ends.
+  There are 4 more like this in the file.
+
+  help: leave it out, and put each statement on its own line
+
+  1 | a
+  2 | b
+  3 | c
+  ...

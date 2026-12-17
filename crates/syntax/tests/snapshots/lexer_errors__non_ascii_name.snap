@@ -1,0 +1,52 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let żółw = 1\\nprint(żółw)\\nprint(żółw + 1)\\n\", \"let имя = 1\\n\",\n\"let n\\u{430}me = 1\\n\",])"
+---
+error[E0010]: names can only use the letters a to z
+
+  test.nwa:1:5
+
+  1 | let żółw = 1
+    |     ^^^ `żół` can't be in a name
+
+  Capital letters, digits and `_` are fine too. Strings and comments can hold
+  any text.
+  There are 2 more like this in the file.
+
+  help: write it as `zolw`
+
+  1 | let zolw = 1
+    |     ~~~~
+  2 | print(zolw)
+    |       ~~~~
+  3 | print(zolw + 1)
+    |       ~~~~
+
+----------
+
+error[E0010]: names can only use the letters a to z
+
+  test.nwa:1:5
+
+  1 | let имя = 1
+    |     ^^^ `имя` can't be in a name
+
+  Capital letters, digits and `_` are fine too. Strings and comments can hold
+  any text.
+
+----------
+
+error[E0010]: names can only use the letters a to z
+
+  test.nwa:1:6
+
+  1 | let nаme = 1
+    |      ^ this `а` is from another alphabet
+
+  Capital letters, digits and `_` are fine too. Strings and comments can hold
+  any text.
+
+  help: write it as `name`
+
+  1 | let name = 1
+    |     ~~~~

@@ -1,0 +1,65 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"fn main() {\\n  print(\\\"hello {name\\\")\\n}\\n\", \"print(\\\"a set: {\\\")\\n\",\n\"let s = \\\"hello {name\\n\", \"let s = \\\"{names.join(\\\", )}\\\"\\n\",])"
+---
+error[E0003]: this `{` in a string is never closed
+
+  test.nwa:2:16
+
+  2 |   print("hello {name")
+    |                ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: close it after the code
+
+  2 |   print("hello {name}")
+    |                     ~
+
+----------
+
+error[E0003]: this `{` in a string is never closed
+
+  test.nwa:1:15
+
+  1 | print("a set: {")
+    |               ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: if you want a plain brace in the text, write `\{`
+
+  1 | print("a set: \{")
+    |               ~~
+
+----------
+
+error[E0003]: this `{` in a string is never closed
+
+  test.nwa:1:16
+
+  1 | let s = "hello {name
+    |                ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: add a `}` after the code, or write `\{` if you want a plain brace in
+  the text
+
+----------
+
+error[E0003]: this `{` in a string is never closed
+
+  test.nwa:1:10
+
+  1 | let s = "{names.join(", )}"
+    |          ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: add a `}` after the code, or write `\{` if you want a plain brace in
+  the text

@@ -1,0 +1,97 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"fn main() {\\n  print(\\\"hello)\\n}\\n\", \"let name = \\\"Ada\\nlet age = 36\\n\",\n\"if name == \\\"Ada {\\n  greet()\\n}\\n\", \"print(\\\"hello”)\\n\",\n\"let s = hello\\\"\\n\", \"let path = \\\"C:\\\\\",])"
+---
+error[E0001]: this string never ends
+
+  test.nwa:2:9
+
+  2 |   print("hello)
+    |         ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  2 |   print("hello")
+    |               ~
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:1:12
+
+  1 | let name = "Ada
+    |            ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  1 | let name = "Ada"
+    |                ~
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:1:12
+
+  1 | if name == "Ada {
+    |            ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  1 | if name == "Ada" {
+    |                ~
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:1:7
+
+  1 | print("hello”)
+    |       ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: a curly quote can't end this string, so use a plain one
+
+  1 | print("hello")
+    |             ~
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:1:14
+
+  1 | let s = hello"
+    |              ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add a `"` where the text should end
+
+----------
+
+error[E0001]: this string never ends
+
+  test.nwa:1:12
+
+  1 | let path = "C:\
+    |            ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add a `"` where the text should end

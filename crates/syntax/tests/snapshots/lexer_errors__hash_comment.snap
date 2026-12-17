@@ -1,0 +1,15 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(& [\"# Adds two numbers\\nfn add() {}\\n\",])"
+---
+error[E0013]: comments start with `//`
+
+  test.nwa:1:1
+
+  1 | # Adds two numbers
+    | ^ this doesn't start a comment in Nawia
+
+  help: write `//` instead
+
+  1 | // Adds two numbers
+    | ~~

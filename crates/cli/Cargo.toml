@@ -8,3 +8,7 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
+nawia-syntax = { version = "0.1.0", path = "../syntax" }

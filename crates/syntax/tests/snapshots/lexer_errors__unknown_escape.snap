@@ -1,0 +1,48 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let path = \\\"C:\\\\docs\\\"\\n\", \"let s = \\\"it\\\\'s\\\"\\n\", \"let s = \\\"\\\\x41\\\"\\n\",])"
+---
+error[E0004]: Nawia doesn't know the escape `\d`
+
+  test.nwa:1:15
+
+  1 | let path = "C:\docs"
+    |               ^^ a `\` gives the next character a special meaning
+
+  These exist: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`.
+
+  help: for a plain backslash, write two
+
+  1 | let path = "C:\\docs"
+    |               ~
+
+----------
+
+error[E0004]: Nawia doesn't know the escape `\'`
+
+  test.nwa:1:12
+
+  1 | let s = "it\'s"
+    |            ^^ a `\` gives the next character a special meaning
+
+  These exist: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`.
+
+  help: this character doesn't need a backslash
+
+  1 | let s = "it's"
+
+----------
+
+error[E0004]: Nawia doesn't know the escape `\x41`
+
+  test.nwa:1:10
+
+  1 | let s = "\x41"
+    |          ^^^^ a `\` gives the next character a special meaning
+
+  These exist: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`.
+
+  help: write the character's number as `\u{41}`
+
+  1 | let s = "\u{41}"
+    |          ~~~~~~

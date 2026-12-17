@@ -49,6 +49,7 @@ In Slavic folklore, Nawia (say "NAH-vya") is the land of the dead: the underworl
 
 - [The language](docs/SPEC.md)
 - [How the compiler works](docs/DESIGN.md)
+- [All error codes](docs/ERRORS.md)
 
 ## Building
 

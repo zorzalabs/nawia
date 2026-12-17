@@ -1,0 +1,64 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let name = 'Ada'\\n\", \"let name = 'say \\\"hi\\\"'\\n\",\n\"let name = “Ada”\\nlet city = “London”\\n\", \"let name = “Ada\\\"\\n\",])"
+---
+error[E0002]: strings need plain double quotes
+
+  test.nwa:1:12
+
+  1 | let name = 'Ada'
+    |            ^ this is a single quote
+
+  help: use `"` on both sides
+
+  1 | let name = "Ada"
+    |            ~   ~
+
+----------
+
+error[E0002]: strings need plain double quotes
+
+  test.nwa:1:12
+
+  1 | let name = 'say "hi"'
+    |            ^ this is a single quote
+
+  help: use `"` on both sides
+
+  1 | let name = "say \"hi\""
+    |            ~    ~   ~ ~
+
+----------
+
+error[E0002]: strings need plain double quotes
+
+  test.nwa:1:12
+
+  1 | let name = “Ada”
+    |            ^ this is a curly quote
+
+  Web pages and text editors often turn plain quotes into curly ones.
+  There is 1 more like this in the file.
+
+  help: use `"` on both sides
+
+  1 | let name = "Ada"
+    |            ~   ~
+  2 | let city = "London"
+    |            ~      ~
+
+----------
+
+error[E0002]: strings need plain double quotes
+
+  test.nwa:1:12
+
+  1 | let name = “Ada"
+    |            ^ this is a curly quote
+
+  Web pages and text editors often turn plain quotes into curly ones.
+
+  help: use `"` on both sides
+
+  1 | let name = "Ada"
+    |            ~

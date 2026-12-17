@@ -1,0 +1,154 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let x = 2nd\\n\", \"let x = 1.5e + 1\\n\", \"let x = 1.2.3\\n\", \"let x = 1.\\n\",\n\"let x = .5\\n\", \"let x = 1__000_\\n\", \"let x = 0x\\n\", \"let x = 0b102\\n\",\n\"let x = 0xfg\\n\", \"let x = 0o755\\n\", \"let x = 0o78\\n\", \"let x = 0o\\n\",\n\"let x = 0XFF\\n\",])"
+---
+error[E0006]: `2nd` is not a number
+
+  test.nwa:1:10
+
+  1 | let x = 2nd
+    |          ^^ this can't follow a number
+
+  help: if this is a name, start it with a letter. To multiply, write `2 * nd`
+
+----------
+
+error[E0006]: there is no number after the `e`
+
+  test.nwa:1:12
+
+  1 | let x = 1.5e + 1
+    |            ^ a number has to follow
+
+  In a number, `e` means "times ten to the power of": `2e3` is 2000.0.
+
+----------
+
+error[E0006]: a number can't have two decimal points
+
+  test.nwa:1:12
+
+  1 | let x = 1.2.3
+    |            ^ this is the second one
+
+  help: if this is text, such as a version number, put it in quotes
+
+----------
+
+error[E0006]: a digit has to follow the decimal point
+
+  test.nwa:1:10
+
+  1 | let x = 1.
+    |          ^ nothing comes after it
+
+  help: add a zero
+
+  1 | let x = 1.0
+    |           ~
+
+----------
+
+error[E0006]: a digit has to come before the decimal point
+
+  test.nwa:1:9
+
+  1 | let x = .5
+    |         ^ nothing comes before it
+
+  help: add a zero
+
+  1 | let x = 0.5
+    |         ~
+
+----------
+
+error[E0006]: an `_` in a number has to be between two digits
+
+  test.nwa:1:10
+
+  1 | let x = 1__000_
+    |          ^ this one isn't
+
+  help: leave it out
+
+  1 | let x = 1000
+
+----------
+
+error[E0006]: this number has no digits
+
+  test.nwa:1:9
+
+  1 | let x = 0x
+    |         ^^ this starts a hex number
+
+  help: put digits after it, as in `0xff`
+
+----------
+
+error[E0006]: `0b102` is not a binary number
+
+  test.nwa:1:13
+
+  1 | let x = 0b102
+    |             ^ `2` is not a binary digit
+
+  Binary numbers use only the digits 0 and 1.
+
+----------
+
+error[E0006]: `0xfg` is not a hex number
+
+  test.nwa:1:12
+
+  1 | let x = 0xfg
+    |            ^ `g` is not a hex digit
+
+  Hex numbers use the digits 0 to 9 and the letters a to f.
+
+----------
+
+error[E0006]: Nawia has no octal numbers
+
+  test.nwa:1:9
+
+  1 | let x = 0o755
+    |         ^^^^^ this is an octal number
+
+  help: write it as a decimal number
+
+  1 | let x = 493
+    |         ~~~
+
+----------
+
+error[E0006]: Nawia has no octal numbers
+
+  test.nwa:1:9
+
+  1 | let x = 0o78
+    |         ^^^^ this is an octal number
+
+----------
+
+error[E0006]: Nawia has no octal numbers
+
+  test.nwa:1:9
+
+  1 | let x = 0o
+    |         ^^ this is an octal number
+
+----------
+
+error[E0006]: the `X` in this number has to be lowercase
+
+  test.nwa:1:10
+
+  1 | let x = 0XFF
+    |          ^ this is uppercase
+
+  help: write `x`
+
+  1 | let x = 0xFF
+    |          ~

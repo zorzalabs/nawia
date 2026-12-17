@@ -1,0 +1,83 @@
+---
+source: crates/syntax/tests/lexer_errors.rs
+expression: "show(&\n[\"let s = \\\"\\\\u0041\\\"\\n\", \"let s = \\\"\\\\u{}\\\"\\n\", \"let s = \\\"\\\\u{skull}\\\"\\n\",\n\"let s = \\\"\\\\u{1F480\\\"\\n\", \"let s = \\\"\\\\u{110000}\\\"\\n\",\n\"let s = \\\"\\\\u{D83D}\\\"\\n\",])"
+---
+error[E0005]: `\u0041` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u0041"
+    |          ^^^^^^ the number has to be in braces
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+  help: put braces around the number
+
+  1 | let s = "\u{0041}"
+    |            ~~~~~~
+
+----------
+
+error[E0005]: `\u{}` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u{}"
+    |          ^^^^ the number is missing
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+----------
+
+error[E0005]: `\u{skull}` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u{skull}"
+    |          ^^^^^^^^^ this is not a hex number
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+----------
+
+error[E0005]: `\u{1F480` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u{1F480"
+    |          ^^^^^^^^ the `}` is missing
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+  help: close the brace
+
+  1 | let s = "\u{1F480}"
+    |                  ~
+
+----------
+
+error[E0005]: `\u{110000}` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u{110000}"
+    |          ^^^^^^^^^^ no character has this number
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+----------
+
+error[E0005]: `\u{D83D}` doesn't stand for a character
+
+  test.nwa:1:10
+
+  1 | let s = "\u{D83D}"
+    |          ^^^^^^^^ no character has this number
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.

@@ -44,15 +44,15 @@ fn main() {
 
 A program is one UTF-8 file with the extension `.nwa`. There are no modules in version 1.
 
-**Comments** start with `//` and run to the end of the line. `///` before a declaration is its documentation, which editors show on hover. There are no block comments.
+**Comments** start with `//` and run to the end of the line. `///` before a declaration is its documentation, which editors show on hover. Four or more slashes are an ordinary comment. There are no block comments.
 
 **Names.** Values (variables, functions, fields) start with a lowercase letter or `_`. Types and enum variants start with an uppercase letter. This is a rule, not a style tip. It lets the compiler see that a misspelled variant in a `match` is a mistake and not a new variable that matches everything. Names use ASCII letters, digits and `_`. Strings and comments can hold any Unicode.
 
 **Keywords:** `break` `continue` `else` `enum` `false` `fn` `for` `if` `in` `let` `match` `return` `struct` `true` `var` `while`
 
-**Numbers.** `42`, `1_000_000`, `0xff`, `0b1010` are `Int`. `3.14`, `1.0`, `2.5e-3`, `1e9` are `Float`. A decimal point needs a digit on both sides, so `0..10` is always a range.
+**Numbers.** `42`, `1_000_000`, `0xff`, `0b1010` are `Int`. `3.14`, `1.0`, `2.5e-3`, `1e9` are `Float`. A decimal point needs a digit on both sides, so `0..10` is always a range. An `_` has to stand between two digits. Hex digits and the `e` can be uppercase, but `0x` and `0b` can't. Zeros at the start change nothing. A number that is too big for its type is an error.
 
-**Strings** use double quotes and stay on one line. Escapes: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`. A `{` starts an interpolation: any expression, up to the matching `}`, including one with its own strings. A `}` with no opening brace is an ordinary character.
+**Strings** use double quotes and stay on one line. Escapes: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`, where the last one takes one to six hex digits. A `{` starts an interpolation: any expression, up to the matching `}`, including one with its own strings, but all on the same line. A `}` with no opening brace is an ordinary character.
 
 ```nawia
 fn greet(names: Array<String>) {
