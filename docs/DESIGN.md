@@ -127,7 +127,11 @@ The generic built-in types are ordinary type constructors inside the checker, so
 
 **`?`** is checked against the result type of the nearest function or closure. A mix of `Option` and `Result` is its own error, with the conversion as a suggested edit.
 
-Exhaustiveness uses Maranget's "usefulness" algorithm. The same algorithm finds missing cases, builds an example of one for the error message, and finds arms that can never run.
+**One mistake, one message.** After a mistake, the type of the code is "error", which fits everywhere, so nothing else complains about it. The same wrong name in many places gives one message with all places attached. Warnings are shown only if there are no errors.
+
+**Constants** are put in order by what they use, checked, and worked out as far as they are `Int`s. So overflow and division by zero in them are found before the program runs.
+
+Exhaustiveness uses Maranget's "usefulness" algorithm. The same algorithm finds missing cases, builds an example of one for the error message, and finds arms that can never run. It can take very long for strange patterns, so it stops after a fixed number of steps and asks for a simpler `match`.
 
 The result is a typed tree: every node has its type, names are resolved, dot calls are turned into plain calls, and captured variables are listed. Both backends start from it, so they can't disagree about what the program says.
 

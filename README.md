@@ -7,7 +7,7 @@ Nawia is a small, statically typed, general purpose programming language with tw
 - **Error messages that teach.** The compiler shows your code, underlines the exact spot, explains the problem in plain words and suggests a fix.
 - **Everything in the browser.** The compiler itself will run as WebAssembly, so you can try the language without installing anything.
 
-> **Status: early work.** The language is specified, and the compiler can read it and explain mistakes in its structure. You can't run programs yet.
+> **Status: early work.** The language is specified, and the compiler can check programs and explain what is wrong with them. You can't run programs yet, and maps are still missing.
 
 ```
 struct Point { x: Float, y: Float }
@@ -27,7 +27,7 @@ fn area(s: Shape) -> Float {
 
 No null, no exceptions, no semicolons. A `match` must cover every case, and a value never changes behind your back.
 
-This is the kind of error message we are building towards:
+This is what its error messages look like:
 
 ```
 error[E0304]: Array<Int> has no method called `lenght`
@@ -57,7 +57,7 @@ You need [Rust](https://rustup.rs).
 
 ```sh
 cargo test --workspace
-cargo run -p nawia -- --help
+cargo run -p nawia -- check program.nwa
 ```
 
 ## License
