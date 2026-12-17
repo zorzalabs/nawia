@@ -14,6 +14,7 @@ mod data;
 mod methods;
 mod numbers;
 mod panics;
+mod stack;
 mod text;
 
 use std::ops::ControlFlow;
