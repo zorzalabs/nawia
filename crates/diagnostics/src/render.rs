@@ -44,8 +44,13 @@ pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> Strin
     let (word, severity_style) = match diagnostic.severity {
         Severity::Error => ("error", Style::Error),
         Severity::Warning => ("warning", Style::Warning),
+        Severity::Panic => ("panic", Style::Error),
     };
-    out.styled(severity_style, &format!("{word}[{}]", diagnostic.code));
+    let code = match diagnostic.code {
+        "" => String::new(),
+        code => format!("[{code}]"),
+    };
+    out.styled(severity_style, &format!("{word}{code}"));
     out.styled(Style::Bold, &format!(": {}", visible(&diagnostic.title)));
     out.end_line();
     out.end_line();

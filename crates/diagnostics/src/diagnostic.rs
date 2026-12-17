@@ -7,6 +7,8 @@ pub enum Severity {
     Error,
     /// The program can run, but something looks wrong.
     Warning,
+    /// The program was running, and had to stop.
+    Panic,
 }
 
 /// One message to the programmer. It holds data only, so the terminal, the
@@ -15,7 +17,7 @@ pub enum Severity {
 pub struct Diagnostic {
     /// Error or warning.
     pub severity: Severity,
-    /// The stable code, such as `E0001`.
+    /// The stable code, such as `E0001`. Empty for a panic.
     pub code: &'static str,
     /// What is wrong, in one line.
     pub title: String,
@@ -105,6 +107,14 @@ impl Diagnostic {
         Diagnostic {
             severity: Severity::Warning,
             ..Diagnostic::error(code, title, span, label)
+        }
+    }
+
+    /// A running program had to stop at `span`.
+    pub fn panic(title: impl Into<String>, span: Span, label: impl Into<String>) -> Self {
+        Diagnostic {
+            severity: Severity::Panic,
+            ..Diagnostic::error("", title, span, label)
         }
     }
 

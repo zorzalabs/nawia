@@ -48,6 +48,27 @@ fn design_example() {
     );
 }
 
+/// The example from `docs/SPEC.md` §9, letter for letter.
+#[test]
+fn spec_panic() {
+    let file = SourceFile::new(
+        "bank.nwa",
+        format!("{}  let total = balance + deposit\n", "\n".repeat(11)),
+    );
+    let panic = Diagnostic::panic(
+        "this addition is too big for an Int",
+        find(&file, "balance + deposit"),
+        "9223372036854775807 + 1",
+    )
+    .with_explanation("An Int holds whole numbers up to 9223372036854775807.");
+    let spec = include_str!("../../../docs/SPEC.md");
+    assert!(
+        spec.contains(&show(&file, &panic)),
+        "{}",
+        show(&file, &panic)
+    );
+}
+
 /// The example from `docs/SPEC.md` §6, letter for letter.
 #[test]
 fn spec_example() {
