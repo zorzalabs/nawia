@@ -11,6 +11,7 @@ mod closures;
 mod control;
 mod copies;
 mod data;
+mod docs;
 mod methods;
 mod numbers;
 mod panics;
