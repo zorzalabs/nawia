@@ -105,7 +105,13 @@ A habit from another language, such as semicolons, would give an error on every 
 
 **The parser** is recursive descent, with Pratt parsing for expressions. Each operator has a binding power from the table in SPEC §5. Hand written parsers give the best errors, because at every point the code knows what it was trying to read.
 
-**Recovery.** After an error, the parser puts an error node in the tree and skips to a token where it can safely go on: a newline that ends a statement, a closing brace of an open block, or a keyword that starts a declaration. The set depends on the rule being parsed. Every loop must consume a token or stop, and depth is limited, so bad input can't hang or crash it.
+**Brackets come first.** Before the parser starts, a small pass matches all brackets. If one is missing, it is added to the tokens at the likely place, and if one is too many, it is left out. So the parser always sees balanced code, and one lost bracket can't confuse the rest of the file. Newlines and the indentation of lines help to find the likely place, but only if the brackets don't match. In correct code, indentation never means anything.
+
+**Recovery.** After an error, the parser puts an error node in the tree and skips to a token where it can safely go on. Inside `( )` and `[ ]` that is the next comma, and in a block it is the next line. It never skips past the end of the brackets that it is in. An error node keeps the parts that could be read, so that later stages know which names were used. No second error is reported at the same token.
+
+Some mistakes show only later in the file. If the program declares a name such as `null`, the word isn't a habit from another language. If a `}` is left over, a `{` is probably missing further up. In these cases the parser starts again with what it has learned, at most eight times.
+
+Every loop must consume a token or stop, so bad input can't hang the parser. Brackets, blocks and the like can be nested 100 deep, and the tree can be 200 deep. This protects the parser and every later stage from a stack overflow, even with the 1 MB that a browser gives them. The tests check both limits.
 
 **Struct literals** need no special case in conditions. `Name { field:` can't start a block, so two tokens of lookahead decide it.
 
