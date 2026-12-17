@@ -1,0 +1,13 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "message.replace(count, \"[many]\")"
+---
+panic: calls are nested too deeply
+
+  test.nwa:2:7
+
+  2 |   1 + f(n + 1)
+    |       ^^^^^^^^ this call is inside of [many] others
+
+  Most often this means that a function calls itself again and again. It needs
+  a case where it stops.

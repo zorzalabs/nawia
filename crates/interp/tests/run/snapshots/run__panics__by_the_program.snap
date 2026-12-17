@@ -1,0 +1,30 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&[\"fn main() {\\n  panic(\\\"the file is empty\\\")\\n}\\n\",\n\"fn main() {\\n  panic(\\\"two\\\\nlines\\\")\\n}\\n\",\n\"fn main() {\\n  panic(\\\"\\\")\\n}\\n\",])"
+---
+panic: the file is empty
+
+  test.nwa:2:3
+
+  2 |   panic("the file is empty")
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^ the program stops here
+
+----------
+
+panic: two
+
+  test.nwa:2:3
+
+  2 |   panic("two\nlines")
+    |   ^^^^^^^^^^^^^^^^^^^ the program stops here
+
+  lines
+
+----------
+
+panic: the program gave no reason
+
+  test.nwa:2:3
+
+  2 |   panic("")
+    |   ^^^^^^^^^ the program stops here

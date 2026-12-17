@@ -1,0 +1,89 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&sources.each_ref().map(String::as_str))"
+---
+panic: this addition is too big for an Int
+
+  test.nwa:5:9
+
+  5 |   print(big + one)
+    |         ^^^^^^^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this addition is too small for an Int
+
+  test.nwa:5:9
+
+  5 |   print(small + small)
+    |         ^^^^^^^^^^^^^ -9223372036854775808 + -9223372036854775808
+
+  An Int holds whole numbers down to -9223372036854775808.
+
+----------
+
+panic: this subtraction is too small for an Int
+
+  test.nwa:5:9
+
+  5 |   print(small - one)
+    |         ^^^^^^^^^^^ -9223372036854775808 - 1
+
+  An Int holds whole numbers down to -9223372036854775808.
+
+----------
+
+panic: this subtraction is too big for an Int
+
+  test.nwa:5:9
+
+  5 |   print(one - small)
+    |         ^^^^^^^^^^^ 1 - -9223372036854775808
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this multiplication is too small for an Int
+
+  test.nwa:5:9
+
+  5 |   print(big * small)
+    |         ^^^^^^^^^^^ 9223372036854775807 * -9223372036854775808
+
+  An Int holds whole numbers down to -9223372036854775808.
+
+----------
+
+panic: this multiplication is too big for an Int
+
+  test.nwa:5:9
+
+  5 |   print(small * small)
+    |         ^^^^^^^^^^^^^ -9223372036854775808 * -9223372036854775808
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this division is too big for an Int
+
+  test.nwa:5:9
+
+  5 |   print(small / -one)
+    |         ^^^^^^^^^^^^ -9223372036854775808 / -1
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this negation is too big for an Int
+
+  test.nwa:5:9
+
+  5 |   print(-small)
+    |         ^^^^^^ -(-9223372036854775808)
+
+  An Int holds whole numbers up to 9223372036854775807.

@@ -1,0 +1,23 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&[\"fn main() {\\n  let zero = 0\\n  print(7 / zero)\\n}\\n\",\n\"fn main() {\\n  let zero = 0\\n  print(-7 % zero)\\n}\\n\",])"
+---
+panic: an Int can't be divided by zero
+
+  test.nwa:3:9
+
+  3 |   print(7 / zero)
+    |         ^^^^^^^^ 7 / 0
+
+  help: if this number can be zero, check it first
+
+----------
+
+panic: an Int can't be divided by zero
+
+  test.nwa:3:9
+
+  3 |   print(-7 % zero)
+    |         ^^^^^^^^^ -7 % 0
+
+  help: if this number can be zero, check it first

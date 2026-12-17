@@ -1,0 +1,47 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "messages(&[\"fn main() {\\n  let big = 9223372036854775807\\n  print(1 + (2 * (big + 3)) - 4)\\n}\\n\",\n\"fn main() {\\n  let big = 9223372036854775807\\n  print(big + 0 + 1 + 2)\\n}\\n\",\n\"fn main() {\\n  let zero = 0\\n  print(\\\"{1 + 1} {10 / zero}\\\")\\n}\\n\",\n\"fn main() {\\n  let big = 9223372036854775807\\n  print(\\n    big\\n      + 1\\n  )\\n}\\n\",])"
+---
+panic: this addition is too big for an Int
+
+  test.nwa:3:18
+
+  3 |   print(1 + (2 * (big + 3)) - 4)
+    |                  ^^^^^^^^^ 9223372036854775807 + 3
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this addition is too big for an Int
+
+  test.nwa:3:9
+
+  3 |   print(big + 0 + 1 + 2)
+    |         ^^^^^^^^^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: an Int can't be divided by zero
+
+  test.nwa:3:19
+
+  3 |   print("{1 + 1} {10 / zero}")
+    |                   ^^^^^^^^^ 10 / 0
+
+  help: if this number can be zero, check it first
+
+----------
+
+panic: this addition is too big for an Int
+
+  test.nwa:4:5
+
+  4 |     big
+    |     ^^^
+  5 |       + 1
+    |       ^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.
