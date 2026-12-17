@@ -1,0 +1,37 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "all(&[\"  let xs: Array<Int> = []\\n  print(xs.first().expect(\\\"there should be a score\\\"))\",\n\"  let x: Result<Int, String> = Err(\\\"no file\\\")\\n  print(x.expect(\\\"can't start\\\") + 1)\",\n\"  let x: Result<Int, Array<Int>> = Err([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])\\n  print(x.expect(\\\"too long\\\"))\",\n\"  let x: Result<Int, fn()> = Err(fn() { })\\n  print(x.expect(\\\"a function\\\"))\",])"
+---
+panic: there should be a score
+
+  test.nwa:3:9
+
+  3 |   print(xs.first().expect("there should be a score"))
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is None
+
+----------
+
+panic: can't start
+
+  test.nwa:3:9
+
+  3 |   print(x.expect("can't start") + 1)
+    |         ^^^^^^^^^^^^^^^^^^^^^^^ this is Err("no file")
+
+----------
+
+panic: too long
+
+  test.nwa:3:9
+
+  3 |   print(x.expect("too long"))
+    |         ^^^^^^^^^^^^^^^^^^^^ this is Err([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, ...
+
+----------
+
+panic: a function
+
+  test.nwa:3:9
+
+  3 |   print(x.expect("a function"))
+    |         ^^^^^^^^^^^^^^^^^^^^^^ this is Err(<function>)

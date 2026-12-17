@@ -29,6 +29,10 @@ impl From<Diagnostic> for Stop {
     }
 }
 
+/// Calls stop this many levels before the limit. So the message is about a call
+/// and not about some piece of code in it, unless that is very deep itself.
+const RESERVE: usize = 50;
+
 /// The result of running a piece of code.
 pub(crate) type Run<T> = Result<T, Stop>;
 
@@ -125,7 +129,7 @@ impl<'h> Machine<'h> {
     /// Makes room for the variables of a function. The result is needed to
     /// [`leave`](Self::leave) it again.
     pub fn enter(&mut self, size: usize, span: Span) -> Run<usize> {
-        if self.depth >= self.max_depth {
+        if self.depth + RESERVE >= self.max_depth {
             return Err(panics::too_deep(span, self.calls).into());
         }
         self.calls += 1;
@@ -141,6 +145,15 @@ impl<'h> Machine<'h> {
         self.base = outer;
         self.calls -= 1;
         self.depth -= 1;
+    }
+
+    /// Goes one level deeper, if the call stack has room for it.
+    fn deeper(&mut self, span: Span) -> Run<()> {
+        if self.depth >= self.max_depth {
+            return Err(panics::too_deep(span, self.calls).into());
+        }
+        self.depth += 1;
+        Ok(())
     }
 
     /// Calls a function that every program has.
@@ -165,7 +178,7 @@ impl<'h> Machine<'h> {
     // Statements.
 
     pub fn block(&mut self, block: &Block) -> Run<Value> {
-        self.depth += 1;
+        self.deeper(block.span)?;
         let result = self.statements(block);
         self.depth -= 1;
         result
@@ -259,7 +272,7 @@ impl<'h> Machine<'h> {
 
     /// Works out the value of an expression.
     pub fn eval(&mut self, expr: &Expr) -> Run<Value> {
-        self.depth += 1;
+        self.deeper(expr.span)?;
         let value = self.value_of(expr);
         self.depth -= 1;
         value
@@ -379,14 +392,25 @@ impl<'h> Machine<'h> {
             }
             ExprKind::Break => return Err(Stop::Break),
             ExprKind::Continue => return Err(Stop::Continue),
-            ExprKind::CallMethod { .. } | ExprKind::ChangeInPlace { .. } => {
-                return Err(panics::not_yet("this", span).into());
+            ExprKind::CallMethod {
+                method,
+                receiver,
+                args,
+            } => {
+                let receiver = self.eval(receiver)?;
+                let args = self.values(args)?;
+                return self.method(*method, receiver, args, span);
             }
+            ExprKind::ChangeInPlace {
+                method,
+                place,
+                args,
+            } => return self.change_in_place(*method, place, args, span),
         })
     }
 
     /// Works out values from left to right.
-    fn values(&mut self, exprs: &[Expr]) -> Run<Vec<Value>> {
+    pub fn values(&mut self, exprs: &[Expr]) -> Run<Vec<Value>> {
         exprs.iter().map(|expr| self.eval(expr)).collect()
     }
 

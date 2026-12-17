@@ -105,3 +105,121 @@ fn taking_turns_copies_each_time_both_see_it() {
     );
     assert_eq!(copied(source), 6);
 }
+
+// The table in `docs/DESIGN.md` §6. The numbers have to be exactly these.
+
+const FILL: &str = "
+fn fill(length: Int) -> Array<Int> {
+  var xs: Array<Int> = []
+  for i in 0..length { xs.push(i) }
+  xs
+}
+";
+
+fn copied_with_fill(code: &str) -> u64 {
+    copied(&format!("{FILL}{code}"))
+}
+
+#[test]
+fn passing_an_array_around() {
+    let code = "
+fn read(xs: Array<Int>, i: Int) -> Int { xs[i] + xs.length() }
+
+fn main() {
+  let xs = fill(100000)
+  var sum = 0
+  for i in 0..1000 {
+    let same = xs
+    var again = same
+    sum += read(again, i)
+    again = xs
+    sum += again[0]
+  }
+  print(sum)
+}
+";
+    assert_eq!(copied_with_fill(code), 0);
+}
+
+#[test]
+fn passing_a_struct_around() {
+    let code = "
+struct Inside { xs: Array<Int>, name: String }
+struct Big { a: Int, b: Int, c: Inside, d: Float, e: String }
+
+fn read(big: Big, i: Int) -> Int { big.c.xs[i] + big.a }
+fn same(big: Big) -> Big { big }
+
+fn main() {
+  let big = Big { a: 1, b: 2, c: Inside { xs: fill(100000), name: \"x\" }, d: 0.5, e: \"y\" }
+  var sum = 0
+  for i in 0..1000 {
+    var other = same(big)
+    sum += read(other, i)
+    other = same(other)
+    let inside = other.c
+    sum += inside.xs[0] + other.b
+  }
+  print(sum)
+}
+";
+    assert_eq!(copied_with_fill(code), 0);
+}
+
+#[test]
+fn pushing_to_an_array_that_nobody_else_sees() {
+    assert_eq!(
+        copied_with_fill("fn main() { print(fill(100000).length()) }"),
+        0
+    );
+}
+
+#[test]
+fn sharing_once_and_changing_many_times() {
+    let code = "
+fn main() {
+  let xs = fill(100000)
+  var ys = xs
+  for i in 0..1000 { ys[i] = 0 }
+  print(xs[5] + ys[5])
+}
+";
+    assert_eq!(copied_with_fill(code), 100_000);
+}
+
+#[test]
+fn changing_one_row_of_a_shared_grid() {
+    let code = "
+fn main() {
+  var grid: Array<Array<Int>> = []
+  for _ in 0..1000 { grid.push(fill(1000)) }
+  let before = grid
+  grid[500][500] = 0
+  grid[500][501] = 0
+  print(before[500][500] + grid[500][500])
+}
+";
+    assert_eq!(copied_with_fill(code), 2000);
+}
+
+/// Methods that change an array work on the variable itself.
+#[test]
+fn methods_in_place() {
+    let code = "
+struct Bag { items: Array<Array<Int>> }
+
+fn main() {
+  var bag = Bag { items: [fill(1000), []] }
+  bag.items[0].push(5)
+  bag.items[0].insert(0, 6)
+  bag.items[0].remove(1)
+  let last = bag.items[0].pop()
+  print(last)
+  let shared = bag
+  bag.items[0].clear()
+  print(shared.items[0].length())
+}
+";
+    // Only the struct with one field and the outer array with two items.
+    assert_eq!(copied_with_fill(code), 3);
+}

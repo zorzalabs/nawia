@@ -11,6 +11,7 @@ mod closures;
 mod control;
 mod copies;
 mod data;
+mod methods;
 mod numbers;
 mod panics;
 mod text;
@@ -23,7 +24,7 @@ use nawia_syntax::parse;
 use nawia_types::{Options, check};
 
 /// Enough for tests that nest calls deeply.
-const STACK: usize = 64 << 20;
+const STACK: usize = 256 << 20;
 
 /// Collects the output.
 struct Recorder(String);

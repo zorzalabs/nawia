@@ -4,7 +4,7 @@
 //! and putting it back would be simpler, but then two sides would hold it for a
 //! moment, and all of it would be copied each time.
 
-use nawia_diagnostics::{Diagnostic, Span};
+use nawia_diagnostics::Span;
 use nawia_types::tree::{BinaryOp, Expr, Place, Step, StepKind};
 
 use crate::machine::{Machine, Run, Slot};
@@ -96,7 +96,7 @@ fn part<'v>(
     steps: &[Step],
     indexes: &[i64],
     copied: &mut u64,
-) -> Result<&'v mut Value, Diagnostic> {
+) -> Run<&'v mut Value> {
     let mut indexes = indexes.iter();
     for step in steps {
         value = match (&step.kind, value) {

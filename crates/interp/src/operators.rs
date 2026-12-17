@@ -2,20 +2,16 @@
 
 use std::cmp::Ordering;
 
-use nawia_diagnostics::{Diagnostic, Span};
+use nawia_diagnostics::Span;
 use nawia_types::tree::BinaryOp;
 
+use crate::machine::Run;
 use crate::panics;
 use crate::value::Value;
 
 /// Works out `left op right`. `&&` and `||` are not here, because they may skip
 /// their right side. `span` is the whole expression.
-pub(crate) fn operate(
-    op: BinaryOp,
-    left: &Value,
-    right: &Value,
-    span: Span,
-) -> Result<Value, Diagnostic> {
+pub(crate) fn operate(op: BinaryOp, left: &Value, right: &Value, span: Span) -> Run<Value> {
     match op {
         BinaryOp::Equal => return Ok(Value::Bool(left.equals(right))),
         BinaryOp::NotEqual => return Ok(Value::Bool(!left.equals(right))),
@@ -58,15 +54,15 @@ fn compare(op: BinaryOp, order: Option<Ordering>) -> Option<Value> {
 }
 
 /// Maths with Ints. It never wraps around.
-fn calculate(op: BinaryOp, a: i64, b: i64, span: Span) -> Result<i64, Diagnostic> {
+fn calculate(op: BinaryOp, a: i64, b: i64, span: Span) -> Run<i64> {
     let result = match op {
         BinaryOp::Add => a.checked_add(b),
         BinaryOp::Subtract => a.checked_sub(b),
         BinaryOp::Multiply => a.checked_mul(b),
-        _ if b == 0 => return Err(panics::by_zero(op, a, span)),
+        _ if b == 0 => return Err(panics::by_zero(op, a, span).into()),
         BinaryOp::Divide => a.checked_div(b),
         // Rust calls the smallest number % -1 an overflow. It is 0.
         _ => Some(a.wrapping_rem(b)),
     };
-    result.ok_or_else(|| panics::overflow(op, a, b, span))
+    result.ok_or_else(|| panics::overflow(op, a, b, span).into())
 }

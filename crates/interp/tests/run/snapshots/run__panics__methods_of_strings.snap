@@ -1,0 +1,24 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "all(&[\"  print(\\\"żółw\\\".slice(-1, 2))\", \"  print(\\\"\\\".code_point())\",])"
+---
+panic: there is no slice from -1 to 2
+
+  test.nwa:2:9
+
+  2 |   print("żółw".slice(-1, 2))
+    |         ^^^^^^^^^^^^^^^^^^^ the String has 4 characters
+
+  A slice starts at its first number and stops before its second one. Here,
+  both can be from 0 to 4, and the first one can't be the bigger one.
+
+----------
+
+panic: an empty String has no code point
+
+  test.nwa:2:9
+
+  2 |   print("".code_point())
+    |         ^^^^^^^^^^^^^^^ the String is empty
+
+  help: check it first with `is_empty`

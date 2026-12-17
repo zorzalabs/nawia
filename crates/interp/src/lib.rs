@@ -6,6 +6,7 @@
 
 mod closures;
 mod machine;
+mod methods;
 mod operators;
 mod panics;
 mod patterns;
@@ -37,8 +38,8 @@ pub trait Host {
 }
 
 /// How much of the call stack one level of [`Host::max_depth`] can need.
-/// Without optimizations, Rust uses far more.
-pub const STACK_PER_LEVEL: usize = if cfg!(debug_assertions) { 4096 } else { 1024 };
+/// Without optimizations, Rust uses far more. A test measures it.
+pub const STACK_PER_LEVEL: usize = if cfg!(debug_assertions) { 8192 } else { 1536 };
 
 /// How a program ended.
 #[derive(Debug, Clone, PartialEq)]

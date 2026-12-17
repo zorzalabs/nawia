@@ -7,7 +7,7 @@ panic: calls are nested too deeply
   test.nwa:2:7
 
   2 |   1 + f(n + 1)
-    |       ^^^^^^^^ this call is inside of [many] others
+    |       ^^^^^^^^ this is inside of [many] calls
 
   Most often this means that a function calls itself again and again. It needs
   a case where it stops.

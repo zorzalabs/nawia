@@ -4,6 +4,13 @@ use insta::assert_snapshot;
 
 use crate::{message, messages};
 
+/// One statement in `main`.
+fn all(lines: &[&str]) -> String {
+    let sources: Vec<String> = lines.iter().map(|line| body!(line).clone()).collect();
+    let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
+    messages(&sources)
+}
+
 #[test]
 fn overflow() {
     let in_function = |code: &str| {
@@ -93,4 +100,39 @@ fn overflow_in_an_assignment() {
     assert_snapshot!(messages(&[
         "fn main() {\n  var big = [9223372036854775807]\n  big[0] += 1\n}\n",
     ]));
+}
+
+#[test]
+fn methods_of_arrays() {
+    assert_snapshot!(all(&[
+        "  var xs = [1, 2]\n  xs.insert(4, 3)",
+        "  var xs: Array<Int> = []\n  xs.insert(-1, 3)",
+        "  var xs = [1, 2]\n  xs.remove(2)",
+        "  print([1, 2].slice(1, 3))",
+        "  print([1, 2].slice(2, 1))",
+    ]));
+}
+
+#[test]
+fn methods_of_strings() {
+    assert_snapshot!(all(&[
+        "  print(\"żółw\".slice(-1, 2))",
+        "  print(\"\".code_point())",
+    ]));
+}
+
+#[test]
+fn failed_expect() {
+    assert_snapshot!(all(&[
+        "  let xs: Array<Int> = []\n  print(xs.first().expect(\"there should be a score\"))",
+        "  let x: Result<Int, String> = Err(\"no file\")\n  print(x.expect(\"can't start\") + 1)",
+        "  let x: Result<Int, Array<Int>> = Err([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])\n  print(x.expect(\"too long\"))",
+        "  let x: Result<Int, fn()> = Err(fn() { })\n  print(x.expect(\"a function\"))",
+    ]));
+}
+
+/// Goes away with the rest of the library.
+#[test]
+fn missing_methods() {
+    assert_snapshot!(all(&["  print([2, 1].sorted())"]));
 }

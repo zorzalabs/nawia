@@ -51,6 +51,15 @@ macro_rules! methods {
             )*
         }
 
+        impl Method {
+            /// Its name in a program.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Method::$method => $name,)*
+                }
+            }
+        }
+
         pub(crate) const METHODS: &[MethodInfo] = &[$(
             MethodInfo {
                 method: Method::$method,
