@@ -1036,14 +1036,14 @@ pub(crate) fn never_changes(name: &str, span: Span, keyword: Span) -> Diagnostic
     )
 }
 
-pub(crate) fn unreachable(span: Span, end: Span) -> Diagnostic {
+pub(crate) fn unreachable(span: Span, end: Span, why: &str) -> Diagnostic {
     Diagnostic::warning(
         UNREACHABLE,
         "this code can never run",
         span,
         "the program never gets here",
     )
-    .with_label(end, "because this never goes on to the next line")
+    .with_label(end, why)
 }
 
 // Constants.

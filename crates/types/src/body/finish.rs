@@ -83,7 +83,9 @@ impl Body<'_> {
                 self.finish_place(place);
                 self.finish_expr(value);
             }
-            StmtKind::While { condition, body } => {
+            StmtKind::While {
+                condition, body, ..
+            } => {
                 self.finish_expr(condition);
                 self.finish_block(body);
             }

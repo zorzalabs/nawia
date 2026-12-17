@@ -8,7 +8,7 @@ use nawia_syntax::ast::{self, Binding};
 use super::unused::{Place, starts_like_a_rest};
 use super::{Body, Variable, VariableKind, Want, Why};
 use crate::declarations::words;
-use crate::tree::{Block, Expr, Stmt, StmtKind};
+use crate::tree::{Block, Stmt, StmtKind};
 use crate::{LocalId, Type, errors};
 
 impl Body<'_> {
@@ -41,7 +41,7 @@ impl Body<'_> {
             };
             match end {
                 Some(_) => unreachable = unreachable.or(Some(statement.span)),
-                None => end = never_ends(&statement).then_some(statement.span),
+                None => end = never_ends(&statement),
             }
             statements.push(statement);
         }
@@ -59,7 +59,7 @@ impl Body<'_> {
                     span: value.span,
                     kind: StmtKind::Expr(value),
                 };
-                end = end.or(never_ends(&statement).then_some(statement.span));
+                end = end.or(never_ends(&statement));
                 statements.push(statement);
                 None
             }
@@ -184,14 +184,22 @@ impl Body<'_> {
     }
 }
 
-/// Whether the code after this statement can't be reached.
-fn never_ends(statement: &Stmt) -> bool {
+/// If the code after this statement can't be reached, the code that is the
+/// reason, and what to say about it.
+fn never_ends(statement: &Stmt) -> Option<(Span, &'static str)> {
+    let span = statement.span;
     match &statement.kind {
-        StmtKind::Let { value, .. } | StmtKind::Expr(value) => is_never(value),
-        _ => false,
+        StmtKind::Let { value, .. } | StmtKind::Expr(value) if value.ty == Type::Never => {
+            Some((span, "because this never goes on to the next line"))
+        }
+        StmtKind::While {
+            never_ends: true,
+            condition,
+            ..
+        } => Some((
+            Span::new(span.start, condition.span.end),
+            "because this loop has no `break`, so it never ends",
+        )),
+        _ => None,
     }
-}
-
-fn is_never(value: &Expr) -> bool {
-    value.ty == Type::Never
 }

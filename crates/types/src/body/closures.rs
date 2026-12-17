@@ -53,7 +53,7 @@ impl Body<'_> {
                 ty: Type::Error,
                 why: Why::general(""),
             },
-            loops: 0,
+            loops: Vec::new(),
             first_variable: self.variables.len(),
             captures: Vec::new(),
         });

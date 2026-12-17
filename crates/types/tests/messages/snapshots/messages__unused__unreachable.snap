@@ -1,6 +1,6 @@
 ---
 source: crates/types/tests/messages/unused.rs
-expression: "crate ::\nshow(&\n[\"fn f() -> Int {\\n  return 1\\n  print(2)\\n  3\\n}\\n\",\n\"fn f(n: Int) -> Int {\\n  if n > 1 {\\n    return 1\\n  } else {\\n    panic(\\\"no\\\")\\n  }\\n  3\\n}\\n\",\n\"fn f() {\\n  while true {\\n    break\\n    print(1)\\n  }\\n}\\n\",])"
+expression: "crate ::\nshow(&\n[\"fn f() -> Int {\\n  return 1\\n  print(2)\\n  3\\n}\\n\",\n\"fn f(n: Int) -> Int {\\n  if n > 1 {\\n    return 1\\n  } else {\\n    panic(\\\"no\\\")\\n  }\\n  3\\n}\\n\",\n\"fn f() {\\n  while true {\\n    break\\n    print(1)\\n  }\\n}\\n\",\n\"fn f() {\\n  while true {\\n    print(1)\\n  }\\n  print(2)\\n}\\n\",\n\"fn f() -> Int {\\n  while true {\\n    while true { break }\\n  }\\n  2\\n}\\n\",])"
 ---
 warning[W0004]: this code can never run
 
@@ -35,3 +35,27 @@ warning[W0004]: this code can never run
     |     ----- because this never goes on to the next line
   4 |     print(1)
     |     ^^^^^^^^ the program never gets here
+
+----------
+
+warning[W0004]: this code can never run
+
+  test.nwa:5:3
+
+  2 |   while true {
+    |   ---------- because this loop has no `break`, so it never ends
+  ...
+  5 |   print(2)
+    |   ^^^^^^^^ the program never gets here
+
+----------
+
+warning[W0004]: this code can never run
+
+  test.nwa:5:3
+
+  2 |   while true {
+    |   ---------- because this loop has no `break`, so it never ends
+  ...
+  5 |   2
+    |   ^ the program never gets here

@@ -159,6 +159,9 @@ pub enum StmtKind {
     },
     /// `while a { b }`
     While {
+        /// Whether it is a `while true` without a `break`. Then the code after
+        /// it can't be reached, and the block around it has the type `Never`.
+        never_ends: bool,
         /// The condition.
         condition: Expr,
         /// What is repeated.

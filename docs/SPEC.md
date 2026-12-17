@@ -246,6 +246,20 @@ Conditions must be `Bool`; there is no "truthy". Braces are required, parenthese
 
 `a..b` stops before `b`, and `a..=b` includes it. `for` over an array walks the array as it was when the loop started. `break` and `continue` work in both loops. Loops have the value `()`.
 
+**A `while true` without a `break` never ends**, so it has no value at all, like `return` or `panic(...)`. Code after it can never run, which is a warning. A function whose body ends with such a loop doesn't need to give a value:
+
+```nawia
+fn first_power_above(limit: Int) -> Int {
+  var power = 1
+  while true {
+    if power > limit { return power }
+    power *= 2
+  }
+}
+```
+
+Only the literal `true` counts, and only a `break` that belongs to this loop, not one in a loop inside of it.
+
 `for (k, v) in entries` walks an array of `MapEntry` values and names the key and the value of each one. Either name can be `_`. This form works only for map entries, so it is an error for a range or any other array. There are no tuples in version 1.
 
 ### match

@@ -38,8 +38,9 @@ impl Body<'_> {
         }
     }
 
-    /// `span` is the first code behind `end`, which never comes to its end.
-    pub(super) fn unreachable(&mut self, span: Span, end: Span) {
-        self.reports.add(errors::unreachable(span, end));
+    /// `span` is the first code behind `end`, which never comes to its end for
+    /// the reason in `why`.
+    pub(super) fn unreachable(&mut self, span: Span, (end, why): (Span, &str)) {
+        self.reports.add(errors::unreachable(span, end, why));
     }
 }

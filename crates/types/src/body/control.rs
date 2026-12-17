@@ -130,22 +130,27 @@ impl Body<'_> {
         }
     }
 
-    /// The body of a loop.
-    fn loop_body(&mut self, body: &ast::Block) -> Block {
+    /// The body of a loop, and whether there is a `break` that ends the loop.
+    fn loop_body(&mut self, body: &ast::Block) -> (Block, bool) {
         let want = Want {
             ty: Type::Unit,
             why: Why::general("The body of a loop gives no value."),
         };
-        self.frame().loops += 1;
+        self.frame().loops.push(false);
         let body = self.block(body, Some(&want));
-        self.frame().loops -= 1;
-        body
+        let has_break = self.frame().loops.pop().expect("it was added above");
+        (body, has_break)
     }
 
     pub(super) fn while_loop(&mut self, condition: &ast::Expr, body: &ast::Block) -> StmtKind {
+        let condition = self.condition(condition, "a `while`");
+        let (body, has_break) = self.loop_body(body);
         StmtKind::While {
-            condition: self.condition(condition, "a `while`"),
-            body: self.loop_body(body),
+            // Only the word itself counts. Working out conditions would make
+            // it hard to say which loops are endless.
+            never_ends: matches!(condition.kind, ExprKind::Bool(true)) && !has_break,
+            condition,
+            body,
         }
     }
 
@@ -210,7 +215,7 @@ impl Body<'_> {
                 None
             }
         };
-        let body = self.loop_body(body);
+        let (body, _) = self.loop_body(body);
         self.scopes.pop();
         (local, body)
     }
@@ -260,10 +265,12 @@ impl Body<'_> {
 
     /// `break` or `continue`
     pub(super) fn jump(&mut self, kind: ExprKind, span: Span) -> Expr {
-        if self.frame().loops == 0 {
+        if let Some(has_break) = self.frame().loops.last_mut() {
+            *has_break |= kind == ExprKind::Break;
+        } else {
             let is_in_closure = self.frames.len() > 1 && {
                 let outside = &self.frames[..self.frames.len() - 1];
-                outside.iter().any(|frame| frame.loops > 0)
+                outside.iter().any(|frame| !frame.loops.is_empty())
             };
             let error = errors::outside_of_loop(self.code(span), span, is_in_closure);
             self.reports.add(error);

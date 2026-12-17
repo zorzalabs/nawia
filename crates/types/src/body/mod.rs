@@ -147,8 +147,9 @@ enum VariableKind {
 struct Frame {
     /// The type of its result.
     result: Want,
-    /// How many loops there are around the current code.
-    loops: usize,
+    /// The loops around the current code, the innermost one last. Each one says
+    /// whether it has a `break` so far.
+    loops: Vec<bool>,
     /// How many variables there were before it.
     first_variable: usize,
     /// The variables from outside that it uses.
@@ -236,7 +237,7 @@ impl<'a> Body<'a> {
         };
         self.frames.push(Frame {
             result: result.clone(),
-            loops: 0,
+            loops: Vec::new(),
             first_variable: 0,
             captures: Vec::new(),
         });

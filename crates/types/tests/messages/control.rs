@@ -53,3 +53,34 @@ fn a_broken_branch_gives_one_error() {
     assert_eq!(found[0], "E0201");
     assert!(found.iter().all(|&code| code == "E0201"), "{found:?}");
 }
+
+/// `while true` without a `break` that belongs to it.
+#[test]
+fn endless_loops() {
+    let endless = [
+        "while true { if n > 1 { return n } }",
+        "while (true) { }",
+        "while true { while n > 1 { break } }",
+        "while true { for i in 0..n { if i > 1 { break } } }",
+        "while true { continue }",
+        "if n > 1 { while true { } } else { n }",
+        "match n { 0 => { while true { } }, _ => n }",
+        "let f = fn() -> Int { while true { } }\n  f()",
+    ];
+    for code in endless {
+        let source = format!("fn f(n: Int) -> Int {{\n  print(n)\n  {code}\n}}\n");
+        assert_eq!(crate::all_codes(&source), [""; 0], "{source}");
+    }
+    let others = [
+        "while true { break }",
+        "while true { if n > 1 { break } }",
+        "while true { for i in 0..n { print(i) }\n break }",
+        "while n > 0 { }",
+        "while !false { }",
+        "for i in 0..n { print(i) }",
+    ];
+    for code in others {
+        let source = format!("fn f(n: Int) -> Int {{\n  {code}\n}}\n");
+        assert_eq!(codes(&source), ["E0301"], "{source}");
+    }
+}

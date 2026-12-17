@@ -31,6 +31,8 @@ snapshots! {
         "fn f() -> Int {\n  return 1\n  print(2)\n  3\n}\n",
         "fn f(n: Int) -> Int {\n  if n > 1 {\n    return 1\n  } else {\n    panic(\"no\")\n  }\n  3\n}\n",
         "fn f() {\n  while true {\n    break\n    print(1)\n  }\n}\n",
+        "fn f() {\n  while true {\n    print(1)\n  }\n  print(2)\n}\n",
+        "fn f() -> Int {\n  while true {\n    while true { break }\n  }\n  2\n}\n",
     ];
     unused_values: [
         &with("fn f() {\n  count()\n  print(1)\n}"),

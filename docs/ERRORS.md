@@ -1382,7 +1382,7 @@ fn greet(name: String) {
 
 ### W0004: code that can never run
 
-The code before it always leaves, for example with `return` or `break`.
+The code before it always leaves, for example with `return` or `break`, or it is a `while true` loop without a `break`.
 
 ```nawia
 fn double(number: Int) -> Int {
