@@ -93,6 +93,7 @@ Two statements on one line are an error. `return` takes a value only if it start
 | `Unit` | only `()`, the result of code that has nothing to return |
 | `Array<T>` | a growable list of `T` |
 | `Map<K, V>` | values of type `V`, each stored under a key of type `K` |
+| `MapEntry<K, V>` | one key of a map with its value |
 | `Option<T>` | `Some(value)` or `None` |
 | `Result<T, E>` | `Ok(value)` or `Err(error)` |
 | `fn(A, B) -> C` | functions and closures |
@@ -148,8 +149,8 @@ fn count_words(words: Array<String>) -> Map<String, Int> {
 
 fn ages() {
   let ages = ["Ada": 36, "Alan": 41]
-  for name in ages.keys() {
-    print("{name} is {ages[name]}")
+  for (name, age) in ages.entries() {
+    print("{name} is {age}")
   }
 }
 ```
@@ -161,7 +162,8 @@ fn ages() {
 - A map remembers the order in which keys were added. Replacing a value keeps the key's place. Removing a key and adding it again moves it to the end.
 - Two maps are equal if they hold the same keys with equal values, in any order.
 - Writing the same literal key twice in a map literal is an error. If two computed keys turn out equal, the later value wins.
-- `for` doesn't walk a map directly. The error suggests `keys()` or `values()`.
+- `for` doesn't walk a map directly. The error suggests `entries()`, `keys()` or `values()`.
+- `map.entries()` gives an `Array<MapEntry<K, V>>` in the map's order. A `MapEntry` behaves like a struct with the fields `key` and `value`, but only `entries()` makes one: it can't be written as a literal. `for (k, v) in` takes entries apart (§5).
 
 ## 4. Declarations
 
@@ -243,6 +245,8 @@ fn countdown() {
 Conditions must be `Bool`; there is no "truthy". Braces are required, parentheses are not. An `if` without `else` has the value `()`.
 
 `a..b` stops before `b`, and `a..=b` includes it. `for` over an array walks the array as it was when the loop started. `break` and `continue` work in both loops. Loops have the value `()`.
+
+`for (k, v) in entries` walks an array of `MapEntry` values and names the key and the value of each one. Either name can be `_`. This form works only for map entries, so it is an error for a range or any other array. There are no tuples in version 1.
 
 ### match
 
@@ -433,7 +437,7 @@ Methods. A star marks the ones that change the array or map in place, so they ne
 | `Bool` | `to_string` |
 | `String` | `length` `is_empty` `chars` `slice(from, to)` `contains` `starts_with` `ends_with` `index_of` `split` `trim` `replace` `repeat` `to_upper` `to_lower` `lines` `parse_int` `parse_float` `code_point` |
 | `Array<T>` | `length` `is_empty` `get` `first` `last` `push`* `pop`* `insert`* `remove`* `clear`* `map` `filter` `each` `fold` `any` `all` `find` `index_of` `contains` `slice` `concat` `reversed` `sorted` `sorted_by` `join` |
-| `Map<K, V>` | `length` `is_empty` `get` `contains_key` `remove`* `clear`* `keys` `values` `each` |
+| `Map<K, V>` | `length` `is_empty` `get` `contains_key` `remove`* `clear`* `keys` `values` `entries` `each` |
 | `Option<T>` | `is_some` `is_none` `unwrap_or` `map` `and_then` `ok_or` `expect(message)` |
 | `Result<T, E>` | `is_ok` `is_err` `unwrap_or` `map` `map_err` `and_then` `ok` `expect(message)` |
 
@@ -448,7 +452,7 @@ Notes:
 - `parse_int`, `parse_float`, `index_of`, `find`, `first`, `last` and `pop` return an `Option`.
 - `pop` returns an `Option`, so using it only to drop the last item is written `let _ = xs.pop()`. `push`, `insert`, `remove` and `clear` return `()`.
 - `remove(index)` panics if the index is outside the array. `remove(key)` on a map does nothing if the key is missing.
-- `keys` and `values` give arrays in the map's order. `each` on a map takes a function of the key and the value.
+- `keys`, `values` and `entries` give arrays in the map's order. `each` on a map takes a function of the key and the value.
 - `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
 - `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
 
@@ -500,8 +504,10 @@ block       = "{" statement* expr? "}" ;
 statement   = ("let" | "var") (lower | "_") (":" type)? "=" expr end
             | place assign_op expr end
             | "while" expr block end
-            | "for" (lower | "_") "in" (expr | range) block end
+            | "for" for_names "in" (expr | range) block end
             | expr end ;
+for_names   = name | "(" name "," name ","? ")" ;
+name        = lower | "_" ;
 assign_op   = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
 place       = lower ("." lower | "[" expr "]")* ;
 range       = expr (".." | "..=") expr ;
