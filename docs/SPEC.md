@@ -217,7 +217,7 @@ From tightest to loosest:
 
 ### Order of evaluation
 
-Left to right, always: the function before its arguments, arguments in order, the left operand before the right.
+Left to right, always: the function before its arguments, arguments in order, the left operand before the right. In `"{a} {b}"`, `a` becomes text before `b` is worked out.
 
 ### Blocks
 
@@ -438,9 +438,9 @@ Functions:
 |---|---|
 | `print(value)` | writes any printable value and a newline |
 | `panic(message)` | stops the program (§9) |
-| `min(a, b)` `max(a, b)` | on two `Int`s or two `Float`s |
+| `min(a, b)` `max(a, b)` | on two `Int`s or two `Float`s; if one is NaN, so is the result |
 
-Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`, `["a": 1]`. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
+Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`, `["a": 1]`. Between these quotes, `"`, `\`, newlines, tabs, carriage returns and the character 0 are written as escapes. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
 
 Methods. A star marks the ones that change the array or map in place, so they need a `var`:
 
@@ -467,6 +467,10 @@ Notes:
 - `pop` returns an `Option`, so using it only to drop the last item is written `let _ = xs.pop()`. `push`, `insert`, `remove` and `clear` return `()`.
 - `remove(index)` panics if the index is outside the array. `remove(key)` on a map does nothing if the key is missing.
 - `keys`, `values` and `entries` give arrays in the map's order. `each` on a map takes a function of the key and the value.
+- `slice(from, to)` starts at `from` and stops before `to`. It panics unless `0 <= from <= to <= length`.
+- `insert(index, item)` panics unless the index is from 0 to the length, which is the end.
+- `parse_int` reads digits with an optional sign. `parse_float` also reads a fraction and an exponent, written as in a program. Anything else gives `None`, also spaces and numbers that don't fit.
+- `expect(message)` panics with that message if there is no value. For a `Result`, the panic also shows the error.
 - `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
 - `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
 - `sorted_by` takes a function that says whether its first item has to come before its second: `people.sorted_by(fn(a, b) { a.age < b.age })`. It keeps the order of items if neither comes first.
@@ -497,7 +501,7 @@ fn pay(price: Money) {
 
 ## 9. Panics and exit codes
 
-A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, reading a key that a map doesn't have, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It stops the program and prints a message to standard error.
+A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, a `slice` or `insert` that doesn't fit, reading a key that a map doesn't have, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It stops the program and prints a message to standard error.
 
 The message looks like a compile error and is just as exact: it shows the source line and underlines the expression that failed, not only its line. This holds in every way of running a program.
 

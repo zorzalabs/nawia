@@ -1439,3 +1439,19 @@ fn name(number: Int) -> String {
   }
 }
 ```
+
+## Panics
+
+A panic stops a running program, so it has no code. It means that the program has a bug. The message marks the expression that failed and shows the values in it.
+
+| Message | What to do |
+|---|---|
+| this addition is too big for an Int | An `Int` holds whole numbers from -9223372036854775808 to 9223372036854775807. Check the size first, or use a `Float`. There are messages like this for all maths on `Int`s, and for numbers that are too small. |
+| an Int can't be divided by zero | Check with `if` whether the number is 0. |
+| there is no item at index 3 | The first item is at index 0, so the last one is at the length minus 1. If an item can be missing, use `get`, which returns an `Option`. |
+| a new item can't go to index 5 | `insert` takes an index from 0 to the length, which is the end. |
+| there is no slice from 2 to 9 | Both numbers of `slice` can be from 0 to the length, and the first one can't be the bigger one. |
+| an empty String has no code point | Check the text with `is_empty` first. |
+| calls are nested too deeply | Most often, a function calls itself without an end. It needs a case where it stops. |
+
+Two panics have a message that the program chooses: `panic(message)`, and `expect(message)` on a `None` or an `Err`.

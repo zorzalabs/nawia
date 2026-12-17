@@ -7,7 +7,7 @@ Nawia is a small, statically typed, general purpose programming language with tw
 - **Error messages that teach.** The compiler shows your code, underlines the exact spot, explains the problem in plain words and suggests a fix.
 - **Everything in the browser.** The compiler itself will run as WebAssembly, so you can try the language without installing anything.
 
-> **Status: early work.** The language is specified, and the compiler can check programs and explain what is wrong with them. You can't run programs yet, and maps are still missing.
+> **Status: early work.** You can run programs, try things out in a REPL, and let the compiler explain what is wrong. Maps and parts of the library are still missing, and there is no WebAssembly output yet.
 
 ```
 struct Point { x: Float, y: Float }
@@ -41,6 +41,19 @@ error[E0304]: Array<Int> has no method called `lenght`
   help: did you mean `length`?
 ```
 
+A running program that has to stop is just as exact:
+
+```
+panic: this addition is too big for an Int
+
+  bank.nwa:12:15
+
+  12 |   let total = balance + deposit
+     |               ^^^^^^^^^^^^^^^^^ 9223372036854775807 + 1
+
+  An Int holds whole numbers up to 9223372036854775807.
+```
+
 ## Why Nawia?
 
 In Slavic folklore, Nawia (say "NAH-vya") is the land of the dead: the underworld at the roots of the world tree, ruled by the god Weles. This compiler catches your bugs and explains them before your program ever runs. So Nawia is where your bugs go to die.
@@ -57,8 +70,11 @@ You need [Rust](https://rustup.rs).
 
 ```sh
 cargo test --workspace
-cargo run -p nawia -- check program.nwa
+cargo run --release -p nawia -- run examples/life.nwa
+cargo run --release -p nawia -- repl
 ```
+
+There are more programs in [examples](examples).
 
 ## License
 

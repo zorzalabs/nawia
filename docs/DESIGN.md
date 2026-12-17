@@ -80,6 +80,8 @@ The exact edits also drive quick fixes in editors. The browser and the editor ge
 
 We write our own renderer, although crates like `ariadne` and `miette` exist. The layout is our main feature, and we want full control over it.
 
+A panic of a running program is a diagnostic too, with the same layout but without a code (SPEC §9).
+
 Codes are grouped: `E00xx` lexer, `E01xx` parser, `E02xx` names, `E03xx` types, `E04xx` patterns, `W` for warnings.
 
 Spans are byte offsets into the UTF-8 source. Lines and columns are worked out only for display, because terminals, browsers and editors count columns differently.
@@ -247,12 +249,21 @@ The interpreter builds the same message from the same parts. Differential tests 
 
 ## 7. Interpreter and differential testing
 
-The interpreter is the reference: simple code that follows the spec line by line, slow but easy to trust. Output goes through a trait, so tests and the browser can capture it. It limits call depth, so endless recursion gives a Nawia error and not a crash.
+The interpreter is the reference: simple code that follows the spec line by line, slow but easy to trust.
+
+**The host** is a trait with two jobs: it takes the output, and it says how deep the interpreter may nest its own calls. So tests and the browser can capture the output, and endless recursion gives a Nawia panic and not a crash. Every nested expression, block and call is one level. A test measures how much of the call stack a level needs, for many kinds of nesting. The command line tool runs everything on a thread with a 256 MB stack, which is enough for tens of thousands of nested calls.
+
+**Deep values** are a danger of their own. A list of a million `Node(1, Node(2, ...))` is fine to build in a loop, but freeing, comparing or printing it with recursion would use up the stack. These three use a list of things to do instead.
+
+**Captured variables** move to a shared place the first time that a closure uses them. All others stay in the frame of their function.
+
+**Known limit:** a closure that captures the `var` that holds it is never freed, because values are counted references. WebAssembly has a real garbage collector.
 
 Every example and many generated programs run in both the interpreter and compiled WebAssembly under wasmtime. Standard output, exit code and panic message must be the same. If they differ, the spec decides who is right.
 
 ## 8. Tools on top
 
+- **REPL:** each input is checked on its own, against everything declared before. Messages can point at earlier inputs, because all of them together are one source text. A `let` outside of functions is a constant, so functions can use it, as in a file. Any name can be declared again. Old code was checked with the old types, so it keeps the old declaration, except if a new function has the same types: then old code calls the new one. If an input panics, its declarations don't exist.
 - **Formatter:** one style, no options. It works on the tree and puts the saved comments back by position. Tests: formatting twice changes nothing, and the tree and comments stay the same.
 - **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter.
 - **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs. After a dot it offers fields, built-in methods, and every function whose first parameter fits, since that is how people find functions in a language with dot calls.
