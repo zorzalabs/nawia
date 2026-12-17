@@ -1,0 +1,2 @@
+# Snapshots compare exact bytes, so line endings must match everywhere.
+* text=auto eol=lf
