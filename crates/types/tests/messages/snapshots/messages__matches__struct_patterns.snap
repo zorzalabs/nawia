@@ -1,0 +1,39 @@
+---
+source: crates/types/tests/messages/matches.rs
+expression: "crate ::\nshow(&\n[shape!(\"    Circle(Point { x }, r) => r,\"),\nshape!(\"    Circle(Point { x, z }, r) => r,\"),\nshape!(\"    Circle(Point { x, x: 1, .. }, r) => r,\"),])"
+---
+error[E0309]: this pattern says nothing about `y`
+
+  test.nwa:6:12
+
+  6 |     Circle(Point { x }, r) => r,
+    |            ^^^^^ some fields are missing
+
+  help: if the others don't matter, end with `..`
+
+  6 |     Circle(Point { x, .. }, r) => r,
+    |                     ~~~~
+
+----------
+
+error[E0305]: Point has no field called `z`
+
+  test.nwa:6:23
+
+  6 |     Circle(Point { x, z }, r) => r,
+    |                       ^ not a field of Point
+
+  help: it has `y`
+
+----------
+
+error[E0309]: the field `x` is in this pattern twice
+
+  test.nwa:6:23
+
+  6 |     Circle(Point { x, x: 1, .. }, r) => r,
+    |                    -  ^ this is the second one
+    |                    |
+    |                    the first one is here
+
+  help: leave one of them out

@@ -1,0 +1,475 @@
+//! `match` and its patterns.
+
+use std::collections::HashMap;
+
+use nawia_diagnostics::{Edit, Span};
+use nawia_syntax::ast::{self, Name, PatternKind};
+
+use super::control::Branches;
+use super::{Body, Variable, VariableKind, Want, Why};
+use crate::declarations::{Owner, VariantRef};
+use crate::infer::Origin;
+use crate::tree::{Arm, Expr, ExprKind, Pattern};
+use crate::{LocalId, Type, errors};
+
+/// The names that a pattern gives to parts of the value.
+type Names = Vec<(Name, LocalId)>;
+
+impl Body<'_> {
+    pub(super) fn match_expr(
+        &mut self,
+        subject: &ast::Expr,
+        arms: &[ast::Arm],
+        want: Option<&Want>,
+        span: Span,
+    ) -> Expr {
+        let subject = self.expr(subject, None);
+        let one = self.globals.one(&self.unknowns.fill(&subject.ty));
+        let of_subject = Want {
+            ty: subject.ty.clone(),
+            why: Why::new(subject.span, format!("this is {one}")),
+        };
+        let mut branches = Branches::new(want);
+        let mut typed = Vec::new();
+        for arm in arms {
+            self.scopes.push(HashMap::new());
+            let mut names = Names::new();
+            let pattern = self.pattern(&arm.pattern, &of_subject, &mut names);
+            self.report_repeated_names(&names);
+            for (name, id) in names {
+                let scope = self.scopes.last_mut().expect("it was added above");
+                scope.insert(name.text, id);
+            }
+            let guard = (arm.guard.as_ref()).map(|guard| self.condition(guard, "a `match` arm"));
+            let body = self.expr(&arm.body, branches.want.clone().as_ref());
+            branches.add(self, &body.ty, body.span);
+            self.scopes.pop();
+            typed.push(Arm {
+                pattern,
+                guard,
+                body,
+            });
+        }
+        Expr {
+            kind: ExprKind::Match {
+                subject: Box::new(subject),
+                arms: typed,
+            },
+            ty: branches.finish(),
+            span,
+        }
+    }
+
+    fn report_repeated_names(&mut self, names: &Names) {
+        let mut seen: HashMap<&str, Span> = HashMap::new();
+        for (name, _) in names {
+            match seen.get(name.text.as_str()) {
+                Some(&first) => {
+                    let error = errors::name_twice_in_pattern(&name.text, name.span, first);
+                    self.reports.add(error);
+                }
+                None => {
+                    seen.insert(&name.text, name.span);
+                }
+            }
+        }
+    }
+
+    /// Checks a pattern against the type of the value that it looks at.
+    fn pattern(&mut self, pattern: &ast::Pattern, want: &Want, names: &mut Names) -> Pattern {
+        let span = pattern.span;
+        match &pattern.kind {
+            PatternKind::Wildcard => Pattern::Any,
+            PatternKind::Error => {
+                self.lost
+                    .extend(crate::declarations::words(self.source, span));
+                Pattern::Any
+            }
+            PatternKind::Name(text) => {
+                let name = Name {
+                    text: text.clone(),
+                    span,
+                };
+                self.pattern_name(name, VariableKind::Pattern, want, names)
+            }
+            PatternKind::Int(value) => {
+                self.fit_pattern(&Type::Int, span, want);
+                Pattern::Int(*value)
+            }
+            PatternKind::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                self.fit_pattern(&Type::Int, span, want);
+                match (inclusive, end.checked_sub(1)) {
+                    (true, _) => Pattern::Range(*start, *end),
+                    (false, Some(last)) => Pattern::Range(*start, last),
+                    // Nothing is smaller than the smallest Int.
+                    (false, None) => Pattern::Range(1, 0),
+                }
+            }
+            PatternKind::String(text) => {
+                self.fit_pattern(&Type::String, span, want);
+                Pattern::String(text.clone())
+            }
+            PatternKind::Bool(value) => {
+                self.fit_pattern(&Type::Bool, span, want);
+                Pattern::Bool(*value)
+            }
+            PatternKind::Variant {
+                enum_name,
+                name,
+                args,
+            } => self.variant_pattern((enum_name.as_ref(), name), args, want, span, names),
+            PatternKind::Struct { name, fields, rest } => {
+                self.struct_pattern(name, fields, *rest, want, span, names)
+            }
+            PatternKind::Or(patterns) => self.or_pattern(patterns, want, names),
+        }
+    }
+
+    fn pattern_name(
+        &mut self,
+        name: Name,
+        kind: VariableKind,
+        want: &Want,
+        names: &mut Names,
+    ) -> Pattern {
+        let id = self.add_variable(Variable {
+            name: name.text.clone(),
+            span: name.span,
+            ty: want.ty.clone(),
+            kind,
+            is_captured: false,
+        });
+        names.push((name, id));
+        Pattern::Name(id)
+    }
+
+    /// Reports a pattern that can never fit, because it is for another type.
+    fn fit_pattern(&mut self, ty: &Type, span: Span, want: &Want) -> bool {
+        if self.unknowns.unify(ty, &want.ty, span).is_ok() {
+            return true;
+        }
+        let of_pattern = self.globals.one(&self.unknowns.fill(ty));
+        let of_value = self.globals.one(&self.unknowns.fill(&want.ty));
+        let error = errors::pattern_type(span, &of_pattern, &of_value);
+        let error = match want.why.span {
+            Some(span) => error.with_label(span, want.why.text.as_str()),
+            None => error,
+        };
+        self.reports.add(match self.look(&want.ty) {
+            Type::Option(_) => error.with_help("for the value in an Option, write `Some(...)`"),
+            Type::Result(..) => error.with_help("for the value in a Result, write `Ok(...)`"),
+            Type::Float => error.with_help("a Float can't be matched. Use `if` to compare it"),
+            _ => error,
+        });
+        false
+    }
+
+    /// Checks the patterns in one that makes no sense. Their names still count
+    /// as declared, so that uses of them don't look wrong.
+    fn broken_patterns<'p>(
+        &mut self,
+        patterns: impl Iterator<Item = &'p ast::Pattern>,
+        names: &mut Names,
+    ) -> Pattern {
+        let want = Want {
+            ty: Type::Error,
+            why: Why::general(""),
+        };
+        for pattern in patterns {
+            self.pattern(pattern, &want, names);
+        }
+        Pattern::Any
+    }
+
+    // Variants.
+
+    fn variant_pattern(
+        &mut self,
+        (enum_name, name): (Option<&Name>, &Name),
+        args: &[ast::Pattern],
+        want: &Want,
+        span: Span,
+        names: &mut Names,
+    ) -> Pattern {
+        let ty = self.look(&want.ty);
+        let owner = match ty {
+            Type::Option(_) => Some(Owner::Option),
+            Type::Result(..) => Some(Owner::Result),
+            Type::Enum(id) => Some(Owner::Enum(id)),
+            _ => None,
+        };
+        let variant = match (owner, enum_name) {
+            _ if name.is_missing() || ty == Type::Error => None,
+            // The type is known, so the bare name is enough.
+            (Some(owner), None) => self.variant_of(owner, name, want),
+            _ => self.find_variant(enum_name, name, Some(want)),
+        };
+        let Some(variant) = variant else {
+            return self.broken_patterns(args.iter(), names);
+        };
+        let (wants, result) = self.pattern_types(variant, want, span);
+        if !self.fit_pattern(&result, span, want) {
+            return self.broken_patterns(args.iter(), names);
+        }
+        if wants.len() != args.len() {
+            let declared = self.globals.variant_span(variant);
+            let mut error = errors::wrong_pattern_count(&name.text, span, wants.len(), args.len());
+            if let Some(declared) = declared {
+                error = error.with_label(declared, "it is declared here");
+            }
+            if args.is_empty() {
+                let all = vec!["_"; wants.len()].join(", ");
+                let edits = vec![Edit::new(Span::at(span.end), format!("({all})"))];
+                error = error.with_fix("write `_` for values that don't matter", edits);
+            }
+            self.reports.add(error);
+            return self.broken_patterns(args.iter(), names);
+        }
+        let inside = (args.iter().zip(&wants))
+            .map(|(arg, want)| self.pattern(arg, want, names))
+            .collect();
+        Pattern::Variant(variant.index, inside)
+    }
+
+    /// Finds a variant of one enum. If another enum has it, that is the
+    /// mistake.
+    fn variant_of(&mut self, owner: Owner, name: &Name, want: &Want) -> Option<VariantRef> {
+        let globals = self.globals;
+        let names = globals.variant_names(owner);
+        if let Some(index) = names.iter().position(|known| *known == name.text) {
+            return Some(VariantRef { owner, index });
+        }
+        let others = globals.variants.get(&name.text);
+        if let Some(other) = others.and_then(|others| others.first()) {
+            let of_value = globals.one(&self.unknowns.fill(&want.ty));
+            let other = globals.owner_name(other.owner);
+            let error = errors::variant_of_other(name.span, &name.text, other, &of_value);
+            self.reports.add(match want.why.span {
+                Some(span) => error.with_label(span, want.why.text.as_str()),
+                None => error,
+            });
+        } else {
+            self.report_no_such_variant(name, owner);
+        }
+        None
+    }
+
+    /// The types of the values in a variant, and the type of the whole.
+    fn pattern_types(&mut self, variant: VariantRef, want: &Want, span: Span) -> (Vec<Want>, Type) {
+        let globals = self.globals;
+        let value = || Why::new(want.why.span.unwrap_or(span), want.why.text.as_str());
+        let inside = |ty: Type| vec![Want { ty, why: value() }];
+        match variant.owner {
+            Owner::Enum(id) => {
+                let declared = &globals.enums[id.0].variants[variant.index];
+                let spans = &globals.type_spans[id.0][variant.index];
+                let wants = declared.types.iter().zip(spans).map(|(ty, &span)| Want {
+                    ty: ty.clone(),
+                    why: Why::new(
+                        span,
+                        format!("`{}` holds {} here", declared.name, globals.one(ty)),
+                    ),
+                });
+                (wants.collect(), Type::Enum(id))
+            }
+            Owner::Option => {
+                let item = match self.look(&want.ty) {
+                    Type::Option(item) => *item,
+                    _ => self.unknowns.fresh(Origin::Value, span),
+                };
+                let ty = Type::Option(Box::new(item.clone()));
+                match variant.index {
+                    0 => (inside(item), ty),
+                    _ => (Vec::new(), ty),
+                }
+            }
+            Owner::Result => {
+                let (value, error) = match self.look(&want.ty) {
+                    Type::Result(value, error) => (*value, *error),
+                    _ => (
+                        self.unknowns.fresh(Origin::ValueOfErr, span),
+                        self.unknowns.fresh(Origin::ErrorOfOk, span),
+                    ),
+                };
+                let ty = Type::Result(Box::new(value.clone()), Box::new(error.clone()));
+                match variant.index {
+                    0 => (inside(value), ty),
+                    _ => (inside(error), ty),
+                }
+            }
+        }
+    }
+
+    // Structs.
+
+    fn struct_pattern(
+        &mut self,
+        name: &Name,
+        fields: &[(Name, Option<ast::Pattern>)],
+        rest: bool,
+        want: &Want,
+        span: Span,
+        names: &mut Names,
+    ) -> Pattern {
+        let id = self.struct_called(name);
+        let id = id.filter(|&id| self.fit_pattern(&Type::Struct(id), name.span, want));
+        let Some(id) = id else {
+            for (field, pattern) in fields {
+                match pattern {
+                    Some(pattern) => self.broken_patterns([pattern].into_iter(), names),
+                    None => {
+                        let want = Want {
+                            ty: Type::Error,
+                            why: Why::general(""),
+                        };
+                        self.pattern_name(field.clone(), VariableKind::ShortField, &want, names)
+                    }
+                };
+            }
+            return Pattern::Any;
+        };
+        let globals = self.globals;
+        let declared = &globals.structs[id.0];
+        let mut patterns: Vec<(usize, Pattern)> = Vec::new();
+        let mut first_spans: Vec<Option<Span>> = vec![None; declared.fields.len()];
+        let mut is_explained = false;
+        for (field, pattern) in fields {
+            let index = (declared.fields.iter()).position(|known| known.name == field.text);
+            let want = match index {
+                Some(index) => {
+                    let known = &declared.fields[index];
+                    let one = globals.one(&known.ty);
+                    Want {
+                        ty: known.ty.clone(),
+                        why: Why::new(known.span, format!("`{}` is {one}", known.name)),
+                    }
+                }
+                None => {
+                    is_explained = true;
+                    let unused = |name: &&str| !fields.iter().any(|(field, _)| field.text == *name);
+                    let known = declared.fields.iter().map(|field| field.name.as_str());
+                    let known = known.filter(unused).collect();
+                    self.report_unknown_field(field, Type::Struct(id), known);
+                    Want {
+                        ty: Type::Error,
+                        why: Why::general(""),
+                    }
+                }
+            };
+            let pattern = match pattern {
+                Some(pattern) => self.pattern(pattern, &want, names),
+                None => self.pattern_name(field.clone(), VariableKind::ShortField, &want, names),
+            };
+            let Some(index) = index else {
+                continue;
+            };
+            if let Some(first) = first_spans[index] {
+                let error = errors::field_twice_in_pattern(&field.text, field.span, first);
+                self.reports.add(error);
+                continue;
+            }
+            first_spans[index] = Some(field.span);
+            patterns.push((index, pattern));
+        }
+        let missing: Vec<&str> = (declared.fields.iter().zip(&first_spans))
+            .filter(|(_, span)| span.is_none())
+            .map(|(field, _)| field.name.as_str())
+            .collect();
+        if !rest && !is_explained && !missing.is_empty() {
+            let error = errors::missing_in_pattern(name.span, &missing);
+            // The `..` goes behind the last field, which may have a comma.
+            let inside = self.code(Span::new(span.start, span.end.saturating_sub(1)));
+            let end = Span::at(span.start + inside.trim_end().len());
+            let dots = match inside.trim_end().chars().next_back() {
+                Some(',') => " ..",
+                Some('{') => " .. ",
+                _ => ", ..",
+            };
+            self.reports.add(error.with_fix(
+                "if the others don't matter, end with `..`",
+                vec![Edit::new(end, dots)],
+            ));
+        }
+        Pattern::Struct(patterns)
+    }
+
+    // Alternatives.
+
+    /// `A(x) | B(x)`. Each side makes its own variables first. Then those of
+    /// the other sides are replaced by those of the first one.
+    fn or_pattern(&mut self, patterns: &[ast::Pattern], want: &Want, names: &mut Names) -> Pattern {
+        let mut firsts = Names::new();
+        let mut typed = Vec::new();
+        for (number, pattern) in patterns.iter().enumerate() {
+            if number == 0 {
+                typed.push(self.pattern(pattern, want, &mut firsts));
+                continue;
+            }
+            let mut others = Names::new();
+            let mut alternative = self.pattern(pattern, want, &mut others);
+            self.report_repeated_names(&others);
+            let mut same = HashMap::new();
+            for (name, id) in &others {
+                let Some((first, first_id)) = firsts.iter().find(|(n, _)| n.text == name.text)
+                else {
+                    let error = errors::not_on_both_sides(&name.text, name.span, patterns[0].span);
+                    self.reports.add(error);
+                    continue;
+                };
+                same.insert(*id, *first_id);
+                let first_type = self.variables[first_id.0].ty.clone();
+                let other_type = self.variables[id.0].ty.clone();
+                if self
+                    .unknowns
+                    .unify(&other_type, &first_type, name.span)
+                    .is_err()
+                {
+                    let here = self.globals.one(&self.unknowns.fill(&other_type));
+                    let there = self.globals.one(&self.unknowns.fill(&first_type));
+                    let error = errors::other_type_on_other_side(&name.text, name.span, &here);
+                    self.reports
+                        .add(error.with_label(first.span, format!("here it is {there}")));
+                }
+            }
+            for (name, _) in &firsts {
+                if others.iter().all(|(other, _)| other.text != name.text) {
+                    let error = errors::not_on_both_sides(&name.text, name.span, pattern.span);
+                    self.reports.add(error);
+                }
+            }
+            replace_names(&mut alternative, &same);
+            typed.push(alternative);
+        }
+        names.append(&mut firsts);
+        Pattern::Or(typed)
+    }
+}
+
+fn replace_names(pattern: &mut Pattern, same: &HashMap<LocalId, LocalId>) {
+    match pattern {
+        Pattern::Name(id) => {
+            if let Some(first) = same.get(id) {
+                *id = *first;
+            }
+        }
+        Pattern::Variant(_, patterns) | Pattern::Or(patterns) => {
+            for pattern in patterns {
+                replace_names(pattern, same);
+            }
+        }
+        Pattern::Struct(fields) => {
+            for (_, pattern) in fields {
+                replace_names(pattern, same);
+            }
+        }
+        Pattern::Any
+        | Pattern::Int(_)
+        | Pattern::Range(..)
+        | Pattern::String(_)
+        | Pattern::Bool(_) => {}
+    }
+}

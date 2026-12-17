@@ -4,10 +4,10 @@ use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, StringPart};
 
 use super::{Body, Want, Why};
-use crate::Type;
 use crate::built_in::Needs;
 use crate::infer::Origin;
 use crate::tree::{Expr, ExprKind};
+use crate::{Type, errors};
 
 impl Body<'_> {
     /// Checks an expression. With a `want`, the value is compared with it, and
@@ -36,6 +36,22 @@ impl Body<'_> {
                 then,
                 otherwise,
             } => return self.if_expr(condition, then, otherwise.as_deref(), want, span),
+            ast::ExprKind::Match { subject, arms } => {
+                return self.match_expr(subject, arms, want, span);
+            }
+            ast::ExprKind::Try(value) => {
+                self.reports.count += 1;
+                self.expr(value, None);
+                self.error(span)
+            }
+            ast::ExprKind::Map(entries) => {
+                for (key, value) in entries {
+                    self.expr(key, None);
+                    self.expr(value, None);
+                }
+                self.reports.join("map", errors::no_maps(span));
+                self.error(span)
+            }
             ast::ExprKind::Return(value) => self.return_expr(value.as_deref(), span),
             ast::ExprKind::Break => self.jump(ExprKind::Break, span),
             ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
@@ -85,11 +101,6 @@ impl Body<'_> {
                 for part in parts {
                     self.expr(part, None);
                 }
-                self.error(span)
-            }
-            // The other kinds come next.
-            _ => {
-                self.reports.count += 1;
                 self.error(span)
             }
         };

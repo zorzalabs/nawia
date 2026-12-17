@@ -1,0 +1,42 @@
+---
+source: crates/types/tests/messages/matches.rs
+expression: "crate ::\nshow(&\n[shape!(\"    Circle(r) => 1.0,\"), shape!(\"    Circle => 1.0,\"),\nshape!(\"    Empty(_) => 1.0,\"),])"
+---
+error[E0403]: `Circle` holds 2 values, but the pattern has 1
+
+  test.nwa:6:5
+
+  2 | enum Shape { Circle(Point, Float), Square(Float), Empty }
+    |              -------------------- it is declared here
+  ...
+  6 |     Circle(r) => 1.0,
+    |     ^^^^^^^^^ something is missing here
+
+----------
+
+error[E0403]: `Circle` holds 2 values, but the pattern has none
+
+  test.nwa:6:5
+
+  2 | enum Shape { Circle(Point, Float), Square(Float), Empty }
+    |              -------------------- it is declared here
+  ...
+  6 |     Circle => 1.0,
+    |     ^^^^^^ something is missing here
+
+  help: write `_` for values that don't matter
+
+  6 |     Circle(_, _) => 1.0,
+    |           ~~~~~~
+
+----------
+
+error[E0403]: `Empty` holds no values, but the pattern has 1
+
+  test.nwa:6:5
+
+  2 | enum Shape { Circle(Point, Float), Square(Float), Empty }
+    |                                                   ----- it is declared here
+  ...
+  6 |     Empty(_) => 1.0,
+    |     ^^^^^^^^ there are too many here

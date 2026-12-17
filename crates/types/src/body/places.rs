@@ -120,6 +120,9 @@ impl Body<'_> {
                 }
             }
             VariableKind::Loop => errors::change_of_loop(name, span, variable.span),
+            VariableKind::Pattern | VariableKind::ShortField => {
+                errors::change_of_pattern(name, span, variable.span)
+            }
             VariableKind::Param => errors::change_of_param(name, span, variable.span),
         };
         self.reports.join(format!("variable {index}"), error);

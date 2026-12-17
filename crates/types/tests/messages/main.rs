@@ -24,6 +24,7 @@ mod closures;
 mod control;
 mod declarations;
 mod docs;
+mod matches;
 mod methods;
 mod operators;
 mod structs;

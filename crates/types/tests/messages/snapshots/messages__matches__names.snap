@@ -1,0 +1,59 @@
+---
+source: crates/types/tests/messages/matches.rs
+expression: "crate ::\nshow(&\n[shape!(\"    Circle(Point { x: a, y: a }, _) => 1.0,\"),\nshape!(\"    Circle(_, r) | Square(_) => r,\"),\nshape!(\"    Square(r) | Circle(r, _) => 1.0,\"),\nshape!(\"    Square(r) => { r = 1.0\\n      r },\"),])"
+---
+error[E0404]: the name `a` is in this pattern twice
+
+  test.nwa:6:29
+
+  6 |     Circle(Point { x: a, y: a }, _) => 1.0,
+    |                       -     ^ this is the second one
+    |                       |
+    |                       the first one is here
+
+  A name in a pattern is a new variable, and not a comparison.
+
+  help: to ask whether two parts are equal, give them two names and add a
+  condition: `Pair(a, b) if a == b => ...`
+
+----------
+
+error[E0404]: `r` is only on one side of the `|`
+
+  test.nwa:6:15
+
+  6 |     Circle(_, r) | Square(_) => r,
+    |               ^    --------- but not here
+    |               |
+    |               it is here
+
+  The code after the `=>` runs for both sides, so both have to give it the
+  same names.
+
+  help: write `_` if the value isn't needed, or make two arms out of this one
+
+----------
+
+error[E0404]: `r` has different types on the two sides of the `|`
+
+  test.nwa:6:24
+
+  6 |     Square(r) | Circle(r, _) => 1.0,
+    |            -           ^ here it is a Point
+    |            |
+    |            here it is a Float
+
+  help: make two arms out of this one
+
+----------
+
+error[E0207]: `r` can't change, because it comes from a pattern
+
+  test.nwa:6:20
+
+  6 |     Square(r) => { r = 1.0
+    |            -       ^ this would change it
+    |            |
+    |            it is declared here
+
+  help: use a copy: `var new_r = r`

@@ -14,6 +14,7 @@ mod closures;
 mod control;
 mod expressions;
 mod finish;
+mod matches;
 mod methods;
 mod mismatch;
 mod names;
@@ -102,6 +103,10 @@ enum VariableKind {
     Param,
     /// A name between `for` and `in`.
     Loop,
+    /// A name in a pattern.
+    Pattern,
+    /// The `y` in a pattern such as `Point { y }`.
+    ShortField,
 }
 
 /// A function or closure that is being checked.

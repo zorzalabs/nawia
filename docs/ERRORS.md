@@ -1088,3 +1088,79 @@ fn line(numbers: Array<Int>) -> String {
   numbers.map(fn(n) { n.to_string() }).join(", ")
 }
 ```
+
+## Patterns
+
+### E0402: a pattern of the wrong type
+
+The pattern is for values of another type, so it could never fit.
+
+```nawia
+fn name(number: Int) -> String {
+  match number {
+    "1" => "one",
+    _ => "many",
+  }
+}
+```
+
+```nawia
+fn name(number: Int) -> String {
+  match number {
+    1 => "one",
+    _ => "many",
+  }
+}
+```
+
+### E0403: wrong number of values in a pattern
+
+A pattern for a variant needs a pattern for each value in it. Write `_` for those that don't matter.
+
+```nawia
+enum Shape { Circle(Float), Rect(Float, Float) }
+
+fn width(shape: Shape) -> Float {
+  match shape {
+    Circle(r) => r * 2.0,
+    Rect(w) => w,
+  }
+}
+```
+
+```nawia
+enum Shape { Circle(Float), Rect(Float, Float) }
+
+fn width(shape: Shape) -> Float {
+  match shape {
+    Circle(r) => r * 2.0,
+    Rect(w, _) => w,
+  }
+}
+```
+
+### E0404: names in a pattern that don't fit together
+
+Each name can be in a pattern only once. If there is a `|`, both sides need the same names with the same types, because the code after the `=>` runs for both.
+
+```nawia
+enum Move { Left(Int), Right(Int), Stop }
+
+fn steps(move: Move) -> Int {
+  match move {
+    Left(n) | Right(m) => n,
+    Stop => 0,
+  }
+}
+```
+
+```nawia
+enum Move { Left(Int), Right(Int), Stop }
+
+fn steps(move: Move) -> Int {
+  match move {
+    Left(n) | Right(n) => n,
+    Stop => 0,
+  }
+}
+```

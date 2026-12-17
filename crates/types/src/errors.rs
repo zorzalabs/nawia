@@ -31,6 +31,9 @@ pub const CHECKER_CODES: &[&str] = &[
     NO_MAPS,
     ENDLESS,
     WRONG_ITEMS,
+    PATTERN_TYPE,
+    PATTERN_COUNT,
+    NAMES_IN_PATTERN,
 ];
 
 const UNKNOWN_NAME: &str = "E0201";
@@ -59,6 +62,9 @@ const NO_INDEX: &str = "E0316";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
 const WRONG_ITEMS: &str = "E0319";
+const PATTERN_TYPE: &str = "E0402";
+const PATTERN_COUNT: &str = "E0403";
+const NAMES_IN_PATTERN: &str = "E0404";
 
 /// `1 value`, `2 values`
 pub(crate) fn count(number: usize, what: &str) -> String {
@@ -721,4 +727,119 @@ pub(crate) fn closure_calls_itself(span: Span, name: &str) -> Diagnostic {
     .with_help(format!(
         "write a function instead: `fn {name}(...) {{ ... }}`"
     ))
+}
+
+// Patterns.
+
+pub(crate) fn change_of_pattern(name: &str, span: Span, declared: Span) -> Diagnostic {
+    cant_change(
+        span,
+        format!("`{name}` can't change, because it comes from a pattern"),
+    )
+    .with_label(declared, "it is declared here")
+    .with_help(format!("use a copy: `var new_{name} = {name}`"))
+}
+
+pub(crate) fn pattern_type(span: Span, of_pattern: &str, of_value: &str) -> Diagnostic {
+    Diagnostic::error(
+        PATTERN_TYPE,
+        format!("this pattern is for {of_pattern}, but the value is {of_value}"),
+        span,
+        "this can never fit",
+    )
+}
+
+pub(crate) fn variant_of_other(span: Span, name: &str, other: &str, of_value: &str) -> Diagnostic {
+    Diagnostic::error(
+        PATTERN_TYPE,
+        format!("`{name}` is a variant of {other}, but the value is {of_value}"),
+        span,
+        "this can never fit",
+    )
+}
+
+pub(crate) fn wrong_pattern_count(
+    name: &str,
+    span: Span,
+    wanted: usize,
+    found: usize,
+) -> Diagnostic {
+    let found_text = match found {
+        0 => "none".to_string(),
+        _ => found.to_string(),
+    };
+    Diagnostic::error(
+        PATTERN_COUNT,
+        format!(
+            "`{name}` holds {}, but the pattern has {found_text}",
+            count(wanted, "value")
+        ),
+        span,
+        match found < wanted {
+            true => "something is missing here",
+            false => "there are too many here",
+        },
+    )
+}
+
+pub(crate) fn name_twice_in_pattern(name: &str, span: Span, first: Span) -> Diagnostic {
+    Diagnostic::error(
+        NAMES_IN_PATTERN,
+        format!("the name `{name}` is in this pattern twice"),
+        span,
+        "this is the second one",
+    )
+    .with_label(first, "the first one is here")
+    .with_explanation("A name in a pattern is a new variable, and not a comparison.")
+    .with_help(
+        "to ask whether two parts are equal, give them two names and add a condition: \
+         `Pair(a, b) if a == b => ...`",
+    )
+}
+
+/// `A(x) | B`
+pub(crate) fn not_on_both_sides(name: &str, span: Span, other: Span) -> Diagnostic {
+    Diagnostic::error(
+        NAMES_IN_PATTERN,
+        format!("`{name}` is only on one side of the `|`"),
+        span,
+        "it is here",
+    )
+    .with_label(other, "but not here")
+    .with_explanation(
+        "The code after the `=>` runs for both sides, so both have to give it the same names.",
+    )
+    .with_help("write `_` if the value isn't needed, or make two arms out of this one")
+}
+
+pub(crate) fn other_type_on_other_side(name: &str, span: Span, here: &str) -> Diagnostic {
+    Diagnostic::error(
+        NAMES_IN_PATTERN,
+        format!("`{name}` has different types on the two sides of the `|`"),
+        span,
+        format!("here it is {here}"),
+    )
+    .with_help("make two arms out of this one")
+}
+
+pub(crate) fn field_twice_in_pattern(name: &str, span: Span, first: Span) -> Diagnostic {
+    Diagnostic::error(
+        FIELDS,
+        format!("the field `{name}` is in this pattern twice"),
+        span,
+        "this is the second one",
+    )
+    .with_label(first, "the first one is here")
+    .with_help("leave one of them out")
+}
+
+pub(crate) fn missing_in_pattern(span: Span, missing: &[&str]) -> Diagnostic {
+    let names: Vec<String> = missing.iter().map(|name| format!("`{name}`")).collect();
+    let names = listed(&names);
+    Diagnostic::error(
+        FIELDS,
+        format!("this pattern says nothing about {names}"),
+        span,
+        "some fields are missing",
+    )
 }

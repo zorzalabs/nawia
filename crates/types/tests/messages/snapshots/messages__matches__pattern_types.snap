@@ -1,0 +1,99 @@
+---
+source: crates/types/tests/messages/matches.rs
+expression: "crate ::\nshow(&\n[shape!(\"    5 => 1.0,\"), shape!(\"    Red => 1.0,\"),\nshape!(\"    Cirle(_, r) => r,\"), shape!(\"    Square(\\\"a\\\") => 1.0,\"),\nshape!(\"    Color.Red => 1.0,\"), shape!(\"    Point { x, y } => 1.0,\"),\n\"fn f(n: Option<Int>) -> Int {\\n  match n {\\n    5 => 1,\\n    _ => 2,\\n  }\\n}\\n\",\n\"fn f(n: Float) -> Int {\\n  match n {\\n    5 => 1,\\n    _ => 2,\\n  }\\n}\\n\",])"
+---
+error[E0402]: this pattern is for an Int, but the value is a Shape
+
+  test.nwa:6:5
+
+  5 |   match s {
+    |         - this is a Shape
+  6 |     5 => 1.0,
+    |     ^ this can never fit
+
+----------
+
+error[E0402]: `Red` is a variant of Color, but the value is a Shape
+
+  test.nwa:6:5
+
+  5 |   match s {
+    |         - this is a Shape
+  6 |     Red => 1.0,
+    |     ^^^ this can never fit
+
+----------
+
+error[E0203]: Shape has no variant called `Cirle`
+
+  test.nwa:6:5
+
+  6 |     Cirle(_, r) => r,
+    |     ^^^^^ not a variant of Shape
+
+  help: did you mean `Circle`?
+
+  6 |     Circle(_, r) => r,
+    |     ~~~~~~
+
+----------
+
+error[E0402]: this pattern is for a String, but the value is a Float
+
+  test.nwa:6:12
+
+  2 | enum Shape { Circle(Point, Float), Square(Float), Empty }
+    |                                           ----- `Square` holds a Float here
+  ...
+  6 |     Square("a") => 1.0,
+    |            ^^^ this can never fit
+
+  help: a Float can't be matched. Use `if` to compare it
+
+----------
+
+error[E0402]: this pattern is for a Color, but the value is a Shape
+
+  test.nwa:6:5
+
+  5 |   match s {
+    |         - this is a Shape
+  6 |     Color.Red => 1.0,
+    |     ^^^^^^^^^ this can never fit
+
+----------
+
+error[E0402]: this pattern is for a Point, but the value is a Shape
+
+  test.nwa:6:5
+
+  5 |   match s {
+    |         - this is a Shape
+  6 |     Point { x, y } => 1.0,
+    |     ^^^^^ this can never fit
+
+----------
+
+error[E0402]: this pattern is for an Int, but the value is an Option<Int>
+
+  test.nwa:3:5
+
+  2 |   match n {
+    |         - this is an Option<Int>
+  3 |     5 => 1,
+    |     ^ this can never fit
+
+  help: for the value in an Option, write `Some(...)`
+
+----------
+
+error[E0402]: this pattern is for an Int, but the value is a Float
+
+  test.nwa:3:5
+
+  2 |   match n {
+    |         - this is a Float
+  3 |     5 => 1,
+    |     ^ this can never fit
+
+  help: a Float can't be matched. Use `if` to compare it
