@@ -4,6 +4,7 @@ use nawia_diagnostics::Span;
 use nawia_syntax::ast::Name;
 
 use super::{Body, Variable};
+use crate::built_in::BuiltIn;
 use crate::declarations::Value;
 use crate::similar::similar;
 use crate::tree::{Expr, ExprKind};
@@ -61,6 +62,10 @@ impl Body<'_> {
             let params = signature.params.iter().map(|param| param.ty.clone());
             let ty = Type::Function(params.collect(), Box::new(signature.result.clone()));
             (ExprKind::Function(id), ty)
+        } else if let Some(function) = BuiltIn::called(name) {
+            return self.built_in_value(function, span);
+        } else if name == "pi" {
+            (ExprKind::Float(std::f64::consts::PI), Type::Float)
         } else {
             self.report_unknown_name(name, span);
             (ExprKind::Unit, Type::Error)
@@ -81,6 +86,7 @@ impl Body<'_> {
         let variant = variants.find(|variant| variant.eq_ignore_ascii_case(name));
         let locals = self.scopes.iter().flat_map(|scope| scope.keys());
         let names = (locals.chain(globals.values.keys())).map(String::as_str);
+        let names = names.chain(BuiltIn::NAMES.iter().copied()).chain(["pi"]);
         let error = errors::unknown_name(span, name);
         let error = match foreign_value(name)
             .or(variant)

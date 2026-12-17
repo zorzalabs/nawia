@@ -5,6 +5,7 @@ use nawia_syntax::ast::{self, StringPart};
 
 use super::{Body, Want, Why};
 use crate::Type;
+use crate::built_in::Needs;
 use crate::infer::Origin;
 use crate::tree::{Expr, ExprKind};
 
@@ -82,7 +83,10 @@ impl Body<'_> {
                 self.error(span)
             }
             // The other kinds come next.
-            _ => self.error(span),
+            _ => {
+                self.reports.count += 1;
+                self.error(span)
+            }
         };
         match want {
             Some(want) => self.fit(value, want),
@@ -111,7 +115,11 @@ impl Body<'_> {
                             ty: Type::String,
                             span,
                         },
-                        StringPart::Code(code) => self.expr(code, None),
+                        StringPart::Code(code) => {
+                            let value = self.expr(code, None);
+                            self.needs(Needs::Printing, &value.ty, &value, value.span);
+                            value
+                        }
                     })
                     .collect(),
             ),

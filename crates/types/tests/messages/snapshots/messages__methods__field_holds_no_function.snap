@@ -1,0 +1,46 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[&[PLOT,\n\"fn area(plot: Plot, scale: Float) -> Float { plot.area * scale }\\n\\\n                 fn f(plot: Plot) {\\n  print(plot.area(2.0))\\n}\\n\"].concat(),\n&[PLOT, \"fn f(plot: Plot) {\\n  print(plot.area())\\n}\\n\"].concat(),\n&[PLOT, \"fn f(plot: Plot) {\\n  print(plot.area(1))\\n}\\n\"].concat(),])"
+---
+error[E0312]: the field `area` can't be called, because it holds a Float
+
+  test.nwa:4:14
+
+  4 |   print(plot.area(2.0))
+    |              ^^^^ this is the field `area` of Plot
+
+  There is also a function called `area`. After a dot, fields come before
+  functions, so the function was not used.
+
+  help: to call the function, write it in front
+
+  4 |   print(area(plot, 2.0))
+    |         ~~~~~~~~~~~~~~~
+
+----------
+
+error[E0307]: the field `area` can't be called, because it holds a Float
+
+  test.nwa:3:14
+
+  1 | struct Plot { area: Float, scale: fn(Float) -> Float }
+    |               ---- it is declared here
+  2 | fn f(plot: Plot) {
+  3 |   print(plot.area())
+    |              ^^^^ this is not a function
+
+  help: to read the field, leave out the `( )`
+
+  3 |   print(plot.area)
+
+----------
+
+error[E0307]: the field `area` can't be called, because it holds a Float
+
+  test.nwa:3:14
+
+  1 | struct Plot { area: Float, scale: fn(Float) -> Float }
+    |               ---- it is declared here
+  2 | fn f(plot: Plot) {
+  3 |   print(plot.area(1))
+    |              ^^^^ this is not a function

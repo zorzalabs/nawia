@@ -170,6 +170,29 @@ impl Unknowns {
         }
     }
 
+    /// Whether two types could turn out to be the same. Changes nothing.
+    pub fn could_be(&self, a: &Type, b: &Type) -> bool {
+        self.could_be_some(a, b, &mut { MAX_SIZE })
+    }
+
+    fn could_be_some(&self, a: &Type, b: &Type, left: &mut usize) -> bool {
+        let Some(less) = left.checked_sub(1) else {
+            return false;
+        };
+        *left = less;
+        match (self.look(a), self.look(b)) {
+            (Type::Unknown(_) | Type::Error | Type::Never, _)
+            | (_, Type::Unknown(_) | Type::Error | Type::Never) => true,
+            (a, b) => {
+                let (parts_a, parts_b) = (a.parts(), b.parts());
+                std::mem::discriminant(&a) == std::mem::discriminant(&b)
+                    && parts_a.len() == parts_b.len()
+                    && (!parts_a.is_empty() || a == b)
+                    && (parts_a.iter().zip(&parts_b)).all(|(a, b)| self.could_be_some(a, b, left))
+            }
+        }
+    }
+
     /// Whether `ty` contains the unknown `id`. `None` if it is too big to tell.
     fn mentions(&self, ty: &Type, id: UnknownId, left: &mut usize) -> Option<bool> {
         *left = left.checked_sub(1)?;

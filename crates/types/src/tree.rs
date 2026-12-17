@@ -6,7 +6,7 @@
 use nawia_diagnostics::Span;
 pub use nawia_syntax::ast::BinaryOp;
 
-use crate::{ConstantId, FunctionId, LocalId, Type};
+use crate::{BuiltIn, ConstantId, FunctionId, LocalId, Method, Type};
 
 /// A whole program without mistakes.
 #[derive(Debug, Clone, PartialEq)]
@@ -271,6 +271,8 @@ pub enum ExprKind {
     /// A variant as a function that builds it. The result of the function type
     /// says which enum it is.
     VariantFunction(usize),
+    /// A function that every program has, as a value.
+    BuiltIn(BuiltIn),
     /// `-a`
     Negate(Box<Expr>),
     /// `!a`
@@ -289,6 +291,31 @@ pub enum ExprKind {
         /// Which one.
         function: FunctionId,
         /// What it gets.
+        args: Vec<Expr>,
+    },
+    /// Calls a function that every program has.
+    CallBuiltIn {
+        /// Which one.
+        function: BuiltIn,
+        /// What it gets.
+        args: Vec<Expr>,
+    },
+    /// Calls a method that only looks at the value before the dot.
+    CallMethod {
+        /// Which one.
+        method: Method,
+        /// The value before the dot.
+        receiver: Box<Expr>,
+        /// What it gets in the `( )`.
+        args: Vec<Expr>,
+    },
+    /// Calls a method that changes the array before the dot, such as `push`.
+    ChangeInPlace {
+        /// Which one.
+        method: Method,
+        /// What it changes.
+        place: Place,
+        /// What it gets in the `( )`.
         args: Vec<Expr>,
     },
     /// Calls a function that is a value.

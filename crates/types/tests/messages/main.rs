@@ -23,6 +23,7 @@ mod calls;
 mod control;
 mod declarations;
 mod docs;
+mod methods;
 mod operators;
 mod structs;
 mod values;

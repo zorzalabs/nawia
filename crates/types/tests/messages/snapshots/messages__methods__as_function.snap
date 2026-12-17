@@ -1,0 +1,29 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[\"fn f(xs: Array<Int>) -> Int { length(xs) }\\n\",\n\"fn f(s: String) -> String { repeat(s + s, 2) }\\n\",])"
+---
+error[E0201]: `length` is a method, so it comes after a dot
+
+  test.nwa:1:31
+
+  1 | fn f(xs: Array<Int>) -> Int { length(xs) }
+    |                               ^^^^^^ there is no function with this name
+
+  help: write the value first, and then a dot
+
+  1 | fn f(xs: Array<Int>) -> Int { xs.length() }
+    |                               ~~~~~~~~~~~
+
+----------
+
+error[E0201]: `repeat` is a method, so it comes after a dot
+
+  test.nwa:1:29
+
+  1 | fn f(s: String) -> String { repeat(s + s, 2) }
+    |                             ^^^^^^ there is no function with this name
+
+  help: write the value first, and then a dot
+
+  1 | fn f(s: String) -> String { (s + s).repeat(2) }
+    |                             ~~~~~~~~~~~~~~~~~

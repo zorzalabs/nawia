@@ -724,6 +724,18 @@ enum Wine { Red, White }
 fn stop() -> Light { Light.Red }
 ```
 
+### E0206: a function that a method hides
+
+After a dot, built-in methods come before functions. So `name.length()` would never call this function. Give it another name.
+
+```nawia
+fn length(name: String) -> Int { 0 }
+```
+
+```nawia
+fn width(name: String) -> Int { name.length() * 8 }
+```
+
 ### E0207: this can't change
 
 Only a `var` can change. A `let`, a parameter and everything outside of functions keep their values. This also goes for the parts of a value, such as the items of an array.
@@ -836,6 +848,18 @@ fn sum() -> Float {
 }
 ```
 
+### E0304: unknown method
+
+After a dot comes a field that holds a function, a built-in method, or a function whose first parameter has the type of the value. Here is none of them with this name.
+
+```nawia
+fn count(names: Array<String>) -> Int { names.lenght() }
+```
+
+```nawia
+fn count(names: Array<String>) -> Int { names.length() }
+```
+
 ### E0305: unknown field
 
 The struct has no field with this name. Only structs have fields.
@@ -922,6 +946,46 @@ fn start() -> Point {
 }
 ```
 
+### E0312: a field and a function with the same name
+
+After a dot, a field comes before a function with the same name. Here the field can't be called like this, but the function can. Write the function in front of its values.
+
+```nawia
+struct Plot { area: Float }
+
+fn area(plot: Plot, scale: Float) -> Float { plot.area * scale }
+
+fn big(plot: Plot) -> Float { plot.area(2.0) }
+```
+
+```nawia
+struct Plot { area: Float }
+
+fn area(plot: Plot, scale: Float) -> Float { plot.area * scale }
+
+fn big(plot: Plot) -> Float { area(plot, 2.0) }
+```
+
+### E0313: printing a function
+
+`print`, `to_string` and the `{ }` in strings work on all values that have no function inside.
+
+```nawia
+fn one() -> Int { 1 }
+
+fn main() {
+  print(one)
+}
+```
+
+```nawia
+fn one() -> Int { 1 }
+
+fn main() {
+  print(one())
+}
+```
+
 ### E0314: comparing functions
 
 There is no way to find out whether two functions always do the same. So `==` and `!=` don't work on functions, nor on values that have functions inside.
@@ -965,11 +1029,11 @@ fn sum(n: Int) -> Int {
 `a[i]` picks an item of an array. For the characters of a String, use `chars` first, or `slice`.
 
 ```nawia
-fn first(number: Int) -> Int { number[0] }
+fn start(number: Int) -> Int { number[0] }
 ```
 
 ```nawia
-fn first(numbers: Array<Int>) -> Int { numbers[0] }
+fn start(numbers: Array<Int>) -> Int { numbers[0] }
 ```
 
 ### E0317: maps don't work yet
@@ -1008,5 +1072,19 @@ fn lists() -> Array<Array<Int>> {
   var items: Array<Array<Int>> = []
   items = [[1]]
   items
+}
+```
+
+### E0319: a method on the wrong kind of values
+
+Some methods need more than an array. `sorted` works on numbers and Strings, because only they have an order. For everything else there is `sorted_by`. `join` needs an `Array<String>`. `min` and `max` compare two numbers of the same type.
+
+```nawia
+fn line(numbers: Array<Int>) -> String { numbers.join(", ") }
+```
+
+```nawia
+fn line(numbers: Array<Int>) -> String {
+  numbers.map(fn(n) { n.to_string() }).join(", ")
 }
 ```

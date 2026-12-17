@@ -1,0 +1,101 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  var xs = [1]\\n  xs.push(\\\"a\\\")\"),\nbody!(\"  var xs = []\\n  xs.push(1)\\n  xs.push(\\\"a\\\")\"),\nbody!(\"  let xs = \\\"a b\\\".split()\"), body!(\"  let x = \\\"abc\\\".slice(1)\"),\nbody!(\"  let x = [1].first().unwrap_or(\\\"a\\\")\"),\nbody!(\"  let x = min(1, 2.0)\"), body!(\"  print(1, 2)\"), body!(\"  panic(3)\"),])"
+---
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:3:11
+
+  2 |   var xs = [1]
+    |             - this is why it is an Int
+  3 |   xs.push("a")
+    |           ^^^ this is a String
+
+  `push` on Array<Int> takes an Int.
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:4:11
+
+  3 |   xs.push(1)
+    |           - this is why it is an Int
+  4 |   xs.push("a")
+    |           ^^^ this is a String
+
+  `push` on Array<Int> takes an Int.
+
+----------
+
+error[E0306]: `split` takes 1 value, but gets none
+
+  test.nwa:2:24
+
+  2 |   let xs = "a b".split()
+    |                        ^ missing: a String
+
+----------
+
+error[E0306]: `slice` takes 2 values, but gets 1
+
+  test.nwa:2:24
+
+  2 |   let x = "abc".slice(1)
+    |                        ^ missing: an Int
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:2:33
+
+  2 |   let x = [1].first().unwrap_or("a")
+    |            -                    ^^^ this is a String
+    |            |
+    |            this is why it is an Int
+
+  `unwrap_or` on Option<Int> takes an Int.
+
+----------
+
+error[E0301]: this should be an Int, but it is a Float
+
+  test.nwa:2:18
+
+  2 |   let x = min(1, 2.0)
+    |               -  ^^^ this is a Float
+    |               |
+    |               this is why it is an Int
+
+  Both values need to have the same type.
+
+  help: turn it into an Int. This drops the part after the point
+
+  2 |   let x = min(1, 2.0.to_int())
+    |                     ~~~~~~~~~
+
+----------
+
+error[E0306]: `print` takes 1 value, but gets 2
+
+  test.nwa:2:12
+
+  2 |   print(1, 2)
+    |            ^ this one is too much
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:9
+
+  2 |   panic(3)
+    |         ^ this is an Int
+
+  `panic` takes a message, which is a String.
+
+  help: turn it into text
+
+  2 |   panic(3.to_string())
+    |          ~~~~~~~~~~~~

@@ -1,0 +1,27 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[\"fn length(xs: Array<Int>) -> Int { 0 }\\n\",\n\"struct Point { x: Int }\\nfn to_string(p: Point) -> String { \\\"\\\" }\\n\",])"
+---
+error[E0206]: Array<Int> already has a method called `length`
+
+  test.nwa:1:4
+
+  1 | fn length(xs: Array<Int>) -> Int { 0 }
+    |    ^^^^^^ this name is already taken
+
+  `value.length()` would always call the method, and never this function.
+
+  help: give the function another name
+
+----------
+
+error[E0206]: Point already has a method called `to_string`
+
+  test.nwa:2:4
+
+  2 | fn to_string(p: Point) -> String { "" }
+    |    ^^^^^^^^^ this name is already taken
+
+  `value.to_string()` would always call the method, and never this function.
+
+  help: give the function another name

@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::{Parsed, ast};
 
+use crate::built_in::methods_of;
 use crate::reports::Reports;
 use crate::similar::similar;
 use crate::tree::{Enum, Field, Struct, Variant};
@@ -165,6 +166,7 @@ impl Globals {
                 ast::ItemKind::Function(item) => {
                     let id = FunctionId(globals.functions.len());
                     let signature = globals.signature(item, reports);
+                    globals.report_hidden(&signature, reports);
                     globals.functions.push(signature);
                     globals.declare_value(source, &item.name, Value::Function(id), reports);
                 }
@@ -256,6 +258,18 @@ impl Globals {
                 None => Type::Unit,
             },
             result_span: item.result.as_ref().map(|result| result.span),
+        }
+    }
+
+    /// After a dot, built-in methods come before functions. A function that
+    /// could never be called like that is most likely a surprise.
+    fn report_hidden(&self, signature: &Signature, reports: &mut Reports) {
+        if let Some(first) = signature.params.first()
+            && first.ty != Type::Error
+            && methods_of(&first.ty).any(|info| info.name == signature.name)
+        {
+            let ty = self.show(&first.ty);
+            reports.add(errors::hidden(&signature.name, signature.span, &ty));
         }
     }
 

@@ -1,0 +1,43 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  let xs = [1]\\n  xs.push(2)\"), body!(\"  [1].push(2)\"),\n\"fn f(xs: Array<Array<Int>>) { xs[0].clear() }\\n\",])"
+---
+error[E0207]: `xs` can't change, because it was made with `let`
+
+  test.nwa:3:3
+
+  2 |   let xs = [1]
+    |       -- it is declared here
+  3 |   xs.push(2)
+    |   ^^ this would change it
+
+  help: to let it change, write `var`
+
+  2 |   var xs = [1]
+    |   ~~~
+
+----------
+
+error[E0207]: `push` changes an array, but this one is not in a variable
+
+  test.nwa:2:3
+
+  2 |   [1].push(2)
+    |   ^^^ the change would be lost
+
+  help: store it in a `var` first
+
+----------
+
+error[E0207]: `xs` can't change, because it is a parameter
+
+  test.nwa:1:31
+
+  1 | fn f(xs: Array<Array<Int>>) { xs[0].clear() }
+    |      --                       ^^ this would change it
+    |      |
+    |      it is declared here
+
+  A function never changes the values of its caller.
+
+  help: change a copy, and return it if the caller needs it: `var new_xs = xs`

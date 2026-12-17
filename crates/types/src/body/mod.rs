@@ -13,6 +13,7 @@ mod calls;
 mod control;
 mod expressions;
 mod finish;
+mod methods;
 mod mismatch;
 mod names;
 mod operators;
@@ -26,6 +27,7 @@ use std::collections::{HashMap, HashSet};
 use nawia_diagnostics::Span;
 use nawia_syntax::ast;
 
+use crate::built_in::Needs;
 use crate::declarations::Globals;
 use crate::infer::Unknowns;
 use crate::reports::Reports;
@@ -73,6 +75,8 @@ enum Later {
     },
     /// Whether values of this type can be compared with `==`.
     Compare { span: Span, ty: Type },
+    /// Whether a method or function works on this type.
+    Needs { needs: Needs, span: Span, ty: Type },
 }
 
 /// A local variable while its function is checked.
@@ -120,6 +124,8 @@ pub(crate) struct Body<'a> {
     scopes: Vec<HashMap<String, LocalId>>,
     frames: Vec<Frame>,
     later: Vec<Later>,
+    /// Whether this is a copy that only finds out if something would work.
+    is_trying: bool,
     /// Like [`Globals::lost`], but only for this function.
     lost: HashSet<String>,
 }
@@ -136,6 +142,7 @@ impl<'a> Body<'a> {
             scopes: Vec::new(),
             frames: Vec::new(),
             later: Vec::new(),
+            is_trying: false,
             lost: HashSet::new(),
         }
     }

@@ -1,0 +1,54 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  let x = [1, 2].join(\\\", \\\")\"), body!(\"  let x = [true].sorted()\"),\nbody!(\"  let x = max(\\\"a\\\", \\\"b\\\")\"),\nbody!(\"  let x = [main].contains(main)\"),])"
+---
+error[E0319]: `join` doesn't work on an Array<Int>
+
+  test.nwa:2:18
+
+  2 |   let x = [1, 2].join(", ")
+    |                  ^^^^ this is used on an Array<Int>
+
+  It joins Strings, and needs an Array<String>.
+
+  help: turn each item into text first
+
+  2 |   let x = [1, 2].map(fn(item) { item.to_string() }).join(", ")
+    |                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+----------
+
+error[E0319]: `sorted` doesn't work on an Array<Bool>
+
+  test.nwa:2:18
+
+  2 |   let x = [true].sorted()
+    |                  ^^^^^^ this is used on an Array<Bool>
+
+  Only numbers and Strings have an order.
+
+  help: say which of two items comes first: `sorted_by(fn(a, b) { a.name <
+  b.name })`
+
+----------
+
+error[E0319]: `max` doesn't work on a String
+
+  test.nwa:2:11
+
+  2 |   let x = max("a", "b")
+    |           ^^^ this is used on a String
+
+  It works on two Ints or two Floats.
+
+----------
+
+error[E0314]: functions can't be compared
+
+  test.nwa:2:18
+
+  2 |   let x = [main].contains(main)
+    |                  ^^^^^^^^ this compares a function `fn()` with another
+
+  There is no way to find out whether two functions always do the same. So
+  `==` and `!=` work only on values without functions in them.

@@ -27,7 +27,7 @@ impl<'e> Side<'e> {
 }
 
 /// Whether an operator has an answer for two values of this type.
-fn works_on(op: BinaryOp, ty: &Type) -> bool {
+pub(super) fn works_on(op: BinaryOp, ty: &Type) -> bool {
     match op {
         BinaryOp::Add
         | BinaryOp::Less
@@ -264,6 +264,7 @@ impl Body<'_> {
                         "It is used on {one} here. The type was decided further down."
                     )));
                 }
+                Later::Needs { needs, span, ty } => self.check_needs(needs, span, &ty),
                 Later::Compare { span, ty } => {
                     let ty = self.unknowns.fill(&ty);
                     if self.globals.has_function(&ty) {

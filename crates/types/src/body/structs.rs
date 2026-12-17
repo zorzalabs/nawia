@@ -4,6 +4,7 @@ use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::ast::{self, Name};
 
 use super::{Body, Want, Why};
+use crate::built_in::methods_of;
 use crate::declarations::Declared;
 use crate::similar::similar;
 use crate::tree::{Expr, ExprKind, StepKind};
@@ -146,7 +147,12 @@ impl Body<'_> {
     pub(super) fn report_unknown_field(&mut self, name: &Name, of: Type, names: Vec<&str>) {
         let of = self.unknowns.fill(&of);
         let mut error = errors::unknown_field(&self.globals.show(&of), &name.text, name.span);
-        if let Some(better) = similar(&name.text, names.iter().copied()) {
+        let is_function = matches!(of, Type::Struct(_) | Type::Enum(_))
+            && self.globals.values.contains_key(&name.text);
+        if methods_of(&of).any(|info| info.name == name.text) || is_function {
+            let end = Span::at(name.span.end);
+            error = error.with_fix("to call a function, add `( )`", vec![Edit::new(end, "()")]);
+        } else if let Some(better) = similar(&name.text, names.iter().copied()) {
             error = errors::did_you_mean(error, name.span, better);
         } else if !names.is_empty() {
             let names: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();

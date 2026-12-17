@@ -4,6 +4,7 @@ use nawia_diagnostics::Span;
 use nawia_syntax::ast;
 
 use super::{Body, Want, Why};
+use crate::built_in::BuiltIn;
 use crate::declarations::Value;
 use crate::tree::{Expr, ExprKind};
 use crate::{FunctionId, Type, errors};
@@ -36,11 +37,19 @@ impl Body<'_> {
                 match self.globals.values.get(name) {
                     Some(&Value::Function(id)) => self.call_function(id, args, span),
                     None => {
-                        self.report_unknown_name(name, callee.span);
-                        self.broken_call(args, span)
+                        if let Some(function) = BuiltIn::called(name) {
+                            return self.call_built_in(function, None, args, callee.span, span);
+                        }
+                        let values: Vec<Expr> =
+                            args.iter().map(|arg| self.expr(arg, None)).collect();
+                        if !self.method_as_function(name, callee.span, args, &values, span) {
+                            self.report_unknown_name(name, callee.span);
+                        }
+                        self.error(span)
                     }
                 }
             }
+            ast::ExprKind::Field { base, name } => self.dot_call(base, name, args, span),
             _ => {
                 let callee = self.expr(callee, None);
                 self.call_value(callee, args, span)
@@ -127,6 +136,7 @@ impl Body<'_> {
         };
         let name = match callee.kind {
             ExprKind::Local(id) => format!("`{}`", self.variables[id.0].name),
+            ExprKind::Field { .. } => format!("`{}`", self.code(callee.span)),
             _ => "this function".to_string(),
         };
         let wants: Vec<Want> = (params.iter())

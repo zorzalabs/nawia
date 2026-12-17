@@ -455,6 +455,9 @@ Notes:
 - `keys`, `values` and `entries` give arrays in the map's order. `each` on a map takes a function of the key and the value.
 - `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
 - `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
+- `sorted_by` takes a function that says whether its first item has to come before its second: `people.sorted_by(fn(a, b) { a.age < b.age })`. It keeps the order of items if neither comes first.
+- `join` works on an `Array<String>`.
+- Every value that can be printed has `to_string`, also structs, enums and arrays.
 
 ## 9. Panics and exit codes
 

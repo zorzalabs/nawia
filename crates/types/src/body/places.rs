@@ -5,16 +5,9 @@ use nawia_syntax::ast;
 
 use super::operators::Side;
 use super::{Body, VariableKind, Want, Why};
-use crate::tree::{Place, Step, StepKind, StmtKind};
+use crate::built_in::BuiltIn;
+use crate::tree::{Place, StepKind, StmtKind};
 use crate::{Type, errors};
-
-impl Place {
-    fn add(&mut self, kind: StepKind, ty: Type, span: Span) {
-        self.ty = ty.clone();
-        self.span = span;
-        self.steps.push(Step { kind, ty, span });
-    }
-}
 
 impl Body<'_> {
     pub(super) fn assignment(
@@ -109,7 +102,7 @@ impl Body<'_> {
     }
 
     /// Reports a change of something that can't change.
-    fn change_of_variable(&mut self, index: usize, span: Span) {
+    pub(super) fn change_of_variable(&mut self, index: usize, span: Span) {
         let variable = &self.variables[index];
         let name = variable.name.as_str();
         let error = match variable.kind {
@@ -132,7 +125,8 @@ impl Body<'_> {
     }
 
     fn change_of_global(&mut self, name: &str, span: Span) {
-        match self.globals.values.contains_key(name) {
+        let is_known = self.globals.values.contains_key(name) || BuiltIn::called(name).is_some();
+        match is_known {
             true => self
                 .reports
                 .join(name, errors::change_of_global(name, span)),

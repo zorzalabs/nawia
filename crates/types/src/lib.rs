@@ -1,6 +1,7 @@
 //! Name resolution and type checking. Turns a syntax tree into a typed tree.
 
 mod body;
+mod built_in;
 mod declarations;
 mod errors;
 mod infer;
@@ -14,6 +15,7 @@ use nawia_syntax::Parsed;
 use nawia_syntax::ast::ItemKind;
 
 use body::Body;
+pub use built_in::{BuiltIn, Method};
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
 use reports::Reports;

@@ -5,7 +5,7 @@ use nawia_diagnostics::Span;
 
 use super::{Body, VariableKind};
 use crate::infer::Origin;
-use crate::tree::{Arm, Block, Expr, ExprKind, Local, StepKind, Stmt, StmtKind};
+use crate::tree::{Arm, Block, Expr, ExprKind, Local, Place, StepKind, Stmt, StmtKind};
 use crate::{Type, errors};
 
 impl Body<'_> {
@@ -80,13 +80,7 @@ impl Body<'_> {
         match &mut statement.kind {
             StmtKind::Let { value, .. } | StmtKind::Expr(value) => self.finish_expr(value),
             StmtKind::Assign { place, value, .. } => {
-                self.finish_type(&mut place.ty, place.span);
-                for step in &mut place.steps {
-                    self.finish_type(&mut step.ty, step.span);
-                    if let StepKind::Index(index) = &mut step.kind {
-                        self.finish_expr(index);
-                    }
-                }
+                self.finish_place(place);
                 self.finish_expr(value);
             }
             StmtKind::While { condition, body } => {
@@ -107,6 +101,16 @@ impl Body<'_> {
         }
     }
 
+    fn finish_place(&mut self, place: &mut Place) {
+        self.finish_type(&mut place.ty, place.span);
+        for step in &mut place.steps {
+            self.finish_type(&mut step.ty, step.span);
+            if let StepKind::Index(index) = &mut step.kind {
+                self.finish_expr(index);
+            }
+        }
+    }
+
     fn finish_expr(&mut self, expr: &mut Expr) {
         self.finish_type(&mut expr.ty, expr.span);
         match &mut expr.kind {
@@ -119,13 +123,15 @@ impl Body<'_> {
             | ExprKind::Constant(_)
             | ExprKind::Function(_)
             | ExprKind::VariantFunction(_)
+            | ExprKind::BuiltIn(_)
             | ExprKind::Return(None)
             | ExprKind::Break
             | ExprKind::Continue => {}
             ExprKind::Interpolation(parts)
             | ExprKind::Array(parts)
             | ExprKind::Variant { values: parts, .. }
-            | ExprKind::CallFunction { args: parts, .. } => {
+            | ExprKind::CallFunction { args: parts, .. }
+            | ExprKind::CallBuiltIn { args: parts, .. } => {
                 for part in parts {
                     self.finish_expr(part);
                 }
@@ -144,7 +150,18 @@ impl Body<'_> {
                 self.finish_expr(left);
                 self.finish_expr(right);
             }
-            ExprKind::CallValue { callee, args } => {
+            ExprKind::ChangeInPlace { place, args, .. } => {
+                self.finish_place(place);
+                for arg in args {
+                    self.finish_expr(arg);
+                }
+            }
+            ExprKind::CallMethod {
+                receiver: callee,
+                args,
+                ..
+            }
+            | ExprKind::CallValue { callee, args } => {
                 self.finish_expr(callee);
                 for arg in args {
                     self.finish_expr(arg);

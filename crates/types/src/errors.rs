@@ -10,22 +10,27 @@ pub const CHECKER_CODES: &[&str] = &[
     UNKNOWN_VARIANT,
     DECLARED_TWICE,
     SEVERAL_VARIANTS,
+    HIDDEN,
     CANT_CHANGE,
     OUTSIDE_OF_LOOP,
     CONTAINS_ITSELF,
     MISMATCH,
     UNDECIDED,
     OPERATOR,
+    UNKNOWN_METHOD,
     UNKNOWN_FIELD,
     WRONG_COUNT,
     NOT_A_FUNCTION,
     TYPE_ARGUMENTS,
     FIELDS,
+    FIELD_OVER_FUNCTION,
+    PRINT_FUNCTION,
     COMPARE_FUNCTIONS,
     BAD_LOOP,
     NO_INDEX,
     NO_MAPS,
     ENDLESS,
+    WRONG_ITEMS,
 ];
 
 const UNKNOWN_NAME: &str = "E0201";
@@ -33,22 +38,27 @@ const UNKNOWN_TYPE: &str = "E0202";
 const UNKNOWN_VARIANT: &str = "E0203";
 const DECLARED_TWICE: &str = "E0204";
 const SEVERAL_VARIANTS: &str = "E0205";
+const HIDDEN: &str = "E0206";
 const CANT_CHANGE: &str = "E0207";
 const OUTSIDE_OF_LOOP: &str = "E0208";
 const CONTAINS_ITSELF: &str = "E0211";
 const MISMATCH: &str = "E0301";
 const UNDECIDED: &str = "E0302";
 const OPERATOR: &str = "E0303";
+const UNKNOWN_METHOD: &str = "E0304";
 const UNKNOWN_FIELD: &str = "E0305";
 const WRONG_COUNT: &str = "E0306";
 const NOT_A_FUNCTION: &str = "E0307";
 const TYPE_ARGUMENTS: &str = "E0308";
 const FIELDS: &str = "E0309";
+const FIELD_OVER_FUNCTION: &str = "E0312";
+const PRINT_FUNCTION: &str = "E0313";
 const COMPARE_FUNCTIONS: &str = "E0314";
 const BAD_LOOP: &str = "E0315";
 const NO_INDEX: &str = "E0316";
 const NO_MAPS: &str = "E0317";
 const ENDLESS: &str = "E0318";
+const WRONG_ITEMS: &str = "E0319";
 
 /// `1 value`, `2 values`
 pub(crate) fn count(number: usize, what: &str) -> String {
@@ -563,4 +573,105 @@ pub(crate) fn empty_variant(name: &str, parentheses: Span) -> Diagnostic {
         "not needed",
     )
     .with_fix("leave them out", vec![Edit::new(parentheses, "")])
+}
+
+// Methods.
+
+/// A function that a built-in method always hides after a dot.
+pub(crate) fn hidden(name: &str, span: Span, ty: &str) -> Diagnostic {
+    Diagnostic::error(
+        HIDDEN,
+        format!("{ty} already has a method called `{name}`"),
+        span,
+        "this name is already taken",
+    )
+    .with_explanation(format!(
+        "`value.{name}()` would always call the method, and never this function.",
+    ))
+    .with_help("give the function another name")
+}
+
+pub(crate) fn unknown_method(of: &str, name: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_METHOD,
+        format!("{of} has no method called `{name}`"),
+        span,
+        format!("not a method of {of}"),
+    )
+}
+
+/// `length(xs)`
+pub(crate) fn method_as_function(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        UNKNOWN_NAME,
+        format!("`{name}` is a method, so it comes after a dot"),
+        span,
+        "there is no function with this name",
+    )
+}
+
+pub(crate) fn field_not_callable(name: &str, span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        NOT_A_FUNCTION,
+        format!("the field `{name}` can't be called, because it holds {one}"),
+        span,
+        "this is not a function",
+    )
+}
+
+/// A field and a function have the same name, and the function was meant.
+pub(crate) fn field_over_function(
+    name: &str,
+    span: Span,
+    of: &str,
+    one: &str,
+    holds_function: bool,
+) -> Diagnostic {
+    let title = match holds_function {
+        false => format!("the field `{name}` can't be called, because it holds {one}"),
+        true => format!("the function in the field `{name}` takes other values"),
+    };
+    let label = match holds_function {
+        false => format!("this is the field `{name}` of {of}"),
+        true => format!("this field holds {one}"),
+    };
+    Diagnostic::error(FIELD_OVER_FUNCTION, title, span, label).with_explanation(format!(
+        "There is also a function called `{name}`. After a dot, fields come before functions, \
+         so the function was not used."
+    ))
+}
+
+/// `f().push(1)`
+pub(crate) fn change_of_nothing(method: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        CANT_CHANGE,
+        format!("`{method}` changes an array, but this one is not in a variable"),
+        span,
+        "the change would be lost",
+    )
+    .with_help("store it in a `var` first")
+}
+
+pub(crate) fn print_function(span: Span, one: &str, is_function: bool) -> Diagnostic {
+    let error = Diagnostic::error(
+        PRINT_FUNCTION,
+        "a function can't be printed",
+        span,
+        format!("this is {one}"),
+    );
+    match is_function {
+        true => error.with_help("did you want to call it? Then add `( )`"),
+        false => error.with_explanation("There is a function somewhere inside of this value."),
+    }
+}
+
+/// A method that doesn't work on what is in an array, or a function that
+/// doesn't work on its values.
+pub(crate) fn wrong_items(name: &str, span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        WRONG_ITEMS,
+        format!("`{name}` doesn't work on {one}"),
+        span,
+        format!("this is used on {one}"),
+    )
 }

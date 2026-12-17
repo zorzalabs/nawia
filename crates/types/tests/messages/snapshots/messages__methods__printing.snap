@@ -1,0 +1,45 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  print(main)\"), body!(\"  print(\\\"it is {[main]}\\\")\"),\nbody!(\"  let x = [main].to_string()\"), body!(\"  [main].each(print)\"),])"
+---
+error[E0313]: a function can't be printed
+
+  test.nwa:2:9
+
+  2 |   print(main)
+    |         ^^^^ this is a function `fn()`
+
+  help: did you want to call it? Then add `( )`
+
+----------
+
+error[E0313]: a function can't be printed
+
+  test.nwa:2:17
+
+  2 |   print("it is {[main]}")
+    |                 ^^^^^^ this is an Array<fn()>
+
+  There is a function somewhere inside of this value.
+
+----------
+
+error[E0313]: a function can't be printed
+
+  test.nwa:2:18
+
+  2 |   let x = [main].to_string()
+    |                  ^^^^^^^^^ this is an Array<fn()>
+
+  There is a function somewhere inside of this value.
+
+----------
+
+error[E0313]: a function can't be printed
+
+  test.nwa:2:15
+
+  2 |   [main].each(print)
+    |               ^^^^^ this is a function `fn()`
+
+  help: did you want to call it? Then add `( )`

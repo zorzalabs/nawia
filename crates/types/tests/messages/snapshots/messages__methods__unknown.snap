@@ -1,0 +1,90 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  let scores = [12, 7, 30]\\n  let n = scores.lenght()\"),\nbody!(\"  let n = [1].size()\"),\n\"fn first_word(s: Option<String>) -> Int { s.length() }\\n\",\n\"fn double(n: Int) -> Int { n * 2 }\\nfn f() -> Int { 2.5.double() + 2.duoble() }\\n\",\n\"fn f(double: fn(Int) -> Int) -> Int { 2.double() }\\n\",\n\"fn f(b: Bool) -> Int { b.abs() }\\n\",])"
+---
+error[E0304]: Array<Int> has no method called `lenght`
+
+  test.nwa:3:18
+
+  2 |   let scores = [12, 7, 30]
+  3 |   let n = scores.lenght()
+    |                  ^^^^^^ not a method of Array<Int>
+
+  help: did you mean `length`?
+
+  3 |   let n = scores.length()
+    |                  ~~~~~~
+
+----------
+
+error[E0304]: Array<Int> has no method called `size`
+
+  test.nwa:2:15
+
+  2 |   let n = [1].size()
+    |               ^^^^ not a method of Array<Int>
+
+  help: did you mean `length`?
+
+  2 |   let n = [1].length()
+    |               ~~~~~~
+
+----------
+
+error[E0304]: Option<String> has no method called `length`
+
+  test.nwa:1:45
+
+  1 | fn first_word(s: Option<String>) -> Int { s.length() }
+    |                                             ^^^^^^ not a method of Option<String>
+
+  help: String has this method. Get the value out first, with `match`, `?` or
+  `map`
+
+----------
+
+error[E0304]: Float has no method called `double`
+
+  test.nwa:2:21
+
+  1 | fn double(n: Int) -> Int { n * 2 }
+    |              --- the function takes an Int first
+  2 | fn f() -> Int { 2.5.double() + 2.duoble() }
+    |                     ^^^^^^ not a method of Float
+
+  There is a function called `double`, but its first parameter has another
+  type.
+
+----------
+
+error[E0304]: Int has no method called `duoble`
+
+  test.nwa:2:34
+
+  2 | fn f() -> Int { 2.5.double() + 2.duoble() }
+    |                                  ^^^^^^ not a method of Int
+
+  help: did you mean `double`?
+
+  2 | fn f() -> Int { 2.5.double() + 2.double() }
+    |                                  ~~~~~~
+
+----------
+
+error[E0304]: Int has no method called `double`
+
+  test.nwa:1:41
+
+  1 | fn f(double: fn(Int) -> Int) -> Int { 2.double() }
+    |                                         ^^^^^^ not a method of Int
+
+  help: `double` is a variable, so write it in front: `double(2)`
+
+----------
+
+error[E0304]: Bool has no method called `abs`
+
+  test.nwa:1:26
+
+  1 | fn f(b: Bool) -> Int { b.abs() }
+    |                          ^^^ not a method of Bool
