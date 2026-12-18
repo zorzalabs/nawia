@@ -1342,11 +1342,11 @@ fn steps(move: Move) -> Int {
 
 ## Compiling to WebAssembly
 
-Only `nawia build` gives these messages. The program itself is fine.
+Only `nawia build` and `nawia run --wasm` give these messages. The program itself is fine.
 
 ### E0501: something that can't be compiled yet
 
-`nawia build` is new, and parts of the language are still missing. For now it knows numbers, `String`, structs, enums, `match`, Arrays, functions, closures, `if` and loops. There is one message for each kind of thing that is missing, with the places where the program uses it.
+`nawia build` and `nawia run --wasm` know the whole language. Only some methods of the library are still missing, and `nawia run` doesn't have them yet either: there the program stops when it gets to one. There is one message for each missing method, with the places where the program calls it.
 
 ```nawia
 fn main() {

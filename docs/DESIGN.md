@@ -256,9 +256,25 @@ Whether a number is too big or too small is known only at run time, so such a si
 
 Running out of stack has no single site, and the module doesn't count its calls: a counter would cost time in every call, and the engine has to watch its stack anyway. The engine stops the program, and the host turns that into the panic of Nawia. `nawia run --wasm` has wasmtime built in. It catches the trap, takes the innermost function of the program from the list of calls that wasmtime gives, and prints "calls are nested too deeply" at the name of that function, with exit code 101. For this, the compiler says where each function of a module is declared. The playground does the same with the error that a browser throws. Only a module that runs in a foreign engine ends with that engine's words: the `wasmtime` command says "call stack exhausted" and exits with 134.
 
+### Functions as values
+
+A function value is an object whose first field is a reference to code. That code takes the object itself as its first parameter. A closure is the same object with more fields, one for each variable that it took along, so a caller never has to know which kind it has.
+
+- A captured `let` is copied into the object. It can't change, so a copy is as good as the variable.
+- A captured `var` moves into a box, an object with one field. The closure and the code around it hold the same box, which is how they see each other's changes. A variable gets a new box each time its `let` runs, so closures from different rounds of a loop don't share one.
+- A function with a name, a variant such as `Some`, and `print`, `min` and `max` have no object. When one is used as a value, the compiler writes a small function in between, which takes the object and passes the rest on.
+
+`panic` as a value is special, because its message shows the call, and one function value can be called from many places. So a call of a function value that could be `panic` (it takes one `String`) first writes its place to a global. Only the function in between for `panic` reads it.
+
+### Values with parts
+
+`==`, printing and copying for copy on write need code for each type. The compiler writes these functions on demand, one for each type that a program really compares, prints or changes. A function for a type calls those of its parts, and itself if the type contains itself.
+
+So unlike the interpreter (§7), a compiled program uses the call stack to compare or print a value that is nested very deeply, such as a list of a million `Node(1, Node(2, ...))`. If the stack runs out, the program stops with "calls are nested too deeply". Building, passing around and freeing such a value is fine.
+
 ### What can't be compiled yet
 
-Before any code is made, the compiler looks for everything that the backend doesn't know. Each kind of thing gives one error (E0501) with all its places, so a program never becomes a broken module. Right now it knows `Int`, `Float` and `Bool`, functions, constants, `if` and loops. Everything else is next.
+Before any code is made, the compiler looks for everything that the backend doesn't know. Each kind of thing gives one error (E0501) with all its places, so a program never becomes a broken module. What is left are methods of the library that the interpreter doesn't have yet either: there, the program stops when it calls one.
 
 ## 7. Interpreter and differential testing
 
