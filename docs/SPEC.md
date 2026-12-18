@@ -503,7 +503,7 @@ fn pay(price: Money) {
 
 A panic is for bugs, not for expected problems: `Int` overflow, dividing an `Int` by zero, an index outside an array, a `slice` or `insert` that doesn't fit, reading a key that a map doesn't have, calls nested too deeply, `panic(...)`, a failed `expect`. It can't be caught. It stops the program and prints a message to standard error.
 
-The message looks like a compile error and is just as exact: it shows the source line and underlines the expression that failed, not only its line. This holds in every way of running a program.
+The message looks like a compile error and is just as exact: it shows the source line and underlines the expression that failed, not only its line. This holds in every way of running a program. For `panic(message)` and `expect(message)`, the first line of the message is the title. Its other lines are shown below the code, as the program wrote them.
 
 ```
 panic: this addition is too big for an Int

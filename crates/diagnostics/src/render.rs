@@ -85,7 +85,12 @@ pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> Strin
     if let Some(explanation) = &diagnostic.explanation {
         out.end_line();
         for paragraph in explanation.split('\n') {
-            for line in wrap(&visible(paragraph), TEXT_WIDTH) {
+            let paragraph = visible(paragraph);
+            let lines = match diagnostic.as_written {
+                true => vec![paragraph],
+                false => wrap(&paragraph, TEXT_WIDTH),
+            };
+            for line in lines {
                 out.plain(&format!("  {line}"));
                 out.end_line();
             }

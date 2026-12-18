@@ -32,6 +32,9 @@ pub struct Diagnostic {
     /// More words, for when the title isn't enough. A newline starts a new
     /// paragraph. Long lines are wrapped when shown.
     pub explanation: Option<String>,
+    /// Whether the explanation is text of the running program, as in
+    /// `panic("...")`. Then its lines are shown as they are, and not wrapped.
+    pub as_written: bool,
     /// Ways to fix it.
     pub help: Vec<Help>,
 }
@@ -93,6 +96,7 @@ impl Diagnostic {
             others: Vec::new(),
             context: Vec::new(),
             explanation: None,
+            as_written: false,
             help: Vec::new(),
         }
     }
@@ -136,6 +140,14 @@ impl Diagnostic {
     /// Explains the problem in more words.
     pub fn with_explanation(mut self, text: impl Into<String>) -> Self {
         self.explanation = Some(text.into());
+        self
+    }
+
+    /// Adds more words that come from the running program. Their lines stay
+    /// as the program wrote them.
+    pub fn with_text_of_program(mut self, text: impl Into<String>) -> Self {
+        self.explanation = Some(text.into());
+        self.as_written = true;
         self
     }
 

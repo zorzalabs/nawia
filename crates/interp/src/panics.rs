@@ -79,57 +79,117 @@ pub fn by_zero(op: BinaryOp, a: impl Display, span: Span) -> Diagnostic {
     .with_help("if this number can be zero, check it first")
 }
 
+/// How many items or characters something has. The words of a message
+/// depend on it. `T` is a number, or something that stands for one: the
+/// compiler writes its messages before the numbers are known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Length<T> {
+    /// Nothing.
+    Zero,
+    /// One.
+    One,
+    /// More.
+    Many {
+        /// How many.
+        length: T,
+        /// The index of the last one.
+        last: T,
+    },
+}
+
+impl Length<usize> {
+    pub(crate) fn of(length: usize) -> Self {
+        match length {
+            0 => Length::Zero,
+            1 => Length::One,
+            _ => Length::Many {
+                length,
+                last: length - 1,
+            },
+        }
+    }
+}
+
+impl<T: Display> Length<T> {
+    /// The number.
+    fn count(&self) -> String {
+        match self {
+            Length::Zero => "0".to_string(),
+            Length::One => "1".to_string(),
+            Length::Many { length, .. } => length.to_string(),
+        }
+    }
+
+    /// The index of the last item, if there is one.
+    fn last(&self) -> Option<String> {
+        match self {
+            Length::Zero => None,
+            Length::One => Some("0".to_string()),
+            Length::Many { last, .. } => Some(last.to_string()),
+        }
+    }
+}
+
 /// How long an array is.
-pub(crate) fn items(length: usize) -> String {
+pub fn items(length: &Length<impl Display>) -> String {
     match length {
-        0 => "the array is empty".to_string(),
-        1 => "the array has 1 item".to_string(),
-        _ => format!("the array has {length} items"),
+        Length::Zero => "the array is empty".to_string(),
+        Length::One => "the array has 1 item".to_string(),
+        Length::Many { length, .. } => format!("the array has {length} items"),
     }
 }
 
 /// How long a String is.
-pub(crate) fn characters(length: usize) -> String {
+pub fn characters(length: &Length<impl Display>) -> String {
     match length {
-        0 => "the String is empty".to_string(),
-        1 => "the String has 1 character".to_string(),
-        _ => format!("the String has {length} characters"),
+        Length::Zero => "the String is empty".to_string(),
+        Length::One => "the String has 1 character".to_string(),
+        Length::Many { length, .. } => format!("the String has {length} characters"),
     }
 }
 
 /// `items[index]` in an array with `length` items.
-pub(crate) fn no_item(index: i64, length: usize, span: Span) -> Diagnostic {
+pub fn no_item(index: impl Display, length: &Length<impl Display>, span: Span) -> Diagnostic {
     let title = format!("there is no item at index {index}");
     let panic = Diagnostic::panic(title, span, items(length));
-    match length {
-        0 => panic,
-        _ => panic.with_explanation(format!(
-            "Indexes start at 0, so the last item is at index {}.",
-            length - 1
+    match length.last() {
+        None => panic,
+        Some(last) => panic.with_explanation(format!(
+            "Indexes start at 0, so the last item is at index {last}."
         )),
     }
 }
 
 /// `insert(index, item)` far behind the end.
-pub(crate) fn no_place(index: i64, length: usize, span: Span) -> Diagnostic {
+pub fn no_place(index: impl Display, length: &Length<impl Display>, span: Span) -> Diagnostic {
     let title = format!("a new item can't go to index {index}");
     Diagnostic::panic(title, span, items(length)).with_explanation(match length {
-        0 => "In an empty array, the only place is index 0.".to_string(),
-        _ => format!("It can go to any index from 0 to {length}, which is the end."),
+        Length::Zero => "In an empty array, the only place is index 0.".to_string(),
+        _ => format!(
+            "It can go to any index from 0 to {}, which is the end.",
+            length.count()
+        ),
     })
 }
 
 /// `slice(from, to)` that doesn't fit. `what` says how long the value is.
-pub(crate) fn no_slice(from: i64, to: i64, length: usize, what: String, span: Span) -> Diagnostic {
+pub fn no_slice(
+    from: impl Display,
+    to: impl Display,
+    length: &Length<impl Display>,
+    what: String,
+    span: Span,
+) -> Diagnostic {
     let title = format!("there is no slice from {from} to {to}");
     Diagnostic::panic(title, span, what).with_explanation(format!(
         "A slice starts at its first number and stops before its second one. Here, both can be \
-         from 0 to {length}, and the first one can't be the bigger one."
+         from 0 to {}, and the first one can't be the bigger one.",
+        length.count()
     ))
 }
 
 /// `"".code_point()`
-pub(crate) fn no_character(span: Span) -> Diagnostic {
+pub fn no_character(span: Span) -> Diagnostic {
     Diagnostic::panic(
         "an empty String has no code point",
         span,
@@ -139,16 +199,16 @@ pub(crate) fn no_character(span: Span) -> Diagnostic {
 }
 
 /// A failed `expect`. `found` is the value that was there instead.
-pub(crate) fn nothing_there(message: &str, found: &str, span: Span) -> Diagnostic {
+pub fn nothing_there(message: &str, found: &str, span: Span) -> Diagnostic {
     stopped_with(message, span, &format!("this is {found}"))
 }
 
 /// The advice for reading an item that may be missing.
-pub(crate) const USE_GET: &str =
+pub const USE_GET: &str =
     "if the item can be missing, use `get`. It returns an Option instead of stopping";
 
 /// `panic(message)`
-pub(crate) fn by_program(message: &str, span: Span) -> Diagnostic {
+pub fn by_program(message: &str, span: Span) -> Diagnostic {
     stopped_with(message, span, "the program stops here")
 }
 
@@ -162,7 +222,7 @@ fn stopped_with(message: &str, span: Span, label: &str) -> Diagnostic {
     let panic = Diagnostic::panic(title, span, label);
     match rest.is_empty() {
         true => panic,
-        false => panic.with_explanation(rest),
+        false => panic.with_text_of_program(rest),
     }
 }
 

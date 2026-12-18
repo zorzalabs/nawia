@@ -9,7 +9,7 @@ use nawia_types::tree::{BinaryOp, Expr, Place, Step, StepKind};
 
 use crate::machine::{Machine, Run, Slot};
 use crate::operators::operate;
-use crate::panics;
+use crate::panics::{self, Length};
 use crate::value::Value;
 
 impl Machine<'_> {
@@ -56,8 +56,9 @@ impl Machine<'_> {
                 (StepKind::Field(index), Value::Struct(_, fields)) => fields[*index].clone(),
                 (StepKind::Index(_), Value::Array(items)) => {
                     let index = *indexes.next().expect("there is one for each `[ ]`");
-                    let at = position(index, items.len())
-                        .ok_or_else(|| panics::no_item(index, items.len(), step.span))?;
+                    let at = position(index, items.len()).ok_or_else(|| {
+                        panics::no_item(index, &Length::of(items.len()), step.span)
+                    })?;
                     items[at].clone()
                 }
                 _ => unreachable!("the checker knows which parts a value has"),
@@ -106,7 +107,7 @@ fn part<'v>(
             (StepKind::Index(_), Value::Array(items)) => {
                 let index = *indexes.next().expect("there is one for each `[ ]`");
                 let at = position(index, items.len())
-                    .ok_or_else(|| panics::no_item(index, items.len(), step.span))?;
+                    .ok_or_else(|| panics::no_item(index, &Length::of(items.len()), step.span))?;
                 &mut items.change(copied)[at]
             }
             _ => unreachable!("the checker knows which parts a value has"),

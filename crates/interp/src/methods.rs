@@ -5,7 +5,7 @@ use nawia_types::Method;
 use nawia_types::tree::{Expr, Place};
 
 use crate::machine::{Machine, Run};
-use crate::panics;
+use crate::panics::{self, Length};
 use crate::places::position;
 use crate::value::{Items, Owner, Value};
 
@@ -111,7 +111,7 @@ impl Machine<'_> {
             }
             Method::ArrayContains => Value::Bool(items.iter().any(|item| item.equals(&args[0]))),
             Method::ArraySlice => {
-                let what = panics::items(items.len());
+                let what = panics::items(&Length::of(items.len()));
                 let range = slice(&args[0], &args[1], items.len(), what, span)?;
                 Value::array(items[range].to_vec())
             }
@@ -213,14 +213,14 @@ impl Machine<'_> {
                 Method::ArrayInsert => {
                     let index = int(&args[0]);
                     let at = position(index, length + 1)
-                        .ok_or_else(|| panics::no_place(index, length, span))?;
+                        .ok_or_else(|| panics::no_place(index, &Length::of(length), span))?;
                     items.change(copied).insert(at, args.remove(1));
                     Value::Unit
                 }
                 Method::ArrayRemove => {
                     let index = int(&args[0]);
                     let at = position(index, length)
-                        .ok_or_else(|| panics::no_item(index, length, span))?;
+                        .ok_or_else(|| panics::no_item(index, &Length::of(length), span))?;
                     items.change(copied).remove(at);
                     Value::Unit
                 }
@@ -261,7 +261,7 @@ fn string(method: Method, value: &str, args: &[Value], span: Span) -> Run<Value>
         }
         Method::StringSlice => {
             let length = value.chars().count();
-            let what = panics::characters(length);
+            let what = panics::characters(&Length::of(length));
             let range = slice(&args[0], &args[1], length, what, span)?;
             let part = value.chars().skip(range.start).take(range.len());
             Value::string(part.collect::<String>())
@@ -327,6 +327,6 @@ fn slice(
     let (from, to) = (int(from), int(to));
     match (position(from, length + 1), position(to, length + 1)) {
         (Some(start), Some(end)) if start <= end => Ok(start..end),
-        _ => Err(panics::no_slice(from, to, length, what, span).into()),
+        _ => Err(panics::no_slice(from, to, &Length::of(length), what, span).into()),
     }
 }

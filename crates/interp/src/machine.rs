@@ -7,6 +7,7 @@ use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Program, Stmt, StmtKind};
 use nawia_types::{BuiltIn, FunctionId, LocalId, Type};
 
+use crate::panics::Length;
 use crate::places::position;
 use crate::value::{Function, Items, Owner, Shared, Value};
 use crate::{Host, panics};
@@ -312,7 +313,8 @@ impl<'h> Machine<'h> {
                 match position(index, items.len()) {
                     Some(at) => items[at].clone(),
                     None => {
-                        let panic = panics::no_item(index, items.len(), span);
+                        let length = Length::of(items.len());
+                        let panic = panics::no_item(index, &length, span);
                         return Err(panic.with_help(panics::USE_GET).into());
                     }
                 }
