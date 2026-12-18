@@ -3,14 +3,16 @@
 //!
 //! Each method is a function for each type of array that the program calls it
 //! on. An item that goes somewhere else, into a function or into a new array,
-//! is in two places from then on, so it gets the flag for copy on write.
+//! is in two places from then on, so it gets the flag for copy on write. An
+//! item that goes into an `Option` needs nothing: whoever takes a value out of
+//! an enum gives it the flag.
 
 use nawia_interp::panics;
 use nawia_types::tree::Expr;
 use nawia_types::{Method, Type};
 use wasm_encoder::{BlockType, Instruction as I, ValType};
 
-use crate::function::{Builder, Flow, field_get, field_set};
+use crate::function::{Builder, Flow, Use, field_get, field_set};
 use crate::helpers::{Helper, Shape};
 use crate::layout::{ArrayInfo, ITEMS, LENGTH, Layout, SHARED, reference};
 
@@ -44,7 +46,14 @@ impl Builder<'_, '_> {
             None => self.eval_before(receiver, args)?,
         }
         for arg in args {
-            self.expr(arg)?;
+            match method {
+                // These only look at what they get. `concat` gives the flag
+                // to the items that it takes over, and not to their array.
+                Method::ArrayContains | Method::ArrayConcat | Method::ArrayJoin => {
+                    self.eval(arg, Use::Peek)?;
+                }
+                _ => self.expr(arg)?,
+            }
         }
         if method == Method::ArraySlice {
             let table = self.no_slice(expr.span, panics::items);
@@ -151,7 +160,6 @@ impl Builder<'_, '_> {
                 self.add_all([I::Else, I::LocalGet(1), I::I32WrapI64, I::LocalSet(index)]);
                 self.add(I::I32Const(0));
                 self.item_at(info, index);
-                self.mark(&item);
                 self.new_variant(0, &call.result);
                 self.close();
             }
@@ -168,7 +176,6 @@ impl Builder<'_, '_> {
                 }
                 self.add(I::I32Const(0));
                 self.item_at(info, index);
-                self.mark(&item);
                 self.new_variant(0, &call.result);
                 self.close();
             }
@@ -235,7 +242,6 @@ impl Builder<'_, '_> {
                     code.open(I::If(BlockType::Empty));
                     code.add(I::I32Const(0));
                     code.item_at(info, index);
-                    code.mark(&item);
                     code.new_variant(0, &call.result);
                     code.add(I::Return);
                     code.close();

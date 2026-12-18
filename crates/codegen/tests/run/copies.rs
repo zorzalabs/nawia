@@ -226,3 +226,86 @@ fn main() {
     // Only the struct with one field and the outer array with two items.
     assert_eq!(copied_with_fill(code), 3);
 }
+
+/// A closure and the code around it hold the same variable, so a change
+/// through the closure copies nothing. Only another holder of the value does.
+#[test]
+fn a_closure_changes_its_variable_in_place() {
+    let code = "
+fn main() {
+  var xs = fill(1000)
+  let add = fn(n: Int) { xs.push(n) }
+  for i in 0..100 { add(i) }
+  xs[0] = 5
+  print(xs.length())
+  let kept = xs
+  add(1)
+  add(2)
+  print(kept.length() + xs.length())
+}
+";
+    // Once, when `kept` holds the 1100 items too.
+    assert_eq!(copied_with_fill(code), 1100);
+}
+
+/// A closure that only reads a value holds it without a copy.
+#[test]
+fn a_closure_reads_what_it_holds() {
+    let code = "
+fn main() {
+  let xs = fill(100000)
+  var sum = 0
+  for i in 0..1000 {
+    let at = fn(k: Int) -> Int { xs[k] + xs.length() }
+    sum += at(i)
+  }
+  print(sum)
+}
+";
+    assert_eq!(copied_with_fill(code), 0);
+}
+
+/// `map`, `filter`, `slice` and `concat` make a new array, which nobody else
+/// holds. Changing it copies nothing, and the old one stays as it was.
+#[test]
+fn methods_that_make_a_new_array() {
+    let code = "
+fn main() {
+  let xs = fill(1000)
+  var doubled = xs.map(fn(x) { x * 2 })
+  var even = xs.filter(fn(x) { x % 2 == 0 })
+  var part = xs.slice(10, 500)
+  var both = xs.concat(part)
+  for i in 0..100 {
+    doubled.push(i)
+    even[i] = 1
+    part[i] += 1
+    both.push(i)
+  }
+  print(xs.fold(0, fn(sum, x) { sum + x }))
+  print(doubled.length() + even.length() + part.length() + both.length())
+}
+";
+    assert_eq!(copied_with_fill(code), 0);
+}
+
+/// The rows of a new grid are still the rows of the old one. The first change
+/// of a row copies that row, and nothing else.
+#[test]
+fn rows_that_two_grids_hold() {
+    let code = "
+fn main() {
+  let grid = [fill(1000), fill(1000), fill(1000)]
+  var part = grid.slice(0, 2)
+  part[0][0] = 5
+  part[0][1] = 5
+  var same = grid.map(fn(row) { row })
+  same[2].push(1)
+  same[2].push(2)
+  var kept = grid.filter(fn(row) { row.length() > 0 }).concat(grid)
+  kept[1][0] = 7
+  print(grid[0][0] + grid[2].length() + grid[1][0])
+}
+";
+    assert_eq!(copied_with_fill(code), 3000);
+}
