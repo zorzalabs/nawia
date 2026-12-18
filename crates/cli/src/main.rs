@@ -5,6 +5,7 @@ mod debug;
 mod output;
 mod repl;
 mod run;
+mod wasm;
 
 use std::ffi::OsString;
 use std::io::IsTerminal;
@@ -16,14 +17,14 @@ use nawia_types::{Checked, Options};
 const HELP: &str = "\
 Nawia. Where your bugs go to die.
 
-Usage: nawia run FILE
+Usage: nawia run [--wasm] FILE
        nawia build FILE [-o OUT]
        nawia repl
        nawia check FILE
        nawia [OPTION]
 
 Commands:
-  run FILE       Run a program
+  run FILE       Run a program. With --wasm, compile it to WebAssembly first
   build FILE     Compile a program to WebAssembly
   repl           Type code and see at once what it does
   check FILE     Look for mistakes in a program, without running it
@@ -33,7 +34,8 @@ Options:
   -V, --version  Show the version
 
 Nawia is at an early stage. Maps and parts of the library are still missing,
-and `build` can compile only numbers, functions, `if` and loops.
+and WebAssembly doesn't know closures, `?`, `==` on values with parts and
+most methods yet.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
@@ -66,8 +68,14 @@ fn command() -> ExitCode {
     match words[..] {
         [] | ["-h" | "--help", ..] => print!("{HELP}"),
         ["-V" | "--version", ..] => println!("nawia {}", env!("CARGO_PKG_VERSION")),
-        ["run", _] => return run::run(&args[1]),
-        ["run", ..] => return fail("`run` needs one file\n\nhelp: nawia run FILE"),
+        ["run", "--wasm", _] => return wasm::run(&args[2]),
+        ["run", file] if !file.starts_with('-') => return run::run(&args[1]),
+        ["run", option, ..] if option.starts_with('-') && option != "--wasm" => {
+            return fail(&format!(
+                "`run` doesn't know `{option}`\n\nhelp: nawia run [--wasm] FILE"
+            ));
+        }
+        ["run", ..] => return fail("`run` needs one file\n\nhelp: nawia run [--wasm] FILE"),
         ["build", ..] => return build::build(&args[1..]),
         ["repl"] => return repl::repl(),
         ["repl", ..] => {

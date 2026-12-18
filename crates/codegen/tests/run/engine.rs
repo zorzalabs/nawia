@@ -9,7 +9,10 @@ use nawia_interp::{Ending, Host, STACK_PER_LEVEL, run};
 use nawia_syntax::parse;
 use nawia_types::check;
 use nawia_types::tree::Program;
-use wasmtime::{Caller, Config, Engine, Extern, Linker, Module, OptLevel, Store};
+use wasmtime::{
+    Caller, Config, Engine, Extern, Linker, Module, OptLevel, Store, StoreLimits,
+    StoreLimitsBuilder,
+};
 
 /// What can be seen of a program from outside.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,7 +42,7 @@ pub fn copied(source: &str) -> (u64, u64) {
     let file = SourceFile::new("test.nwa", source);
     let options = Options { count_copies: true };
     let module = compile_with(&checked(&file), &file, options).expect("it can be compiled");
-    let (compiled, count) = run_counting(&module, Closed::Never);
+    let (compiled, count) = run_counting(&module.module, Closed::Never);
     let (interpreted, interpreted_count) = interpret(&file);
     assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
     (count.expect("the module counts"), interpreted_count)
@@ -124,7 +127,13 @@ pub enum Closed {
 struct World {
     seen: Seen,
     closed: Closed,
+    limits: StoreLimits,
 }
+
+/// How much memory a program may hold at one time, in bytes. A program that
+/// makes more garbage than this only comes to its end if the engine frees
+/// what nobody can reach any more.
+const HEAP_LIMIT: usize = 32 << 20;
 
 /// Stops a program that calls `proc_exit`.
 #[derive(Debug)]
@@ -177,8 +186,10 @@ pub fn run_counting(module: &[u8], closed: Closed) -> (Seen, Option<u64>) {
                 code: 0,
             },
             closed,
+            limits: StoreLimitsBuilder::new().memory_size(HEAP_LIMIT).build(),
         },
     );
+    store.limiter(|world| &mut world.limits);
     let instance = linker.instantiate(&mut store, &module).expect("it starts");
     let start = instance.get_typed_func::<(), ()>(&mut store, "_start");
     let result = start.expect("a start").call(&mut store, ());

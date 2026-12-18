@@ -254,7 +254,7 @@ The interpreter builds the same message from the same parts: the compiler calls 
 
 Whether a number is too big or too small is known only at run time, so such a site has both messages. Each line of text is stored once, and messages refer to it, so this costs little.
 
-Running out of stack has no single site. The engine notices it and stops the program with its own message and exit code. wasmtime says "call stack exhausted", lists the functions by name, and exits with 134.
+Running out of stack has no single site, and the module doesn't count its calls: a counter would cost time in every call, and the engine has to watch its stack anyway. The engine stops the program, and the host turns that into the panic of Nawia. `nawia run --wasm` has wasmtime built in. It catches the trap, takes the innermost function of the program from the list of calls that wasmtime gives, and prints "calls are nested too deeply" at the name of that function, with exit code 101. For this, the compiler says where each function of a module is declared. The playground does the same with the error that a browser throws. Only a module that runs in a foreign engine ends with that engine's words: the `wasmtime` command says "call stack exhausted" and exits with 134.
 
 ### What can't be compiled yet
 
@@ -289,4 +289,4 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. Planned: `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` and `wasmtime` (checking and running modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. Planned: `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).

@@ -586,6 +586,7 @@ dependencies = [
  "nawia-interp",
  "nawia-syntax",
  "nawia-types",
+ "wasmtime",
 ]
 
 [[package]]

@@ -21,7 +21,7 @@ mod text;
 
 use std::collections::HashMap;
 
-use nawia_diagnostics::{Diagnostic, SourceFile};
+use nawia_diagnostics::{Diagnostic, SourceFile, Span};
 use nawia_types::tree::Program;
 use nawia_types::{FunctionId, Method, Type};
 
@@ -39,7 +39,29 @@ use runtime::Runtime;
 /// Not everything can be compiled yet. If the program uses something that
 /// can't, the result is one message for each kind of thing.
 pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    compile_with(program, file, Options::default())
+    compile_with(program, file, Options::default()).map(|compiled| compiled.module)
+}
+
+/// A program as WebAssembly, with what is known about it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Compiled {
+    /// The module.
+    pub module: Vec<u8>,
+    /// The number in the module of the first function of the program. The
+    /// others follow in the order of the program.
+    first_function: u32,
+    /// Where the name of each function of the program is.
+    functions: Vec<Span>,
+}
+
+impl Compiled {
+    /// Where the function with this number in the module is declared in the
+    /// program. Engines give that number when they say where a program
+    /// stopped. Functions that the compiler added have no place.
+    pub fn function(&self, index: u32) -> Option<Span> {
+        let number = index.checked_sub(self.first_function)?;
+        self.functions.get(number as usize).copied()
+    }
 }
 
 /// What a module should have on top of the program.
@@ -57,7 +79,7 @@ pub fn compile_with(
     program: &Program,
     file: &SourceFile,
     options: Options,
-) -> Result<Vec<u8>, Vec<Diagnostic>> {
+) -> Result<Compiled, Vec<Diagnostic>> {
     let missing = support::missing(program);
     if !missing.is_empty() {
         return Err(missing);
@@ -81,7 +103,11 @@ pub fn compile_with(
         copied,
         runtime,
     };
-    Ok(context.program())
+    Ok(Compiled {
+        module: context.program(),
+        first_function: context.index(FunctionId(0)),
+        functions: (program.functions.iter().map(|function| function.span)).collect(),
+    })
 }
 
 /// What all functions of a program share while they are compiled.

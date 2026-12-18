@@ -262,7 +262,8 @@ fn the_check_comes_last() {
     assert_eq!((seen.output.as_str(), seen.code), ("value\n", 101));
 }
 
-/// Far more arrays than fit into memory at once. The engine has to free them.
+/// About 500 MB of arrays, far more than the limit that the engine has in
+/// these tests. It has to free them on the way.
 #[test]
 fn garbage() {
     let source = body!(

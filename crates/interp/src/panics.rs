@@ -233,10 +233,21 @@ pub(crate) fn too_deep(span: Span, calls: usize) -> Diagnostic {
         span,
         format!("this is inside of {calls} calls"),
     )
-    .with_explanation(
-        "Most often this means that a function calls itself again and again. It needs a case \
-         where it stops.",
+    .with_explanation(TOO_DEEP)
+}
+
+const TOO_DEEP: &str = "Most often this means that a function calls itself again and again. It \
+                        needs a case where it stops.";
+
+/// The same for a compiled program. The engine that runs it only knows which
+/// function was running, and `function` is the name of that one.
+pub fn too_deep_in(function: Span) -> Diagnostic {
+    Diagnostic::panic(
+        "calls are nested too deeply",
+        function,
+        "the program was in this function",
     )
+    .with_explanation(TOO_DEEP)
 }
 
 /// A method that the checker knows, but the interpreter doesn't yet.

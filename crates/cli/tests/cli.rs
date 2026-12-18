@@ -190,6 +190,80 @@ fn run_survives_endless_recursion() {
 }
 
 #[test]
+fn run_as_webassembly() {
+    let source = b"fn main() {\n  var xs = [1, 2]\n  xs.push(3)\n  print(xs)\n  print(xs[5])\n}\n";
+    let path = file("wasm_good", source);
+    let (out, interpreted) = (nawia(&["run", "--wasm", &path]), nawia(&["run", &path]));
+    assert_eq!(out.status.code(), Some(101));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "[1, 2, 3]\n");
+    // Nobody can see a difference.
+    assert_eq!(out.stdout, interpreted.stdout);
+    assert_eq!(out.stderr, interpreted.stderr);
+    assert_eq!(out.status, interpreted.status);
+}
+
+/// The engine notices that its stack is full. The message is one of Nawia.
+#[test]
+fn run_as_webassembly_stops_calls_that_are_nested_too_deeply() {
+    let source = b"fn down(n: Int) -> Int {\n  down(n + 1) + 1\n}\n\n\
+                   fn main() {\n  print(\"going down\")\n  print(down(0))\n}\n";
+    let path = file("wasm_deep", source);
+    let out = nawia(&["run", "--wasm", &path]);
+    assert_eq!(out.status.code(), Some(101));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "going down\n");
+    let wanted = format!(
+        "panic: calls are nested too deeply\n\n  {path}:1:4\n\n\
+         \x20 1 | fn down(n: Int) -> Int {{\n\
+         \x20   |    ^^^^ the program was in this function\n\n\
+         \x20 Most often this means that a function calls itself again and again. It needs\n\
+         \x20 a case where it stops.\n"
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stderr), wanted);
+}
+
+/// The calls can also end in a function that the compiler added. The message
+/// names the function of the program around it.
+#[test]
+fn run_as_webassembly_names_a_function_of_the_program() {
+    let source = b"fn down(xs: Array<Int>, n: Int) -> Int {\n  down(xs, xs[0] + n) + 1\n}\n\n\
+                   fn main() {\n  print(down([1], 0))\n}\n";
+    let out = nawia(&["run", "--wasm", &file("wasm_deep_helper", source)]);
+    assert_eq!(out.status.code(), Some(101));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("calls are nested too deeply"), "{err}");
+    assert!(
+        err.contains("1 | fn down(xs: Array<Int>, n: Int) -> Int {"),
+        "{err}"
+    );
+}
+
+#[test]
+fn run_as_webassembly_says_what_is_missing() {
+    let path = file("wasm_missing", b"fn main() { print((-5).abs()) }\n");
+    let out = nawia(&["run", "--wasm", &path]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0501]"));
+}
+
+#[test]
+fn run_needs_good_arguments() {
+    let path = file("run_arguments", b"fn main() { }\n");
+    for (args, message) in [
+        (&["run", "--wasm"][..], "needs one file"),
+        (&["run", "--wasm", &path, &path], "needs one file"),
+        (&["run", "--fast", &path], "doesn't know `--fast`"),
+        (&["run", &path, "--wasm"], "needs one file"),
+    ] {
+        let out = nawia(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(message), "{args:?}: {err}");
+        assert!(err.contains("nawia run [--wasm] FILE"), "{args:?}: {err}");
+    }
+}
+
+#[test]
 fn run_needs_a_file() {
     assert_eq!(nawia(&["run"]).status.code(), Some(2));
     assert_eq!(nawia(&["run", "missing.nwa"]).status.code(), Some(2));

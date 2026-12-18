@@ -523,7 +523,23 @@ panic: this addition is too big for an Int
 | the program has compile errors | 2 |
 | panic | 101 |
 
-How deep calls can nest depends on the machine, and is the only behaviour that may differ between ways of running a program. In a compiled program, the WebAssembly engine notices calls that are nested too deeply, and stops the program with a message and an exit code of its own.
+How deep calls can nest depends on the machine, and is the only behaviour that may differ between ways of running a program.
+
+A compiled program doesn't count its calls. The WebAssembly engine notices when its stack is full, and whoever runs the module turns that into the panic. `nawia run --wasm` and the playground do: the message is the same as that of `nawia run`, with exit code 101. The engine can only say which function was running and not which call it was, so the message points at the name of that function:
+
+```
+panic: calls are nested too deeply
+
+  deep.nwa:1:4
+
+  1 | fn down(n: Int) -> Int {
+    |    ^^^^ the program was in this function
+
+  Most often this means that a function calls itself again and again. It needs
+  a case where it stops.
+```
+
+A module from `nawia build` that runs in another engine, as with `wasmtime program.wasm`, ends with the message and the exit code of that engine.
 
 ## 10. Grammar
 

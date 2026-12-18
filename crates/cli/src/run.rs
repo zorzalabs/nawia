@@ -9,8 +9,8 @@ use crate::output::Output;
 use crate::{FAILURE, check_file, fail, show};
 
 /// The exit codes are in the specification, §9.
-const FAILED: u8 = 1;
-const PANIC: u8 = 101;
+pub const FAILED: u8 = 1;
+pub const PANIC: u8 = 101;
 
 pub fn run(path: &OsString) -> ExitCode {
     let (file, checked) = match check_file(path) {

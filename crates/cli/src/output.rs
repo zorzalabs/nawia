@@ -28,14 +28,34 @@ impl Output {
 
     /// Writes text as it is. After an error, nothing is written any more.
     pub fn write(&mut self, text: &str) {
+        self.write_bytes(text.as_bytes());
+    }
+
+    /// For text that comes in pieces, which can end in the middle of a
+    /// character.
+    pub fn write_bytes(&mut self, bytes: &[u8]) {
         if self.error.is_some() {
             return;
         }
-        let mut result = self.out.write_all(text.as_bytes());
+        let mut result = self.out.write_all(bytes);
         if self.is_watched && result.is_ok() {
             result = self.out.flush();
         }
         self.error = result.err();
+    }
+
+    /// Writes what is still waiting, so that it comes before a message on
+    /// standard error.
+    pub fn flush(&mut self) {
+        if self.error.is_none() {
+            self.error = self.out.flush().err();
+        }
+    }
+
+    /// Whether nobody reads the output any more, as with `| head`.
+    pub fn is_closed(&self) -> bool {
+        let error = self.error.as_ref();
+        error.is_some_and(|error| error.kind() == ErrorKind::BrokenPipe)
     }
 
     pub fn is_broken(&self) -> bool {

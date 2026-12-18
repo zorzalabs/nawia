@@ -74,9 +74,10 @@ cargo run --release -p nawia -- run examples/life.nwa
 cargo run --release -p nawia -- repl
 ```
 
-With [wasmtime](https://wasmtime.dev), you can also run a compiled program:
+A program can also run as WebAssembly, or become a module for any engine with WasmGC, such as [wasmtime](https://wasmtime.dev):
 
 ```sh
+cargo run --release -p nawia -- run --wasm examples/primes.nwa
 cargo run --release -p nawia -- build examples/primes.nwa -o primes.wasm
 wasmtime primes.wasm
 ```
