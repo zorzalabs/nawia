@@ -33,6 +33,7 @@ impl Builder<'_, '_> {
                 BinaryOp::Equal => I::I32Eq,
                 _ => I::I32Ne,
             }),
+            Type::String => self.string_operator(op),
             // `() == ()`, with nothing on the stack.
             Type::Unit => self.add(I::I32Const((op == BinaryOp::Equal).into())),
             _ => self.add(I::Unreachable),
@@ -114,7 +115,7 @@ impl Builder<'_, '_> {
         let Scratch { a, .. } = self.scratch();
         self.add_all([I::LocalTee(a), I::I64Const(i64::MIN), I::I64Eq]);
         self.open(I::If(BlockType::Empty));
-        let message = panics::negation(self.context.messages.first, span);
+        let message = panics::negation(self.context.messages.marks.first, span);
         self.message(&message);
         self.add_all([I::LocalGet(a), I::I64Const(0)]);
         self.panic();
@@ -124,19 +125,19 @@ impl Builder<'_, '_> {
     }
 
     /// Stops the program. The message and its two numbers are on the stack.
-    fn panic(&mut self) {
+    pub fn panic(&mut self) {
         self.add(I::Call(self.context.runtime.panic));
         self.add(I::Unreachable);
     }
 
     fn overflow_message(&mut self, op: BinaryOp, size: Size, span: Span) {
-        let messages = &self.context.messages;
-        let message = panics::overflow(op, size, messages.first, messages.second, span);
+        let marks = self.context.messages.marks;
+        let message = panics::overflow(op, size, marks.first, marks.second, span);
         self.message(&message);
     }
 
     fn zero_message(&mut self, op: BinaryOp, span: Span) {
-        let message = panics::by_zero(op, self.context.messages.first, span);
+        let message = panics::by_zero(op, self.context.messages.marks.first, span);
         self.message(&message);
     }
 }

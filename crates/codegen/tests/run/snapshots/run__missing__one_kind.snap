@@ -1,18 +1,16 @@
 ---
 source: crates/codegen/tests/run/missing.rs
-expression: "messages(\"fn greet(name: String) {\\n  print(\\\"hello \\\" + name + \\\"!\\\")\\n}\\n\\n\\\n         fn main() {\\n  greet(\\\"Ala\\\")\\n}\\n\")"
+expression: "messages(\"fn sum(numbers: Array<Int>) -> Int {\\n  numbers[0] + numbers[1]\\n}\\n\\n\\\n         fn main() {\\n  print(sum([1, 2]))\\n}\\n\")"
 ---
-error[E0501]: Strings can't be compiled to WebAssembly yet
+error[E0501]: Arrays can't be compiled to WebAssembly yet
 
-  test.nwa:1:10
+  test.nwa:1:8
 
-  1 | fn greet(name: String) {
-    |          ^^^^ this is a String
-  2 |   print("hello " + name + "!")
-    |         --------------------- this is a String
+  1 | fn sum(numbers: Array<Int>) -> Int {
+    |        ^^^^^^^ this is an Array
   ...
-  6 |   greet("Ala")
-    |         ----- this is a String
+  6 |   print(sum([1, 2]))
+    |             ------ this is an Array
 
   Nothing is wrong with the program. This part of Nawia is still missing.
 

@@ -55,29 +55,31 @@ impl Writer {
     }
 
     pub fn flush(&mut self) {
-        let mut rest = &self.buffer[..self.length];
+        write_all(self.file, &self.buffer[..self.length]);
         self.length = 0;
-        while !rest.is_empty() {
-            let piece = Piece {
-                start: rest.as_ptr(),
-                length: rest.len(),
-            };
-            let mut written = 0;
-            // SAFETY: both pointers are to values that live until the end of
-            // the call, and `piece` describes the bytes of `rest`.
-            let error = unsafe { fd_write(self.file, &piece, 1, &mut written) };
-            match error {
-                0 => rest = rest.get(written as usize..).unwrap_or(&[]),
-                // There is no other place where a message could go.
-                _ if self.file == ERRORS => return,
-                // Nobody wants to read the rest, as with `| head`.
-                CLOSED => exit(0),
-                _ => {
-                    let mut errors = Writer::new(ERRORS);
-                    let _ = fmt::Write::write_str(&mut errors, "error: can't write the output\n");
-                    errors.flush();
-                    exit(FAILURE)
-                }
+    }
+}
+
+/// Writes bytes to a file, however many calls that takes.
+pub fn write_all(file: u32, mut rest: &[u8]) {
+    while !rest.is_empty() {
+        let piece = Piece {
+            start: rest.as_ptr(),
+            length: rest.len(),
+        };
+        let mut written = 0;
+        // SAFETY: both pointers are to values that live until the end of the
+        // call, and `piece` describes the bytes of `rest`.
+        let error = unsafe { fd_write(file, &piece, 1, &mut written) };
+        match error {
+            0 => rest = rest.get(written as usize..).unwrap_or(&[]),
+            // There is no other place where a message could go.
+            _ if file == ERRORS => return,
+            // Nobody wants to read the rest, as with `| head`.
+            CLOSED => exit(0),
+            _ => {
+                write_all(ERRORS, b"error: can't write the output\n");
+                exit(FAILURE)
             }
         }
     }

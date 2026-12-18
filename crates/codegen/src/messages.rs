@@ -10,12 +10,42 @@ use std::collections::HashMap;
 use nawia_diagnostics::{Color, Diagnostic, SourceFile, render};
 
 const END: u8 = 0;
-const FIRST: &str = "\u{1}";
-const SECOND: &str = "\u{2}";
 const INCLUDE: u8 = 3;
 
 /// Lines with fewer bytes aren't worth sharing: to include one takes 5 bytes.
 const MIN_SHARED: usize = 8;
+
+/// Characters that stand for the values of a message until it is ready. Each
+/// one becomes a byte that the runtime knows.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Marks {
+    /// The three numbers.
+    pub first: char,
+    pub second: char,
+    pub third: char,
+    /// The third number minus one.
+    pub last: char,
+    /// The first line of a text of the program.
+    pub title: char,
+    /// Its other lines.
+    pub rest: char,
+    /// Text about the underlined code.
+    pub label: char,
+}
+
+impl Marks {
+    fn bytes(self) -> [(char, &'static str); 7] {
+        [
+            (self.first, "\u{1}"),
+            (self.second, "\u{2}"),
+            (self.third, "\u{4}"),
+            (self.last, "\u{5}"),
+            (self.title, "\u{6}"),
+            (self.rest, "\u{7}"),
+            (self.label, "\u{8}"),
+        ]
+    }
+}
 
 pub(crate) struct Messages<'f> {
     file: &'f SourceFile,
@@ -24,54 +54,80 @@ pub(crate) struct Messages<'f> {
     bytes: Vec<u8>,
     /// The address of each text that is already there.
     known: HashMap<Vec<u8>, u32>,
-    /// Stand for the two numbers until the message is ready.
-    pub first: char,
-    pub second: char,
+    pub marks: Marks,
 }
 
 impl<'f> Messages<'f> {
     pub fn new(file: &'f SourceFile, start: u32) -> Self {
         // Characters that mean nothing, and that the program doesn't use. They
-        // would be confused with the numbers otherwise. A file with all of them
+        // would be confused with the values otherwise. A file with all of them
         // would need half a megabyte of nonsense, and only its messages would
         // look strange.
         let private = ('\u{e000}'..='\u{f8ff}').chain('\u{f0000}'..='\u{ffffd}');
         let is_used = |c: &char| file.text().contains(*c) || file.name().contains(*c);
         let mut free = private.filter(|c| !is_used(c));
+        let mut next = |spare: char| free.next().unwrap_or(spare);
         Messages {
             file,
             start,
             bytes: Vec::new(),
             known: HashMap::new(),
-            first: free.next().unwrap_or('\u{e000}'),
-            second: free.next().unwrap_or('\u{e001}'),
+            marks: Marks {
+                first: next('\u{e000}'),
+                second: next('\u{e001}'),
+                third: next('\u{e002}'),
+                last: next('\u{e003}'),
+                title: next('\u{e004}'),
+                rest: next('\u{e005}'),
+                label: next('\u{e006}'),
+            },
         }
     }
 
     /// Adds a message and gives back its address.
     pub fn add(&mut self, message: &Diagnostic) -> i32 {
-        let text = render(self.file, message, Color::Off);
+        let mut text = render(self.file, message, Color::Off);
+        for (mark, byte) in self.marks.bytes() {
+            text = text.replace(mark, byte);
+        }
         let mut bytes = Vec::new();
-        let text = text.replace(self.first, FIRST).replace(self.second, SECOND);
         for line in text.split_inclusive('\n') {
             // Lines such as the title, or the one with the code, are in many
             // messages.
             if line.len() >= MIN_SHARED {
-                let address = self.store(line.into());
+                let mut line = line.as_bytes().to_vec();
+                line.push(END);
+                let address = self.store(line);
                 bytes.push(INCLUDE);
                 bytes.extend(address.to_le_bytes());
             } else {
                 bytes.extend(line.as_bytes());
             }
         }
+        bytes.push(END);
         self.store(bytes) as i32
     }
 
-    fn store(&mut self, mut text: Vec<u8>) -> u32 {
-        text.push(END);
+    /// Adds a list of messages, of which the runtime chooses one, and gives
+    /// back its address.
+    pub fn table(&mut self, messages: &[i32]) -> i32 {
+        let bytes = messages.iter().flat_map(|address| address.to_le_bytes());
+        self.store(bytes.collect()) as i32
+    }
+
+    /// Adds the bytes of a String of the program. Gives back the address and
+    /// the length.
+    pub fn text(&mut self, text: &str) -> (i32, i32) {
+        (
+            self.store(text.as_bytes().to_vec()) as i32,
+            text.len() as i32,
+        )
+    }
+
+    fn store(&mut self, bytes: Vec<u8>) -> u32 {
         let next = self.start + self.bytes.len() as u32;
-        *self.known.entry(text).or_insert_with_key(|text| {
-            self.bytes.extend(text);
+        *self.known.entry(bytes).or_insert_with_key(|bytes| {
+            self.bytes.extend(bytes);
             next
         })
     }

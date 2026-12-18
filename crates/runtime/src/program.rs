@@ -6,11 +6,14 @@
 
 use core::fmt::{self, Write};
 
-use crate::wasi::{ERRORS, OUTPUT, Writer, exit};
+use crate::message::Values;
+use crate::wasi::{ERRORS, OUTPUT, Writer, exit, write_all};
 use crate::{maths, message};
 
 /// The exit code of a panic.
 const PANIC: u32 = 101;
+/// The exit code if `main` returns an error.
+const FAILED: u32 = 1;
 
 /// The compiler doesn't make programs that get here.
 #[panic_handler]
@@ -47,16 +50,147 @@ extern "C" fn print_unit() {
     print(format_args!("()\n"));
 }
 
+/// Reads one byte of the memory.
+fn memory(address: u32) -> u8 {
+    // SAFETY: the compiler puts all messages into the memory, and each one has
+    // an end.
+    unsafe { *(address as *const u8) }
+}
+
+/// The text that the program put into its memory.
+fn text<'t>(start: *const u8, length: usize) -> &'t str {
+    // SAFETY: the program copies a whole String to this place before the call,
+    // and Strings are UTF-8.
+    unsafe { core::str::from_utf8_unchecked(core::slice::from_raw_parts(start, length)) }
+}
+
+fn stop(address: u32, values: &Values) -> ! {
+    let mut out = Writer::new(ERRORS);
+    let _ = message::write(&mut out, &memory, address, values);
+    out.flush();
+    exit(PANIC)
+}
+
+/// One of the messages in the list at `table`.
+fn choice(table: u32, number: u32) -> u32 {
+    let at = table + 4 * number;
+    u32::from_le_bytes([0, 1, 2, 3].map(|i| memory(at + i)))
+}
+
 /// Stops the program with a message.
 #[unsafe(no_mangle)]
 extern "C" fn panic(address: u32, a: i64, b: i64) -> ! {
-    // SAFETY: the compiler puts all messages into the memory, and each one has
-    // an end.
-    let memory = |address: u32| unsafe { *(address as *const u8) };
-    let mut out = Writer::new(ERRORS);
-    let _ = message::write(&mut out, &memory, address, [a, b]);
-    out.flush();
-    exit(PANIC)
+    let numbers = [a, b, 0];
+    stop(
+        address,
+        &Values {
+            numbers,
+            ..Values::default()
+        },
+    )
+}
+
+/// Stops the program with a message about something that has `length` items.
+/// `table` lists three messages: for nothing, for one item, and for more.
+#[unsafe(no_mangle)]
+extern "C" fn panic_length(table: u32, a: i64, b: i64, length: i64) -> ! {
+    let numbers = [a, b, length];
+    stop(
+        choice(table, message::variant_of_length(length)),
+        &Values {
+            numbers,
+            ..Values::default()
+        },
+    )
+}
+
+/// Stops the program with a text of its own. `table` lists four messages, see
+/// [`message::variant`].
+#[unsafe(no_mangle)]
+extern "C" fn panic_text(
+    table: u32,
+    message: *const u8,
+    message_length: usize,
+    label: *const u8,
+    label_length: usize,
+) -> ! {
+    let message = text(message, message_length);
+    let values = Values {
+        message,
+        label: text(label, label_length),
+        ..Values::default()
+    };
+    stop(choice(table, message::variant(message)), &values)
+}
+
+/// Writes text to standard output.
+#[unsafe(no_mangle)]
+extern "C" fn write_text(start: *const u8, length: usize) {
+    write_all(OUTPUT, text(start, length).as_bytes());
+}
+
+/// `main` returned an error, and this is its text.
+#[unsafe(no_mangle)]
+extern "C" fn fail(start: *const u8, length: usize) -> ! {
+    write_all(ERRORS, b"error: ");
+    write_all(ERRORS, text(start, length).as_bytes());
+    write_all(ERRORS, b"\n");
+    exit(FAILED)
+}
+
+/// Writes text into the memory of the program, and counts its bytes.
+struct Cursor {
+    at: *mut u8,
+    length: usize,
+}
+
+impl Write for Cursor {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        // SAFETY: the program keeps room for the text of one number.
+        unsafe {
+            core::ptr::copy_nonoverlapping(text.as_ptr(), self.at.add(self.length), text.len())
+        };
+        self.length += text.len();
+        Ok(())
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn int_text(value: i64, at: *mut u8) -> usize {
+    let mut out = Cursor { at, length: 0 };
+    let _ = write!(out, "{value}");
+    out.length
+}
+
+/// See [`print_float`].
+#[unsafe(no_mangle)]
+extern "C" fn float_text(value: f64, at: *mut u8) -> usize {
+    let mut out = Cursor { at, length: 0 };
+    let _ = write!(out, "{value:?}");
+    out.length
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn is_int(start: *const u8, length: usize) -> bool {
+    text(start, length).parse::<i64>().is_ok()
+}
+
+/// The number in a text for which [`is_int`] is true.
+#[unsafe(no_mangle)]
+extern "C" fn parse_int(start: *const u8, length: usize) -> i64 {
+    text(start, length).parse().unwrap_or(0)
+}
+
+/// The number in a text, or NaN if it isn't one. No text gives NaN as its
+/// number.
+///
+/// To read a Float takes 20 KB of code and tables, as much as all the rest
+/// together. So the runtime is built twice, and only programs that use
+/// `parse_float` get the big one.
+#[cfg(parse_float)]
+#[unsafe(no_mangle)]
+extern "C" fn parse_float(start: *const u8, length: usize) -> f64 {
+    maths::parse_float(text(start, length)).unwrap_or(f64::NAN)
 }
 
 #[unsafe(no_mangle)]

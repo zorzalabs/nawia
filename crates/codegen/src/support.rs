@@ -12,7 +12,6 @@ use crate::errors;
 /// Something that is still missing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Missing {
-    Strings,
     Arrays,
     Structs,
     Enums,
@@ -28,7 +27,6 @@ impl Missing {
     /// For the title of the message.
     fn name(self) -> String {
         match self {
-            Missing::Strings => "Strings".to_string(),
             Missing::Arrays => "Arrays".to_string(),
             Missing::Structs => "structs".to_string(),
             Missing::Enums => "enums".to_string(),
@@ -43,7 +41,6 @@ impl Missing {
     /// What one of them is, for the labels.
     fn one(self) -> &'static str {
         match self {
-            Missing::Strings => "a String",
             Missing::Arrays => "an Array",
             Missing::Structs => "a struct",
             Missing::Enums => "an enum",
@@ -56,7 +53,6 @@ impl Missing {
 
     fn of_type(ty: &Type) -> Option<Self> {
         Some(match ty {
-            Type::String => Missing::Strings,
             Type::Array(_) => Missing::Arrays,
             Type::Struct(_) => Missing::Structs,
             Type::Enum(_) => Missing::Enums,
@@ -93,9 +89,20 @@ pub(crate) fn missing(program: &Program) -> Vec<Diagnostic> {
     messages.collect()
 }
 
+/// Whether a program calls this method somewhere.
+pub(crate) fn uses(program: &Program, method: Method) -> bool {
+    let mut finder = Finder::default();
+    for function in &program.functions {
+        finder.function(function);
+    }
+    finder.methods.contains(&method)
+}
+
 #[derive(Default)]
 struct Finder {
     found: Vec<(Missing, Vec<(Span, String)>)>,
+    /// All methods that the program calls.
+    methods: Vec<Method>,
 }
 
 impl Finder {
@@ -195,11 +202,16 @@ impl Finder {
                 receiver,
                 args,
             } => {
-                let is_there = matches!(method, Method::IntToFloat | Method::FloatSqrt);
-                if inside.is_none()
-                    && matches!(receiver.ty, Type::Int | Type::Float | Type::Bool)
-                    && !is_there
-                {
+                self.methods.push(*method);
+                let is_there = matches!(
+                    method,
+                    Method::IntToFloat | Method::FloatSqrt | Method::ToString
+                );
+                let is_simple = matches!(
+                    receiver.ty,
+                    Type::Int | Type::Float | Type::Bool | Type::String | Type::Unit
+                );
+                if is_simple && !is_there {
                     let missing = Missing::Method(*method);
                     self.report(missing, expr.span, format!("it is {}", missing.one()));
                 }

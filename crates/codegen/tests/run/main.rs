@@ -15,3 +15,4 @@ mod module;
 mod numbers;
 mod panics;
 mod random;
+mod strings;

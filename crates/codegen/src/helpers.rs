@@ -1,6 +1,7 @@
 //! Functions that the compiler writes itself and adds to a program, such as
 //! the one that joins two Strings. Only those that a program needs are made.
 
+use nawia_types::Type;
 use wasm_encoder::ValType;
 
 use crate::Context;
@@ -8,7 +9,26 @@ use crate::function::Builder;
 
 /// A function that the compiler writes itself.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) enum Helper {}
+pub(crate) enum Helper {
+    // Strings, in `strings.rs`.
+    FromMemory,
+    ToMemory,
+    Concat,
+    StringEqual,
+    StringCompare,
+    Reserve,
+    Append,
+    PushByte,
+    AppendMemory,
+    Finish,
+    WriteInt,
+    WriteFloat,
+    WriteQuoted,
+    PrintString,
+    // Values as text, in `text.rs`.
+    Write(Type),
+    Text(Type),
+}
 
 /// What is known of a helper before its code is there.
 pub(crate) struct Shape {
@@ -26,7 +46,7 @@ impl Context<'_> {
         if let Some(&function) = self.helpers.get(&helper) {
             return function;
         }
-        let shape = self.shape(&helper);
+        let shape = Builder::empty(self, 0).shape(&helper);
         let params = shape.params.len() as u32;
         let ty = self.layout.signature((shape.params, shape.result));
         let function = self.module.declare(&shape.name, ty);
@@ -37,15 +57,21 @@ impl Context<'_> {
         self.module.define(function, code);
         function
     }
-
-    fn shape(&mut self, helper: &Helper) -> Shape {
-        match *helper {}
-    }
 }
 
 impl Builder<'_, '_> {
+    fn shape(&mut self, helper: &Helper) -> Shape {
+        match helper {
+            Helper::Write(_) | Helper::Text(_) => self.text_shape(helper),
+            _ => self.string_shape(helper),
+        }
+    }
+
     /// The code of a helper. Its parameters are the first variables.
     fn body(&mut self, helper: &Helper) {
-        match *helper {}
+        match helper {
+            Helper::Write(_) | Helper::Text(_) => self.text_body(helper),
+            _ => self.string_body(helper),
+        }
     }
 }

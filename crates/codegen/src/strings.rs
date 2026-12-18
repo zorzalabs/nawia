@@ -1,0 +1,505 @@
+//! Strings. A String is an object with its bytes in UTF-8, and it never
+//! changes. The engine has nothing ready for text, so the functions here are
+//! written instruction by instruction.
+
+use nawia_diagnostics::Span;
+use nawia_interp::panics;
+use nawia_types::Type;
+use nawia_types::tree::{BinaryOp, Expr, ExprKind};
+use wasm_encoder::{BlockType, Instruction as I, MemArg, MemArgTarget, ValType};
+
+use crate::function::{Builder, Flow, Use, field_get, field_set};
+use crate::helpers::{Helper, Shape};
+use crate::layout::reference;
+
+/// One byte of the memory.
+const BYTE: MemArg = MemArg {
+    offset: 0,
+    align: 0,
+    target: MemArgTarget::Memory(0),
+    ordering: None,
+};
+
+/// The fields of text that is still growing.
+const BYTES: u32 = 0;
+const USED: u32 = 1;
+
+/// How text looks inside of another value, between quotes.
+const ESCAPES: [(u8, u8); 6] = [
+    (b'"', b'"'),
+    (b'\\', b'\\'),
+    (b'\n', b'n'),
+    (b'\t', b't'),
+    (b'\r', b'r'),
+    (0, b'0'),
+];
+
+impl Builder<'_, '_> {
+    /// Puts a String on the stack that is known now. Every program makes each
+    /// of them once, when it starts.
+    pub fn string(&mut self, text: &str) {
+        let global = self.context.literal(text);
+        self.add(I::GlobalGet(global));
+    }
+
+    fn scratch_address(&mut self) {
+        self.add(I::GlobalGet(self.context.module.scratch));
+    }
+
+    /// Puts new text on the stack that can grow.
+    pub fn new_text(&mut self) {
+        let layout = &self.context.layout;
+        let (string, text) = (layout.string, layout.text);
+        self.add_all([I::I32Const(16), I::ArrayNewDefault(string)]);
+        self.add_all([I::I32Const(0), I::StructNew(text)]);
+    }
+
+    /// `"a {b} c"`. Each value becomes text before the next one is worked out.
+    pub fn interpolation(&mut self, parts: &[Expr]) -> Flow {
+        let ty = reference(self.context.layout.text);
+        let text = self.temp(ty);
+        self.new_text();
+        self.add(I::LocalSet(text));
+        for part in parts {
+            self.add(I::LocalGet(text));
+            match &part.kind {
+                ExprKind::String(part) => {
+                    self.string(part);
+                    self.help(Helper::Append);
+                }
+                _ => {
+                    self.eval(part, Use::Peek)?;
+                    self.write_text(&part.ty);
+                }
+            }
+        }
+        self.add(I::LocalGet(text));
+        self.help(Helper::Finish);
+        self.free(ty, text);
+        Flow::Continue(())
+    }
+
+    /// Adds the value on the stack to the growing text below it, the way
+    /// `print` shows it.
+    fn write_text(&mut self, ty: &Type) {
+        self.help(match ty {
+            Type::String => Helper::Append,
+            _ => Helper::Write(ty.clone()),
+        });
+    }
+
+    /// Turns the value on the stack into a String.
+    pub fn to_text(&mut self, ty: &Type) {
+        if *ty != Type::String {
+            self.help(Helper::Text(ty.clone()));
+        }
+    }
+
+    /// Prints the value on the stack.
+    pub fn print(&mut self, ty: &Type) {
+        let runtime = &self.context.runtime;
+        match ty {
+            Type::Int => self.add(I::Call(runtime.print_int)),
+            Type::Float => self.add(I::Call(runtime.print_float)),
+            Type::Bool => self.add(I::Call(runtime.print_bool)),
+            Type::Unit => self.add(I::Call(runtime.print_unit)),
+            _ => {
+                self.to_text(ty);
+                self.help(Helper::PrintString);
+            }
+        }
+    }
+
+    /// An operator on the two Strings on the stack.
+    pub fn string_operator(&mut self, op: BinaryOp) {
+        let compare = |code: &mut Self, check: I<'static>| {
+            code.help(Helper::StringCompare);
+            code.add_all([I::I32Const(0), check]);
+        };
+        match op {
+            BinaryOp::Add => self.help(Helper::Concat),
+            BinaryOp::Equal => self.help(Helper::StringEqual),
+            BinaryOp::NotEqual => {
+                self.help(Helper::StringEqual);
+                self.add(I::I32Eqz);
+            }
+            BinaryOp::Less => compare(self, I::I32LtS),
+            BinaryOp::LessEqual => compare(self, I::I32LeS),
+            BinaryOp::Greater => compare(self, I::I32GtS),
+            BinaryOp::GreaterEqual => compare(self, I::I32GeS),
+            _ => unreachable!("the checker allows nothing else on Strings"),
+        }
+    }
+
+    /// `panic(message)`
+    pub fn panic_with(&mut self, message: &Expr, span: Span) -> Flow {
+        if let ExprKind::String(text) = &message.kind {
+            // Everything is known now.
+            self.message(&panics::by_program(text, span));
+            self.add_all([I::I64Const(0), I::I64Const(0)]);
+            self.panic();
+            return Flow::Break(());
+        }
+        self.eval(message, Use::Peek)?;
+        let marks = self.context.messages.marks;
+        self.panic_with_text(None, |title, rest| {
+            panics::by_program(&program_text(title, rest, marks.title, marks.rest), span)
+        });
+        Flow::Break(())
+    }
+
+    /// Stops the program with a text of its own, which is on the stack. If
+    /// `label` is the type of a value, that value is on the stack too, above
+    /// the text, and its own text goes next to the underlined code.
+    ///
+    /// The first line of the text is the title, and the others come below. Both
+    /// can be missing, so `message` gives each of the four messages: it is told
+    /// whether there is a title, and whether there are more lines.
+    pub fn panic_with_text(
+        &mut self,
+        label: Option<&Type>,
+        message: impl Fn(bool, bool) -> nawia_diagnostics::Diagnostic,
+    ) {
+        let length = self.temp(ValType::I32);
+        let end = self.temp(ValType::I32);
+        if let Some(ty) = label {
+            // The label goes behind the text in the memory, so the text has
+            // to go there first.
+            let value = self.value_type(ty);
+            let held = value.map(|value| (value, self.temp(value)));
+            if let Some((_, held)) = held {
+                self.add(I::LocalSet(held));
+            }
+            self.add(I::I32Const(0));
+            self.help(Helper::ToMemory);
+            self.add(I::LocalSet(length));
+            if let Some((value, held)) = held {
+                self.add(I::LocalGet(held));
+                self.free(value, held);
+            }
+            self.to_text(ty);
+            self.add(I::LocalGet(length));
+            self.help(Helper::ToMemory);
+            self.add(I::LocalSet(end));
+        } else {
+            self.add(I::I32Const(0));
+            self.help(Helper::ToMemory);
+            self.add_all([I::LocalTee(length), I::LocalSet(end)]);
+        }
+        // In the order in which the runtime counts them.
+        let messages = [(true, true), (false, true), (true, false), (false, false)]
+            .map(|(title, rest)| self.context.messages.add(&message(title, rest)));
+        let table = self.context.messages.table(&messages);
+        self.add(I::I32Const(table));
+        self.scratch_address();
+        self.add(I::LocalGet(length));
+        self.scratch_address();
+        self.add_all([I::LocalGet(length), I::I32Add]);
+        self.add_all([I::LocalGet(end), I::LocalGet(length), I::I32Sub]);
+        self.add(I::Call(self.context.runtime.panic_text));
+        self.add(I::Unreachable);
+        self.free(ValType::I32, length);
+        self.free(ValType::I32, end);
+    }
+
+    // The functions.
+
+    pub fn string_shape(&mut self, helper: &Helper) -> Shape {
+        let layout = &self.context.layout;
+        let string = reference(layout.string);
+        let text = reference(layout.text);
+        let int = ValType::I32;
+        let (name, params, result) = match helper {
+            Helper::FromMemory => ("String from memory", vec![int, int], Some(string)),
+            Helper::ToMemory => ("String to memory", vec![string, int], Some(int)),
+            Helper::Concat => ("String + String", vec![string, string], Some(string)),
+            Helper::StringEqual => ("String == String", vec![string, string], Some(int)),
+            Helper::StringCompare => ("String < String", vec![string, string], Some(int)),
+            Helper::Reserve => ("room for text", vec![text, int], None),
+            Helper::Append => ("add text", vec![text, string], None),
+            Helper::PushByte => ("add a byte to text", vec![text, int], None),
+            Helper::AppendMemory => ("add text from memory", vec![text, int], None),
+            Helper::Finish => ("text to String", vec![text], Some(string)),
+            Helper::WriteInt => ("add the text of an Int", vec![text, ValType::I64], None),
+            Helper::WriteFloat => ("add the text of a Float", vec![text, ValType::F64], None),
+            Helper::WriteQuoted => ("add a String in quotes", vec![text, string], None),
+            Helper::PrintString => ("print", vec![string], None),
+            _ => unreachable!("{helper:?} has nothing to do with Strings"),
+        };
+        Shape {
+            name: name.to_string(),
+            params,
+            result,
+        }
+    }
+
+    pub fn string_body(&mut self, helper: &Helper) {
+        let string = self.context.layout.string;
+        let text = self.context.layout.text;
+        let int = ValType::I32;
+        let item = I::ArrayGetU(string);
+        let copy = I::ArrayCopy {
+            array_type_index_dst: string,
+            array_type_index_src: string,
+        };
+        match helper {
+            // (address, length)
+            Helper::FromMemory => {
+                let out = self.local(reference(string));
+                let index = self.local(int);
+                self.add_all([I::LocalGet(1), I::ArrayNewDefault(string), I::LocalSet(out)]);
+                self.count_up(index, 1, |code| {
+                    code.add_all([I::LocalGet(out), I::LocalGet(index)]);
+                    code.add_all([I::LocalGet(0), I::LocalGet(index), I::I32Add]);
+                    code.add_all([I::I32Load8U(BYTE), I::ArraySet(string)]);
+                });
+                self.add(I::LocalGet(out));
+            }
+            // (string, offset): copies the bytes to the free memory, `offset`
+            // bytes from its start, and gives back the offset of their end.
+            Helper::ToMemory => {
+                let (length, index) = (self.local(int), self.local(int));
+                let (start, end) = (self.local(int), self.local(int));
+                self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalSet(length)]);
+                self.scratch_address();
+                self.add_all([I::LocalGet(1), I::I32Add, I::LocalTee(start)]);
+                // One byte more, so that a newline fits behind the text.
+                self.add_all([I::LocalGet(length), I::I32Add, I::I32Const(1), I::I32Add]);
+                self.add(I::LocalSet(end));
+                // The memory grows in pages of 64 KB.
+                let size = [I::MemorySize(0), I::I32Const(16), I::I32Shl];
+                self.add(I::LocalGet(end));
+                self.add_all(size.clone());
+                self.add(I::I32GtU);
+                self.open(I::If(BlockType::Empty));
+                self.add(I::LocalGet(end));
+                self.add_all(size);
+                self.add_all([I::I32Sub, I::I32Const(0xffff), I::I32Add]);
+                self.add_all([I::I32Const(16), I::I32ShrU, I::MemoryGrow(0)]);
+                self.add_all([I::I32Const(-1), I::I32Eq]);
+                // The engine has no more memory to give.
+                self.open(I::If(BlockType::Empty));
+                self.add(I::Unreachable);
+                self.close();
+                self.close();
+                self.count_up(index, length, |code| {
+                    code.add_all([I::LocalGet(start), I::LocalGet(index), I::I32Add]);
+                    code.add_all([I::LocalGet(0), I::LocalGet(index), item.clone()]);
+                    code.add(I::I32Store8(BYTE));
+                });
+                self.add_all([I::LocalGet(1), I::LocalGet(length), I::I32Add]);
+            }
+            Helper::Concat => {
+                let (first, second) = (self.local(int), self.local(int));
+                let out = self.local(reference(string));
+                self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalSet(first)]);
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalSet(second)]);
+                self.add_all([I::LocalGet(first), I::LocalGet(second), I::I32Add]);
+                self.add_all([I::ArrayNewDefault(string), I::LocalSet(out)]);
+                self.add_all([I::LocalGet(out), I::I32Const(0), I::LocalGet(0)]);
+                self.add_all([I::I32Const(0), I::LocalGet(first), copy.clone()]);
+                self.add_all([I::LocalGet(out), I::LocalGet(first), I::LocalGet(1)]);
+                self.add_all([I::I32Const(0), I::LocalGet(second), copy]);
+                self.add(I::LocalGet(out));
+            }
+            Helper::StringEqual => {
+                let (length, index) = (self.local(int), self.local(int));
+                // A String never changes, so an object is equal to itself.
+                self.add_all([I::LocalGet(0), I::LocalGet(1), I::RefEq]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::I32Const(1), I::Return]);
+                self.close();
+                self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalTee(length)]);
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Ne]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::I32Const(0), I::Return]);
+                self.close();
+                self.count_up(index, length, |code| {
+                    code.add_all([I::LocalGet(0), I::LocalGet(index), item.clone()]);
+                    code.add_all([I::LocalGet(1), I::LocalGet(index), item.clone()]);
+                    code.add(I::I32Ne);
+                    code.open(I::If(BlockType::Empty));
+                    code.add_all([I::I32Const(0), I::Return]);
+                    code.close();
+                });
+                self.add(I::I32Const(1));
+            }
+            // Gives -1, 0 or 1. The order of bytes in UTF-8 is also the order
+            // of code points.
+            Helper::StringCompare => {
+                let (first, second) = (self.local(int), self.local(int));
+                let (shorter, index) = (self.local(int), self.local(int));
+                let (a, b) = (self.local(int), self.local(int));
+                self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalSet(first)]);
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalSet(second)]);
+                self.add_all([I::LocalGet(first), I::LocalGet(second)]);
+                self.add_all([I::LocalGet(first), I::LocalGet(second), I::I32LtU]);
+                self.add_all([I::Select, I::LocalSet(shorter)]);
+                self.count_up(index, shorter, |code| {
+                    code.add_all([I::LocalGet(0), I::LocalGet(index), item.clone()]);
+                    code.add(I::LocalSet(a));
+                    code.add_all([I::LocalGet(1), I::LocalGet(index), item.clone()]);
+                    code.add(I::LocalSet(b));
+                    code.add_all([I::LocalGet(a), I::LocalGet(b), I::I32Ne]);
+                    code.open(I::If(BlockType::Empty));
+                    code.add_all([I::I32Const(-1), I::I32Const(1)]);
+                    code.add_all([I::LocalGet(a), I::LocalGet(b), I::I32LtU]);
+                    code.add_all([I::Select, I::Return]);
+                    code.close();
+                });
+                self.add_all([I::LocalGet(first), I::LocalGet(second), I::I32Eq]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::I32Const(0), I::Return]);
+                self.close();
+                self.add_all([I::I32Const(-1), I::I32Const(1)]);
+                self.add_all([I::LocalGet(first), I::LocalGet(second), I::I32LtU]);
+                self.add(I::Select);
+            }
+            // (text, extra): makes room for `extra` more bytes.
+            Helper::Reserve => {
+                let (needed, room) = (self.local(int), self.local(int));
+                let bytes = self.local(reference(string));
+                self.add_all([I::LocalGet(0), field_get(text, USED), I::LocalGet(1)]);
+                self.add_all([I::I32Add, I::LocalTee(needed)]);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::ArrayLen]);
+                self.add_all([I::LocalTee(room), I::I32GtU]);
+                self.open(I::If(BlockType::Empty));
+                // Twice as much as before, so that adding many small pieces
+                // doesn't copy everything each time.
+                self.add_all([I::LocalGet(room), I::I32Const(1), I::I32Shl]);
+                self.add_all([I::LocalTee(room), I::LocalGet(needed)]);
+                self.add_all([I::LocalGet(room), I::LocalGet(needed), I::I32GtU]);
+                self.add_all([I::Select, I::ArrayNewDefault(string), I::LocalSet(bytes)]);
+                self.add_all([I::LocalGet(bytes), I::I32Const(0)]);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::I32Const(0)]);
+                self.add_all([I::LocalGet(0), field_get(text, USED), copy]);
+                self.add_all([I::LocalGet(0), I::LocalGet(bytes)]);
+                self.add(field_set(text, BYTES));
+                self.close();
+            }
+            Helper::Append => {
+                let length = self.local(int);
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalSet(length)]);
+                self.add_all([I::LocalGet(0), I::LocalGet(length)]);
+                self.help(Helper::Reserve);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES)]);
+                self.add_all([I::LocalGet(0), field_get(text, USED)]);
+                self.add_all([I::LocalGet(1), I::I32Const(0), I::LocalGet(length), copy]);
+                self.grow_text(length);
+            }
+            Helper::PushByte => {
+                self.add_all([I::LocalGet(0), I::I32Const(1)]);
+                self.help(Helper::Reserve);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES)]);
+                self.add_all([I::LocalGet(0), field_get(text, USED)]);
+                self.add_all([I::LocalGet(1), I::ArraySet(string)]);
+                self.add_all([I::LocalGet(0), I::LocalGet(0), field_get(text, USED)]);
+                self.add_all([I::I32Const(1), I::I32Add, field_set(text, USED)]);
+            }
+            // (text, length): the bytes are at the start of the free memory.
+            Helper::AppendMemory => {
+                let index = self.local(int);
+                self.add_all([I::LocalGet(0), I::LocalGet(1)]);
+                self.help(Helper::Reserve);
+                self.count_up(index, 1, |code| {
+                    code.add_all([I::LocalGet(0), field_get(text, BYTES)]);
+                    code.add_all([I::LocalGet(0), field_get(text, USED)]);
+                    code.add_all([I::LocalGet(index), I::I32Add]);
+                    code.scratch_address();
+                    code.add_all([I::LocalGet(index), I::I32Add, I::I32Load8U(BYTE)]);
+                    code.add(I::ArraySet(string));
+                });
+                self.grow_text(1);
+            }
+            Helper::Finish => {
+                let out = self.local(reference(string));
+                // Often the bytes fill their object exactly.
+                self.add_all([I::LocalGet(0), field_get(text, USED)]);
+                self.add_all([
+                    I::LocalGet(0),
+                    field_get(text, BYTES),
+                    I::ArrayLen,
+                    I::I32Eq,
+                ]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::Return]);
+                self.close();
+                self.add_all([I::LocalGet(0), field_get(text, USED)]);
+                self.add_all([I::ArrayNewDefault(string), I::LocalTee(out), I::I32Const(0)]);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::I32Const(0)]);
+                self.add_all([I::LocalGet(0), field_get(text, USED), copy]);
+                self.add(I::LocalGet(out));
+            }
+            // The runtime writes the digits to the free memory.
+            Helper::WriteInt | Helper::WriteFloat => {
+                self.add_all([I::LocalGet(0), I::LocalGet(1)]);
+                self.scratch_address();
+                let runtime = &self.context.runtime;
+                self.add(I::Call(match helper {
+                    Helper::WriteInt => runtime.int_text,
+                    _ => runtime.float_text,
+                }));
+                self.help(Helper::AppendMemory);
+            }
+            Helper::WriteQuoted => {
+                let (length, index, byte) = (self.local(int), self.local(int), self.local(int));
+                let push = |code: &mut Self, byte: I<'static>| {
+                    code.add_all([I::LocalGet(0), byte]);
+                    code.help(Helper::PushByte);
+                };
+                push(self, I::I32Const(b'"'.into()));
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalSet(length)]);
+                self.count_up(index, length, |code| {
+                    code.add_all([I::LocalGet(1), I::LocalGet(index), item.clone()]);
+                    code.add(I::LocalSet(byte));
+                    let done = code.open(I::Block(BlockType::Empty));
+                    for (from, to) in ESCAPES {
+                        code.add_all([I::LocalGet(byte), I::I32Const(from.into()), I::I32Eq]);
+                        code.open(I::If(BlockType::Empty));
+                        push(code, I::I32Const(b'\\'.into()));
+                        push(code, I::I32Const(to.into()));
+                        code.add(I::Br(code.distance(done)));
+                        code.close();
+                    }
+                    push(code, I::LocalGet(byte));
+                    code.close();
+                });
+                push(self, I::I32Const(b'"'.into()));
+            }
+            Helper::PrintString => {
+                let length = self.local(int);
+                self.add_all([I::LocalGet(0), I::I32Const(0)]);
+                self.help(Helper::ToMemory);
+                self.add(I::LocalSet(length));
+                self.scratch_address();
+                self.add_all([I::LocalGet(length), I::I32Add]);
+                self.add_all([I::I32Const(b'\n'.into()), I::I32Store8(BYTE)]);
+                self.scratch_address();
+                self.add_all([I::LocalGet(length), I::I32Const(1), I::I32Add]);
+                self.add(I::Call(self.context.runtime.write_text));
+            }
+            _ => unreachable!("{helper:?} has nothing to do with Strings"),
+        }
+    }
+
+    /// The text in the first parameter got as many bytes more as the variable
+    /// `by` says.
+    fn grow_text(&mut self, by: u32) {
+        let text = self.context.layout.text;
+        self.add_all([I::LocalGet(0), I::LocalGet(0), field_get(text, USED)]);
+        self.add_all([I::LocalGet(by), I::I32Add, field_set(text, USED)]);
+    }
+}
+
+/// A text of a program with these parts, of which only the marks are known.
+pub(crate) fn program_text(has_title: bool, has_rest: bool, title: char, rest: char) -> String {
+    let mut text = String::new();
+    if has_title {
+        text.push(title);
+    }
+    if has_rest {
+        text.push('\n');
+        text.push(rest);
+    }
+    text
+}

@@ -18,8 +18,8 @@ fn messages(source: &str) -> String {
 #[test]
 fn one_kind() {
     assert_snapshot!(messages(
-        "fn greet(name: String) {\n  print(\"hello \" + name + \"!\")\n}\n\n\
-         fn main() {\n  greet(\"Ala\")\n}\n"
+        "fn sum(numbers: Array<Int>) -> Int {\n  numbers[0] + numbers[1]\n}\n\n\
+         fn main() {\n  print(sum([1, 2]))\n}\n"
     ));
 }
 
@@ -50,7 +50,8 @@ fn the_examples() {
             Err(missing) => assert!(missing.iter().all(|error| error.code == "E0501")),
         }
     }
-    assert_eq!(works, ["primes"]);
+    works.sort();
+    assert_eq!(works, ["fizzbuzz", "primes"]);
 }
 
 #[test]

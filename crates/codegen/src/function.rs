@@ -693,13 +693,19 @@ pub(crate) fn field_set(ty: u32, field: u32) -> I<'static> {
 impl Builder<'_, '_> {
     fn other_value(&mut self, expr: &Expr, _how: Use) -> Flow {
         match &expr.kind {
+            ExprKind::String(text) => {
+                self.string(text);
+                Flow::Continue(())
+            }
+            ExprKind::Interpolation(parts) => self.interpolation(parts),
             ExprKind::CallMethod {
                 method, receiver, ..
             } => {
-                self.expr(receiver)?;
+                self.eval(receiver, Use::Peek)?;
                 match method {
                     nawia_types::Method::IntToFloat => self.add(I::F64ConvertI64S),
                     nawia_types::Method::FloatSqrt => self.add(I::F64Sqrt),
+                    nawia_types::Method::ToString => self.to_text(&receiver.ty),
                     _ => return self.unreachable(),
                 }
                 Flow::Continue(())
@@ -737,20 +743,5 @@ impl Builder<'_, '_> {
 
     fn for_each(&mut self, _local: Option<LocalId>, _array: &Expr, _body: &Block) -> Flow {
         self.unreachable()
-    }
-
-    fn panic_with(&mut self, _message: &Expr, _span: nawia_diagnostics::Span) -> Flow {
-        self.unreachable()
-    }
-
-    fn print(&mut self, ty: &Type) {
-        let runtime = &self.context.runtime;
-        self.add(match ty {
-            Type::Int => I::Call(runtime.print_int),
-            Type::Float => I::Call(runtime.print_float),
-            Type::Bool => I::Call(runtime.print_bool),
-            Type::Unit => I::Call(runtime.print_unit),
-            _ => I::Unreachable,
-        });
     }
 }

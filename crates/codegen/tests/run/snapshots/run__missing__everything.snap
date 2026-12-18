@@ -87,20 +87,6 @@ error[E0501]: Results can't be compiled to WebAssembly yet
 
   help: use `nawia run`, which runs the program without compiling it
 
-error[E0501]: Strings can't be compiled to WebAssembly yet
-
-  test.nwa:19:18
-
-  19 |   if n < 0 { Err("too small") } else { Ok(n) }
-     |                  ^^^^^^^^^^^ this is a String
-  ...
-  28 |   print("{numbers.length()} numbers, {-5.abs()}")
-     |         ---------------------------------------- this is a String
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
 error[E0501]: Arrays can't be compiled to WebAssembly yet
 
   test.nwa:23:17

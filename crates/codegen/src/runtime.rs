@@ -7,6 +7,8 @@ use wasm_encoder::SectionId;
 
 /// Made by `crates/runtime/build.sh`.
 const FILE: &[u8] = include_bytes!("runtime.wasm");
+/// The same, and it can also read a Float from text.
+const FILE_WITH_PARSING: &[u8] = include_bytes!("runtime_parse.wasm");
 
 /// The magic bytes and the version of the format.
 const HEADER: usize = 8;
@@ -38,11 +40,34 @@ pub(crate) struct Runtime {
     pub remainder: u32,
     /// `float_remainder(a, b)`
     pub float_remainder: u32,
+    /// `panic_length(table, a, b, length)`
+    pub panic_length: u32,
+    /// `panic_text(table, message, message_length, label, label_length)`
+    pub panic_text: u32,
+    /// `write_text(start, length)`
+    pub write_text: u32,
+    /// `fail(start, length)`
+    pub fail: u32,
+    /// `int_text(value, at)` gives the length.
+    pub int_text: u32,
+    /// `float_text(value, at)` gives the length.
+    pub float_text: u32,
+    /// `is_int(start, length)`
+    pub is_int: u32,
+    /// `parse_int(start, length)`
+    pub parse_int: u32,
+    /// `parse_float(start, length)`, if this is the runtime that has it.
+    pub parse_float: Option<u32>,
 }
 
 impl Runtime {
-    pub fn load() -> Self {
-        let mut reader = Reader(&FILE[HEADER..]);
+    /// `with_parsing` asks for the bigger one, which can read a Float.
+    pub fn load(with_parsing: bool) -> Self {
+        let file = match with_parsing {
+            true => FILE_WITH_PARSING,
+            false => FILE,
+        };
+        let mut reader = Reader(&file[HEADER..]);
         let mut sections = Vec::new();
         while !reader.0.is_empty() {
             let id = reader.byte();
@@ -87,6 +112,15 @@ impl Runtime {
             divide: export("divide"),
             remainder: export("remainder"),
             float_remainder: export("float_remainder"),
+            panic_length: export("panic_length"),
+            panic_text: export("panic_text"),
+            write_text: export("write_text"),
+            fail: export("fail"),
+            int_text: export("int_text"),
+            float_text: export("float_text"),
+            is_int: export("is_int"),
+            parse_int: export("parse_int"),
+            parse_float: with_parsing.then(|| export("parse_float")),
             sections,
         }
     }

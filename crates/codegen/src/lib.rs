@@ -11,13 +11,15 @@ mod messages;
 mod module;
 mod operators;
 mod runtime;
+mod strings;
 mod support;
+mod text;
 
 use std::collections::HashMap;
 
 use nawia_diagnostics::{Diagnostic, SourceFile};
-use nawia_types::FunctionId;
 use nawia_types::tree::Program;
+use nawia_types::{FunctionId, Method, Type};
 
 pub use errors::CODEGEN_CODES;
 use function::Builder;
@@ -37,7 +39,7 @@ pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diag
     if !missing.is_empty() {
         return Err(missing);
     }
-    let runtime = Runtime::load();
+    let runtime = Runtime::load(support::uses(program, Method::StringParseFloat));
     let mut context = Context {
         program,
         messages: Messages::new(file, runtime.free_memory),
@@ -45,6 +47,8 @@ pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diag
         layout: Layout::new(program, runtime.types),
         globals: Vec::new(),
         helpers: HashMap::new(),
+        literals: Vec::new(),
+        literal_globals: HashMap::new(),
         runtime,
     };
     Ok(context.program())
@@ -61,6 +65,10 @@ struct Context<'p> {
     globals: Vec<Option<u32>>,
     /// The functions that the compiler wrote itself.
     helpers: HashMap<Helper, u32>,
+    /// The Strings that are written in the program: for each one its global,
+    /// and where its bytes are in the memory.
+    literals: Vec<(u32, i32, i32)>,
+    literal_globals: HashMap<String, u32>,
 }
 
 impl<'p> Context<'p> {
@@ -85,19 +93,24 @@ impl<'p> Context<'p> {
             let code = Builder::new(self, function).function(function);
             self.module.define(self.index(FunctionId(number)), code);
         }
-        let start = self.start();
         let ty = self.layout.signature((Vec::new(), None));
         let index = self.module.declare("_start", ty);
+        let literals = self.module.declare("make the Strings", ty);
+        let start = self.start(literals);
         self.module.define(index, start);
+        // Only now are all of them known.
+        let literals_code = self.make_literals();
+        self.module.define(literals, literals_code);
         let types = self.layout.section();
         self.module
             .finish(&self.runtime, &types, index, self.messages.bytes())
     }
 
     /// The code that runs first: it works out the constants and calls `main`.
-    fn start(&mut self) -> function::Code {
+    fn start(&mut self, literals: u32) -> function::Code {
         let program = self.program;
         let mut builder = Builder::empty(self, 0);
+        builder.add(wasm_encoder::Instruction::Call(literals));
         for id in &program.constant_order {
             builder.constant(*id, &program.constants[id.0].value);
         }
@@ -105,6 +118,60 @@ impl<'p> Context<'p> {
             builder.call(main);
         }
         builder.finish()
+    }
+
+    /// The global that holds a String which is written in the program. The
+    /// same text is made only once.
+    fn literal(&mut self, text: &str) -> u32 {
+        if let Some(&global) = self.literal_globals.get(text) {
+            return global;
+        }
+        let global = self.module.global(layout::reference(self.layout.string));
+        let (address, length) = self.messages.text(text);
+        self.literals.push((global, address, length));
+        self.literal_globals.insert(text.to_string(), global);
+        global
+    }
+
+    /// The code that makes the Strings which are written in the program, out
+    /// of their bytes in the memory.
+    fn make_literals(&mut self) -> function::Code {
+        use wasm_encoder::Instruction as I;
+        let from_memory = self.helper(Helper::FromMemory);
+        let literals = std::mem::take(&mut self.literals);
+        let mut builder = Builder::empty(self, 0);
+        for (global, address, length) in literals {
+            builder.add_all([I::I32Const(address), I::I32Const(length)]);
+            builder.add_all([I::Call(from_memory), I::GlobalSet(global)]);
+        }
+        builder.finish()
+    }
+
+    /// What a type is called, for the names of functions.
+    fn type_name(&self, ty: &Type) -> String {
+        match ty {
+            Type::Int => "Int".to_string(),
+            Type::Float => "Float".to_string(),
+            Type::Bool => "Bool".to_string(),
+            Type::String => "String".to_string(),
+            Type::Unit => "Unit".to_string(),
+            Type::Array(item) => format!("Array<{}>", self.type_name(item)),
+            Type::Option(value) => format!("Option<{}>", self.type_name(value)),
+            Type::Result(value, error) => {
+                format!(
+                    "Result<{}, {}>",
+                    self.type_name(value),
+                    self.type_name(error)
+                )
+            }
+            Type::Function(params, result) => {
+                let params: Vec<String> = params.iter().map(|ty| self.type_name(ty)).collect();
+                format!("fn({}) -> {}", params.join(", "), self.type_name(result))
+            }
+            Type::Struct(id) => self.program.structs[id.0].name.clone(),
+            Type::Enum(id) => self.program.enums[id.0].name.clone(),
+            Type::Never | Type::Unknown(_) | Type::Error => "Never".to_string(),
+        }
     }
 
     /// The number of a function of the program in the module.
