@@ -252,3 +252,62 @@ fn main() {
 ";
     assert_eq!(output(source), "4999950000\n");
 }
+
+/// `==` looks at the contents, through arrays, structs and variants.
+#[test]
+fn equality_of_values_with_parts() {
+    let source = r#"
+struct Point { x: Int, y: Float, name: String, nothing: Unit }
+struct Line { from: Point, to: Point, tags: Array<String> }
+enum Shape { Dot, Circle(Point, Float), Pair(Shape, Shape), Empty(Unit), Text(String) }
+
+fn point(x: Int, y: Float) -> Point { Point { x: x, y: y, name: "p{x}", nothing: () } }
+
+fn main() {
+  let a = point(1, 2.0)
+  let b = point(1, 2.0)
+  let c = point(1, 2.5)
+  print([a == b, a != b, a == c, a != c, a == a])
+  print([[1, 2] == [1, 2], [1, 2] == [1, 2, 3], [1, 2] != [2, 1]])
+  let none: Array<Int> = []
+  print([none == [], [[1], []] == [[1], []], [[1], []] == [[1], [2]]])
+  print([[(), ()] == [(), ()], [()] == [(), ()]])
+  let nan = 0.0 / 0.0
+  print([[nan] == [nan], point(1, nan) == point(1, nan), Some(nan) == Some(nan)])
+  print([Some(1) == Some(1), Some(1) == None, None == Some(1), Some(1) != Some(2)])
+  let ok: Result<Int, String> = Ok(1)
+  let bad: Result<Int, String> = Err("x")
+  print([ok == Ok(1), ok == bad, bad == Err("x"), bad == Err("y")])
+  print([Dot == Dot, Dot == Empty(()), Empty(()) == Empty(()), Text("a") == Text("a"), Text("a") == Text("b")])
+  let big = Pair(Circle(a, 1.0), Pair(Dot, Text("deep")))
+  print([big == Pair(Circle(b, 1.0), Pair(Dot, Text("deep"))), big == Pair(Circle(c, 1.0), Pair(Dot, Text("deep"))), big != Pair(Circle(b, 1.0), Pair(Dot, Text("deeper")))])
+  let l1 = Line { from: a, to: c, tags: ["x", "y"] }
+  var l2 = l1
+  print(l1 == l2)
+  l2.tags.push("z")
+  print([l1 == l2, l1 != l2])
+  print([[Some([a])] == [Some([b])], [Some([a])] == [Some([c])]])
+  var xs = [1, 2, 3]
+  print(xs == { xs.push(4)
+    xs })
+  print([xs] == [[1, 2, 3, 4]])
+}
+"#;
+    let wanted = "\
+[true, false, false, true, true]
+[true, false, true]
+[true, true, false]
+[true, false]
+[false, false, false]
+[true, false, false, true]
+[true, false, true, false]
+[true, false, true, true, false]
+[true, false, true]
+true
+[false, true]
+[true, false]
+false
+true
+";
+    assert_eq!(output(source), wanted);
+}

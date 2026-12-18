@@ -1,214 +1,210 @@
 //! Finds what can't be compiled yet.
 //!
-//! Everything is reported at once: one message for each kind of thing, with all
-//! the places where the program uses it.
+//! These are the methods that the interpreter doesn't have either. Everything
+//! is reported at once: one message for each method, with all the places where
+//! the program calls it.
 
 use nawia_diagnostics::{Diagnostic, Span};
-use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Function, Program, Stmt, StmtKind};
-use nawia_types::{Method, Type};
+use nawia_types::Method;
+use nawia_types::tree::{Block, Expr, ExprKind, Place, Program, StepKind, Stmt, StmtKind};
 
 use crate::errors;
 
-/// Something that is still missing.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Missing {
-    /// Something else, by its name.
-    Other(&'static str),
-    /// A method of a number.
-    Method(Method),
+/// Whether the compiler knows a method.
+fn is_there(method: Method) -> bool {
+    matches!(
+        method,
+        Method::ToString
+            | Method::IntToFloat
+            | Method::FloatSqrt
+            | Method::ArrayLength
+            | Method::ArrayIsEmpty
+            | Method::ArrayPush
+            | Method::ArrayPop
+            | Method::ArrayInsert
+            | Method::ArrayRemove
+            | Method::ArrayClear
+            | Method::OptionIsSome
+            | Method::OptionIsNone
+            | Method::OptionUnwrapOr
+            | Method::OptionMap
+            | Method::OptionAndThen
+            | Method::OptionOkOr
+            | Method::OptionExpect
+            | Method::ResultIsOk
+            | Method::ResultIsErr
+            | Method::ResultUnwrapOr
+            | Method::ResultMap
+            | Method::ResultMapErr
+            | Method::ResultAndThen
+            | Method::ResultOk
+            | Method::ResultExpect
+    )
 }
 
-impl Missing {
-    /// For the title of the message.
-    fn name(self) -> String {
-        match self {
-            Missing::Other(name) => name.to_string(),
-            Missing::Method(method) => format!("`{}`", method.name()),
+/// One message for each method in the program that can't be compiled.
+pub(crate) fn missing(program: &Program) -> Vec<Diagnostic> {
+    let mut found: Vec<(Method, Vec<(Span, String)>)> = Vec::new();
+    for (method, span) in calls(program) {
+        if is_there(method) {
+            continue;
+        }
+        let place = (span, "it is used here".to_string());
+        match found.iter_mut().find(|(other, _)| *other == method) {
+            Some((_, places)) => places.push(place),
+            None => found.push((method, vec![place])),
         }
     }
-
-    /// What one of them is, for the labels.
-    fn one(self) -> &'static str {
-        "used here"
-    }
-}
-
-/// One message for everything in the program that can't be compiled.
-pub(crate) fn missing(program: &Program) -> Vec<Diagnostic> {
-    let mut finder = Finder::default();
-    for constant in &program.constants {
-        finder.expr(&constant.value, None);
-    }
-    for function in &program.functions {
-        finder.function(function);
-    }
-    let mut found = finder.found;
     for (_, places) in &mut found {
         places.sort_by_key(|(span, _)| span.start);
     }
     found.sort_by_key(|(_, places)| places[0].0.start);
-    let messages = found.iter().map(|(missing, places)| {
-        let help = match missing {
-            // The interpreter doesn't have them either.
-            Missing::Method(_) => "write a function that does the same, until it is there",
-            _ => "use `nawia run`, which runs the program without compiling it",
-        };
-        errors::not_yet(&missing.name(), places, help)
+    let messages = found.iter().map(|(method, places)| {
+        errors::not_yet(
+            &format!("`{}`", method.name()),
+            places,
+            "write a function that does the same, until it is there",
+        )
     });
     messages.collect()
 }
 
 /// Whether a program calls this method somewhere.
 pub(crate) fn uses(program: &Program, method: Method) -> bool {
-    let mut finder = Finder::default();
-    for function in &program.functions {
-        finder.function(function);
-    }
-    finder.methods.contains(&method)
+    calls(program).iter().any(|(other, _)| *other == method)
 }
 
-#[derive(Default)]
+/// All calls of methods in a program: which one, and where.
+fn calls(program: &Program) -> Vec<(Method, Span)> {
+    let mut finder = Finder { calls: Vec::new() };
+    for constant in &program.constants {
+        finder.expr(&constant.value);
+    }
+    for function in &program.functions {
+        finder.block(&function.body);
+    }
+    finder.calls
+}
+
 struct Finder {
-    found: Vec<(Missing, Vec<(Span, String)>)>,
-    /// All methods that the program calls.
-    methods: Vec<Method>,
+    calls: Vec<(Method, Span)>,
 }
 
 impl Finder {
-    fn report(&mut self, missing: Missing, span: Span, label: String) {
-        match self.found.iter_mut().find(|(other, _)| *other == missing) {
-            Some((_, places)) => places.push((span, label)),
-            None => self.found.push((missing, vec![(span, label)])),
-        }
-    }
-
-    fn function(&mut self, function: &Function) {
-        self.block(&function.body, None);
-    }
-
-    /// `around` is what was already reported for the code around it. The parts
-    /// of `"a" + "b"` don't need messages of their own.
-    fn block(&mut self, block: &Block, around: Option<Missing>) {
+    fn block(&mut self, block: &Block) {
         for statement in &block.statements {
             self.statement(statement);
         }
         if let Some(value) = &block.value {
-            self.expr(value, around);
+            self.expr(value);
         }
     }
 
     fn statement(&mut self, statement: &Stmt) {
         match &statement.kind {
-            StmtKind::Let { value, .. } | StmtKind::Expr(value) => self.expr(value, None),
-            // The variable got its value somewhere, and that was reported.
-            StmtKind::Assign { value, .. } => self.expr(value, None),
+            StmtKind::Let { value, .. } | StmtKind::Expr(value) => self.expr(value),
+            StmtKind::Assign { place, value, .. } => {
+                self.place(place);
+                self.expr(value);
+            }
             StmtKind::While {
                 condition, body, ..
             } => {
-                self.expr(condition, None);
-                self.block(body, None);
+                self.expr(condition);
+                self.block(body);
             }
             StmtKind::ForRange {
                 start, end, body, ..
             } => {
-                self.expr(start, None);
-                self.expr(end, None);
-                self.block(body, None);
+                self.expr(start);
+                self.expr(end);
+                self.block(body);
             }
             StmtKind::For { array, body, .. } => {
-                self.expr(array, None);
-                self.block(body, None);
+                self.expr(array);
+                self.block(body);
             }
         }
     }
 
-    fn expr(&mut self, expr: &Expr, around: Option<Missing>) {
-        let inside = around;
-        match &expr.kind {
-            ExprKind::Interpolation(parts) | ExprKind::Array(parts) => {
-                self.all(parts, inside);
+    /// The code in the `[ ]` of a place.
+    fn place(&mut self, place: &Place) {
+        for step in &place.steps {
+            if let StepKind::Index(index) = &step.kind {
+                self.expr(index);
             }
+        }
+    }
+
+    fn expr(&mut self, expr: &Expr) {
+        match &expr.kind {
+            ExprKind::Interpolation(parts)
+            | ExprKind::Array(parts)
+            | ExprKind::Variant { values: parts, .. }
+            | ExprKind::CallFunction { args: parts, .. }
+            | ExprKind::CallBuiltIn { args: parts, .. } => self.all(parts),
             ExprKind::Struct(fields) => {
                 for (_, value) in fields {
-                    self.expr(value, inside);
+                    self.expr(value);
                 }
             }
-            ExprKind::Variant { values, .. } => self.all(values, inside),
-            ExprKind::Negate(value) | ExprKind::Not(value) => self.expr(value, inside),
-            ExprKind::Try(value) => {
-                let missing = Missing::Other("`?`");
-                self.report(missing, expr.span, format!("it is {}", missing.one()));
-                self.expr(value, inside);
-            }
-            ExprKind::Binary { op, left, right } => {
-                let is_simple = matches!(
-                    left.ty,
-                    Type::Int | Type::Float | Type::Bool | Type::String | Type::Unit | Type::Never
-                );
-                if matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) && !is_simple {
-                    let missing = Missing::Other("`==` on values with parts");
-                    self.report(missing, expr.span, format!("it is {}", missing.one()));
-                }
-                self.expr(left, inside);
-                self.expr(right, inside);
-            }
-            ExprKind::CallFunction { args, .. } | ExprKind::CallBuiltIn { args, .. } => {
-                self.all(args, None);
+            ExprKind::Negate(value)
+            | ExprKind::Not(value)
+            | ExprKind::Try(value)
+            | ExprKind::Field { base: value, .. }
+            | ExprKind::Return(Some(value)) => self.expr(value),
+            ExprKind::Binary { left, right, .. } => {
+                self.expr(left);
+                self.expr(right);
             }
             ExprKind::CallMethod {
                 method,
                 receiver,
                 args,
             } => {
-                self.methods.push(*method);
-                let is_there = matches!(
-                    method,
-                    Method::IntToFloat
-                        | Method::FloatSqrt
-                        | Method::ToString
-                        | Method::ArrayLength
-                        | Method::ArrayIsEmpty
-                );
-                if !is_there {
-                    let missing = Missing::Method(*method);
-                    self.report(missing, expr.span, format!("it is {}", missing.one()));
-                }
-                self.expr(receiver, inside);
-                self.all(args, None);
+                self.calls.push((*method, expr.span));
+                self.expr(receiver);
+                self.all(args);
             }
-            ExprKind::ChangeInPlace { args, .. } => self.all(args, None),
+            ExprKind::ChangeInPlace {
+                method,
+                place,
+                args,
+            } => {
+                self.calls.push((*method, expr.span));
+                self.place(place);
+                self.all(args);
+            }
             ExprKind::CallValue { callee, args } => {
-                self.expr(callee, None);
-                self.all(args, None);
+                self.expr(callee);
+                self.all(args);
             }
             ExprKind::Index { base, index } => {
-                self.expr(base, inside);
-                self.expr(index, None);
+                self.expr(base);
+                self.expr(index);
             }
-            ExprKind::Field { base, .. } => self.expr(base, inside),
-            ExprKind::Block(block) => self.block(block, inside),
+            ExprKind::Block(block) => self.block(block),
             ExprKind::If {
                 condition,
                 then,
                 otherwise,
             } => {
-                self.expr(condition, None);
-                self.block(then, inside);
+                self.expr(condition);
+                self.block(then);
                 if let Some(otherwise) = otherwise {
-                    self.expr(otherwise, inside);
+                    self.expr(otherwise);
                 }
             }
             ExprKind::Match { subject, arms } => {
-                self.expr(subject, None);
+                self.expr(subject);
                 for arm in arms {
                     if let Some(guard) = &arm.guard {
-                        self.expr(guard, None);
+                        self.expr(guard);
                     }
-                    self.expr(&arm.body, inside);
+                    self.expr(&arm.body);
                 }
             }
-            ExprKind::Closure(closure) => self.block(&closure.body, None),
-            ExprKind::Return(Some(value)) => self.expr(value, None),
+            ExprKind::Closure(closure) => self.block(&closure.body),
             ExprKind::Return(None)
             | ExprKind::Break
             | ExprKind::Continue
@@ -225,9 +221,9 @@ impl Finder {
         }
     }
 
-    fn all(&mut self, exprs: &[Expr], around: Option<Missing>) {
+    fn all(&mut self, exprs: &[Expr]) {
         for expr in exprs {
-            self.expr(expr, around);
+            self.expr(expr);
         }
     }
 }

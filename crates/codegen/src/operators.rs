@@ -36,7 +36,8 @@ impl Builder<'_, '_> {
             Type::String => self.string_operator(op),
             // `() == ()`, with nothing on the stack.
             Type::Unit => self.add(I::I32Const((op == BinaryOp::Equal).into())),
-            _ => self.add(I::Unreachable),
+            // Only `==` and `!=` work on values with parts.
+            _ => self.equality(op, ty),
         }
     }
 

@@ -26,25 +26,3 @@ error[E0501]: `map` can't be compiled to WebAssembly yet
   Nothing is wrong with the program. This part of Nawia is still missing.
 
   help: write a function that does the same, until it is there
-
-error[E0501]: `unwrap_or` can't be compiled to WebAssembly yet
-
-  test.nwa:27:9
-
-  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
-     |         ^^^^^^^^^^^^^^^^^^^^ it is used here
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: write a function that does the same, until it is there
-
-error[E0501]: `unwrap_or` can't be compiled to WebAssembly yet
-
-  test.nwa:27:32
-
-  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
-     |                                ^^^^^^^^^^^^^^^^^^^^^ it is used here
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: write a function that does the same, until it is there

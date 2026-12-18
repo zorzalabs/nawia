@@ -42,7 +42,7 @@ impl Builder<'_, '_> {
         self.add(I::GlobalGet(global));
     }
 
-    fn scratch_address(&mut self) {
+    pub fn scratch_address(&mut self) {
         self.add(I::GlobalGet(self.context.module.scratch));
     }
 
@@ -182,24 +182,20 @@ impl Builder<'_, '_> {
         let length = self.temp(ValType::I32);
         let end = self.temp(ValType::I32);
         if let Some(ty) = label {
-            // The label goes behind the text in the memory, so the text has
-            // to go there first.
-            let value = self.value_type(ty);
-            let held = value.map(|value| (value, self.temp(value)));
-            if let Some((_, held)) = held {
-                self.add(I::LocalSet(held));
-            }
+            // The value becomes text first. That can run code of the
+            // program, which is free to use the memory for texts of its own.
+            self.as_text(ty);
+            let string = reference(self.context.layout.string);
+            let held = self.temp(string);
+            self.add(I::LocalSet(held));
             self.add(I::I32Const(0));
             self.help(Helper::ToMemory);
             self.add(I::LocalSet(length));
-            if let Some((value, held)) = held {
-                self.add(I::LocalGet(held));
-                self.free(value, held);
-            }
-            self.as_text(ty);
-            self.add(I::LocalGet(length));
+            // The label goes behind the text in the memory.
+            self.add_all([I::LocalGet(held), I::LocalGet(length)]);
             self.help(Helper::ToMemory);
             self.add(I::LocalSet(end));
+            self.free(string, held);
         } else {
             self.add(I::I32Const(0));
             self.help(Helper::ToMemory);

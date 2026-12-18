@@ -6,6 +6,7 @@
 mod arrays;
 mod closures;
 mod data;
+mod equality;
 mod errors;
 mod function;
 mod helpers;
@@ -13,6 +14,7 @@ mod layout;
 mod messages;
 mod module;
 mod operators;
+mod options;
 mod patterns;
 mod places;
 mod runtime;
@@ -181,6 +183,7 @@ impl<'p> Context<'p> {
         }
         if let Some(main) = program.main {
             builder.call(main);
+            builder.end_of_main(&program.functions[main.0].result);
         }
         builder.finish()
     }

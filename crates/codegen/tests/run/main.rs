@@ -18,6 +18,7 @@ mod engine;
 mod missing;
 mod module;
 mod numbers;
+mod options;
 mod panics;
 mod random;
 mod strings;

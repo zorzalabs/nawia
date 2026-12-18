@@ -38,6 +38,8 @@ pub(crate) enum Helper {
     Remove(Type),
     /// An array or a struct that nobody else holds.
     Unique(Type),
+    /// `==` on two values with parts, in `equality.rs`.
+    Equal(Type),
     /// Functions as values, in `closures.rs`: something with a name as a
     /// function value of this type.
     Wrapper(Callee, Type),
@@ -101,6 +103,7 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_shape(helper),
             Helper::Unique(ty) => self.unique_shape(ty),
+            Helper::Equal(ty) => self.equal_shape(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_shape(*callee, ty),
             _ => self.string_shape(helper),
         }
@@ -117,6 +120,7 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_body(helper),
             Helper::Unique(ty) => self.unique_body(ty),
+            Helper::Equal(ty) => self.equal_body(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_body(*callee, ty),
             _ => self.string_body(helper),
         }

@@ -720,6 +720,7 @@ impl Builder<'_, '_> {
                 Flow::Continue(())
             }
             ExprKind::CallValue { callee, args } => self.call_value(callee, args, expr.span),
+            ExprKind::Try(value) => self.question(value),
             ExprKind::Match { subject, arms } => self.match_expr(subject, arms, &expr.ty, how),
             ExprKind::Array(items) => self.array_literal(items, &expr.ty),
             ExprKind::Index { base, index } => self.index(base, index, expr, how),
@@ -745,6 +746,15 @@ impl Builder<'_, '_> {
                 self.array_length(receiver)?;
                 self.add(I::I32Eqz);
                 Flow::Continue(())
+            }
+            ExprKind::CallMethod {
+                method,
+                receiver,
+                args,
+            } if matches!(receiver.ty, Type::Option(_) | Type::Result(..))
+                && *method != nawia_types::Method::ToString =>
+            {
+                self.option_method(*method, receiver, args, &expr.ty, expr.span)
             }
             ExprKind::CallMethod {
                 method, receiver, ..
