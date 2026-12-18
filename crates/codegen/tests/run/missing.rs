@@ -4,7 +4,7 @@ use insta::assert_snapshot;
 use nawia_codegen::{CODEGEN_CODES, compile};
 use nawia_diagnostics::{Color, SourceFile, render};
 
-use crate::engine::{checked, output};
+use crate::engine::checked;
 
 fn messages(source: &str) -> String {
     let file = SourceFile::new("test.nwa", source);
@@ -27,24 +27,6 @@ fn one_kind() {
 #[test]
 fn everything() {
     assert_snapshot!(messages(include_str!("missing.nwa")));
-}
-
-/// Every example does the same in both ways.
-#[test]
-fn the_examples() {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
-    let mut found = 0;
-    for file in std::fs::read_dir(folder).expect("the folder should be there") {
-        let path = file.expect("a file").path();
-        if path.extension().is_none_or(|extension| extension != "nwa") {
-            continue;
-        }
-        let source = std::fs::read_to_string(&path).expect("text");
-        let wanted = std::fs::read_to_string(path.with_extension("out"));
-        assert_eq!(output(&source), wanted.expect("the output"), "{path:?}");
-        found += 1;
-    }
-    assert!(found >= 6, "only {found} examples");
 }
 
 #[test]

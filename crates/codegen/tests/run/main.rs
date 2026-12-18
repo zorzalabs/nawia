@@ -15,6 +15,7 @@ mod control;
 mod copies;
 mod data;
 mod engine;
+mod examples;
 mod missing;
 mod module;
 mod numbers;
