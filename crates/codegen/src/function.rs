@@ -9,7 +9,7 @@ use std::ops::ControlFlow;
 
 use nawia_diagnostics::Diagnostic;
 use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Function, Stmt, StmtKind};
-use nawia_types::{BuiltIn, ConstantId, FunctionId, LocalId, Type};
+use nawia_types::{BuiltIn, ConstantId, FunctionId, LocalId, Method, Type};
 use wasm_encoder::{BlockType, Instruction as I, ValType};
 
 use crate::Context;
@@ -633,7 +633,6 @@ impl<'c, 'p> Builder<'c, 'p> {
     /// Calls a function that every program has. Its arguments have the type
     /// `ty` and are on the stack.
     pub fn built_in_call(&mut self, function: BuiltIn, ty: &Type) {
-        let runtime = &self.context.runtime;
         match (function, ty) {
             (BuiltIn::Print, _) => self.print(ty),
             // These know about NaN and -0.0, just as Nawia wants it.
@@ -649,10 +648,7 @@ impl<'c, 'p> Builder<'c, 'p> {
                 });
                 self.add_all([I::LocalGet(a), I::LocalGet(b), I::I64LtS, I::Select]);
             }
-            _ => {
-                let _ = runtime;
-                self.add(I::Unreachable);
-            }
+            _ => unreachable!("the checker allows `{}` only on numbers", function.name()),
         }
     }
 }
@@ -691,7 +687,7 @@ pub(crate) fn field_set(ty: u32, field: u32) -> I<'static> {
     }
 }
 
-// Still to come.
+// Values that are objects, and calls of methods.
 impl Builder<'_, '_> {
     fn other_value(&mut self, expr: &Expr, how: Use) -> Flow {
         match &expr.kind {
@@ -730,64 +726,48 @@ impl Builder<'_, '_> {
                 args,
             } => self.change_in_place(*method, place, args, expr.span),
             ExprKind::CallMethod {
-                method: nawia_types::Method::ArrayLength,
+                method,
                 receiver,
-                ..
-            } => {
+                args,
+            } => self.method(*method, receiver, args, expr),
+            // Everything else is in `value`.
+            _ => unreachable!("{:?} has its code further up", expr.kind),
+        }
+    }
+
+    /// Calls a method that only looks at the value before the dot. `expr` is
+    /// the whole call.
+    fn method(&mut self, method: Method, receiver: &Expr, args: &[Expr], expr: &Expr) -> Flow {
+        match (&receiver.ty, method) {
+            (_, Method::ToString) => {
+                self.eval(receiver, Use::Peek)?;
+                self.as_text(&receiver.ty);
+            }
+            (_, Method::IntToFloat) => {
+                self.eval(receiver, Use::Peek)?;
+                self.add(I::F64ConvertI64S);
+            }
+            (_, Method::FloatSqrt) => {
+                self.eval(receiver, Use::Peek)?;
+                self.add(I::F64Sqrt);
+            }
+            // These two need only what all arrays have in common.
+            (_, Method::ArrayLength) => {
                 self.array_length(receiver)?;
                 self.add(I::I64ExtendI32U);
-                Flow::Continue(())
             }
-            ExprKind::CallMethod {
-                method: nawia_types::Method::ArrayIsEmpty,
-                receiver,
-                ..
-            } => {
+            (_, Method::ArrayIsEmpty) => {
                 self.array_length(receiver)?;
                 self.add(I::I32Eqz);
-                Flow::Continue(())
             }
-            ExprKind::CallMethod {
-                method,
-                receiver,
-                args,
-            } if matches!(receiver.ty, Type::Option(_) | Type::Result(..))
-                && *method != nawia_types::Method::ToString =>
-            {
-                self.option_method(*method, receiver, args, &expr.ty, expr.span)
+            (Type::String, _) => return self.string_method(method, receiver, args, expr.span),
+            (Type::Array(_), _) => return self.array_method(method, receiver, args, expr),
+            (Type::Option(_) | Type::Result(..), _) => {
+                return self.option_method(method, receiver, args, &expr.ty, expr.span);
             }
-            ExprKind::CallMethod {
-                method,
-                receiver,
-                args,
-            } if matches!(receiver.ty, Type::Array(_))
-                && *method != nawia_types::Method::ToString =>
-            {
-                self.array_method(*method, receiver, args, expr)
-            }
-            ExprKind::CallMethod {
-                method,
-                receiver,
-                args,
-            } if receiver.ty == Type::String && *method != nawia_types::Method::ToString => {
-                self.string_method(*method, receiver, args, expr.span)
-            }
-            ExprKind::CallMethod {
-                method, receiver, ..
-            } => {
-                self.eval(receiver, Use::Peek)?;
-                match method {
-                    nawia_types::Method::IntToFloat => self.add(I::F64ConvertI64S),
-                    nawia_types::Method::FloatSqrt => self.add(I::F64Sqrt),
-                    nawia_types::Method::ToString => self.as_text(&receiver.ty),
-                    _ => return self.unreachable(),
-                }
-                Flow::Continue(())
-            }
-            // `support.rs` stops programs with anything else. Such values can
-            // still have a variable, as in `let text: String = return`, but
-            // code that uses it can never run.
-            _ => self.unreachable(),
+            // `support.rs` stops programs that call any other method.
+            _ => unreachable!("`{}` can't be compiled yet", method.name()),
         }
+        Flow::Continue(())
     }
 }
