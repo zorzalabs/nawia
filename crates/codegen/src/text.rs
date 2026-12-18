@@ -1,11 +1,11 @@
 //! Values as text: for `print`, for `"{value}"` and for `to_string`.
 
-use nawia_types::Type;
-use wasm_encoder::{BlockType, Instruction as I};
+use nawia_types::{StructId, Type};
+use wasm_encoder::{BlockType, HeapType, Instruction as I};
 
-use crate::function::Builder;
+use crate::function::{Builder, field_get};
 use crate::helpers::{Helper, Shape};
-use crate::layout::reference;
+use crate::layout::{TAG, reference};
 
 impl Builder<'_, '_> {
     /// For `Write`, which adds the text of a value to growing text, and for
@@ -92,8 +92,81 @@ impl Builder<'_, '_> {
                 self.help(Helper::Text(Type::Bool));
                 self.help(Helper::Append);
             }
-            Type::Unit | Type::Never => self.write_known("()"),
-            _ => self.add(I::Unreachable),
+            Type::Unit | Type::Never | Type::Unknown(_) | Type::Error => self.write_known("()"),
+            // The checker allows this only where nothing else would make
+            // sense, as in the message of a failed `expect`.
+            Type::Function(..) => self.write_known("<function>"),
+            Type::Struct(id) => self.write_struct(*id),
+            Type::Enum(_) | Type::Option(_) | Type::Result(..) => self.write_variants(ty),
+            Type::Array(_) => self.add(I::Unreachable),
+        }
+    }
+
+    /// `Point { x: 1.0, y: 2.0 }`
+    fn write_struct(&mut self, id: StructId) {
+        let declared = &self.context.program.structs[id.0];
+        if let Some(function) = declared.to_string {
+            // The program has its own words for it. Its function holds on to
+            // the struct from now on.
+            self.add_all([I::LocalGet(0), I::LocalGet(1)]);
+            self.mark(&Type::Struct(id));
+            self.call(function);
+            self.help(Helper::Append);
+            return;
+        }
+        let info = self.context.layout.structure(id);
+        for (number, field) in declared.fields.iter().enumerate() {
+            let before = match number {
+                0 => format!("{} {{ ", declared.name),
+                _ => ", ".to_string(),
+            };
+            self.write_known(&format!("{before}{}: ", field.name));
+            self.add(I::LocalGet(0));
+            if let Some((field, _)) = info.fields[number] {
+                self.add_all([I::LocalGet(1), field_get(info.ty, field)]);
+            }
+            self.help(Helper::Write(field.ty.clone()));
+        }
+        self.write_known(" }");
+    }
+
+    /// `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`
+    fn write_variants(&mut self, ty: &Type) {
+        let program = self.context.program;
+        if let Type::Enum(id) = ty
+            && let Some(function) = program.enums[id.0].to_string
+        {
+            self.add_all([I::LocalGet(0), I::LocalGet(1)]);
+            self.call(function);
+            self.help(Helper::Append);
+            return;
+        }
+        let info = self.context.layout.variants(ty);
+        for (number, variant) in info.variants.iter().enumerate() {
+            let name = self.context.variant_name(ty, number);
+            self.add_all([I::LocalGet(1), field_get(info.base, TAG)]);
+            self.add_all([I::I32Const(number as i32), I::I32Eq]);
+            self.open(I::If(BlockType::Empty));
+            for (value, ty) in variant.types.iter().enumerate() {
+                let before = match value {
+                    0 => format!("{name}("),
+                    _ => ", ".to_string(),
+                };
+                self.write_known(&before);
+                self.add(I::LocalGet(0));
+                if let Some((field, _)) = variant.fields[value] {
+                    self.add(I::LocalGet(1));
+                    self.add(I::RefCastNonNull(HeapType::Concrete(variant.ty)));
+                    self.add(field_get(variant.ty, field));
+                }
+                self.help(Helper::Write(ty.clone()));
+            }
+            self.write_known(match variant.types.is_empty() {
+                true => &name,
+                false => ")",
+            });
+            self.add(I::Return);
+            self.close();
         }
     }
 

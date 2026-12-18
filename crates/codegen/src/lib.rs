@@ -3,6 +3,7 @@
 //! The module uses WASI preview 1 for its output and its exit code, so it runs
 //! with `wasmtime program.wasm`. See `docs/DESIGN.md` §6.
 
+mod data;
 mod errors;
 mod function;
 mod helpers;
@@ -10,6 +11,7 @@ mod layout;
 mod messages;
 mod module;
 mod operators;
+mod patterns;
 mod runtime;
 mod strings;
 mod support;
@@ -145,6 +147,19 @@ impl<'p> Context<'p> {
             builder.add_all([I::Call(from_memory), I::GlobalSet(global)]);
         }
         builder.finish()
+    }
+
+    /// What a variant of an enum, an `Option` or a `Result` is called.
+    fn variant_name(&self, ty: &Type, index: usize) -> String {
+        let name = match (ty, index) {
+            (Type::Option(_), 0) => "Some",
+            (Type::Option(_), _) => "None",
+            (Type::Result(..), 0) => "Ok",
+            (Type::Result(..), _) => "Err",
+            (Type::Enum(id), _) => &self.program.enums[id.0].variants[index].name,
+            _ => unreachable!("only these types have variants"),
+        };
+        name.to_string()
     }
 
     /// What a type is called, for the names of functions.

@@ -4,7 +4,7 @@
 //! the places where the program uses it.
 
 use nawia_diagnostics::{Diagnostic, Span};
-use nawia_types::tree::{Block, Expr, ExprKind, Function, Program, Stmt, StmtKind};
+use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Function, Program, Stmt, StmtKind};
 use nawia_types::{Method, Type};
 
 use crate::errors;
@@ -13,12 +13,9 @@ use crate::errors;
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Missing {
     Arrays,
-    Structs,
-    Enums,
-    Options,
-    Results,
     Functions,
-    Match,
+    /// Something else, by its name.
+    Other(&'static str),
     /// A method of a number.
     Method(Method),
 }
@@ -28,12 +25,8 @@ impl Missing {
     fn name(self) -> String {
         match self {
             Missing::Arrays => "Arrays".to_string(),
-            Missing::Structs => "structs".to_string(),
-            Missing::Enums => "enums".to_string(),
-            Missing::Options => "Options".to_string(),
-            Missing::Results => "Results".to_string(),
             Missing::Functions => "functions that are used as values".to_string(),
-            Missing::Match => "`match`".to_string(),
+            Missing::Other(name) => name.to_string(),
             Missing::Method(method) => format!("`{}`", method.name()),
         }
     }
@@ -42,22 +35,14 @@ impl Missing {
     fn one(self) -> &'static str {
         match self {
             Missing::Arrays => "an Array",
-            Missing::Structs => "a struct",
-            Missing::Enums => "an enum",
-            Missing::Options => "an Option",
-            Missing::Results => "a Result",
             Missing::Functions => "a function as a value",
-            Missing::Match | Missing::Method(_) => "used here",
+            Missing::Method(_) | Missing::Other(_) => "used here",
         }
     }
 
     fn of_type(ty: &Type) -> Option<Self> {
         Some(match ty {
             Type::Array(_) => Missing::Arrays,
-            Type::Struct(_) => Missing::Structs,
-            Type::Enum(_) => Missing::Enums,
-            Type::Option(_) => Missing::Options,
-            Type::Result(..) => Missing::Results,
             Type::Function(..) => Missing::Functions,
             _ => return None,
         })
@@ -146,7 +131,13 @@ impl Finder {
         match &statement.kind {
             StmtKind::Let { value, .. } | StmtKind::Expr(value) => self.expr(value, None),
             // The variable got its value somewhere, and that was reported.
-            StmtKind::Assign { value, .. } => self.expr(value, None),
+            StmtKind::Assign { place, value, .. } => {
+                if !place.steps.is_empty() {
+                    let missing = Missing::Other("changing a part of a value");
+                    self.report(missing, place.span, format!("it is {}", missing.one()));
+                }
+                self.expr(value, None);
+            }
             StmtKind::While {
                 condition, body, ..
             } => {
@@ -187,10 +178,21 @@ impl Finder {
                 }
             }
             ExprKind::Variant { values, .. } => self.all(values, inside),
-            ExprKind::Negate(value) | ExprKind::Not(value) | ExprKind::Try(value) => {
+            ExprKind::Negate(value) | ExprKind::Not(value) => self.expr(value, inside),
+            ExprKind::Try(value) => {
+                let missing = Missing::Other("`?`");
+                self.report(missing, expr.span, format!("it is {}", missing.one()));
                 self.expr(value, inside);
             }
-            ExprKind::Binary { left, right, .. } => {
+            ExprKind::Binary { op, left, right } => {
+                let is_simple = matches!(
+                    left.ty,
+                    Type::Int | Type::Float | Type::Bool | Type::String | Type::Unit | Type::Never
+                );
+                if matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) && !is_simple {
+                    let missing = Missing::Other("`==` on values with parts");
+                    self.report(missing, expr.span, format!("it is {}", missing.one()));
+                }
                 self.expr(left, inside);
                 self.expr(right, inside);
             }
@@ -207,11 +209,7 @@ impl Finder {
                     method,
                     Method::IntToFloat | Method::FloatSqrt | Method::ToString
                 );
-                let is_simple = matches!(
-                    receiver.ty,
-                    Type::Int | Type::Float | Type::Bool | Type::String | Type::Unit
-                );
-                if is_simple && !is_there {
+                if !is_there {
                     let missing = Missing::Method(*method);
                     self.report(missing, expr.span, format!("it is {}", missing.one()));
                 }
@@ -241,9 +239,6 @@ impl Finder {
                 }
             }
             ExprKind::Match { subject, arms } => {
-                let start = Span::new(expr.span.start, subject.span.end);
-                let missing = Missing::Match;
-                self.report(missing, start, format!("it is {}", missing.one()));
                 self.expr(subject, None);
                 for arm in arms {
                     if let Some(guard) = &arm.guard {

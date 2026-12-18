@@ -2,45 +2,6 @@
 source: crates/codegen/tests/run/missing.rs
 expression: "messages(include_str!(\"missing.nwa\"))"
 ---
-error[E0501]: structs can't be compiled to WebAssembly yet
-
-  test.nwa:5:14
-
-   5 | let origin = Point { x: 0, y: 0 }
-     |              ^^^^^^^^^^^^^^^^^^^^ this is a struct
-  ...
-  26 |   print(Line(origin, Point { x: 3, y: 4 }).length())
-     |                      -------------------- this is a struct
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
-error[E0501]: enums can't be compiled to WebAssembly yet
-
-  test.nwa:7:11
-
-   7 | fn length(shape: Shape) -> Int {
-     |           ^^^^^ this is an enum
-  ...
-  26 |   print(Line(origin, Point { x: 3, y: 4 }).length())
-     |         ---------------------------------- this is an enum
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
-error[E0501]: `match` can't be compiled to WebAssembly yet
-
-  test.nwa:8:3
-
-  8 |   match shape {
-    |   ^^^^^^^^^^^ it is used here
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
 error[E0501]: `abs` can't be compiled to WebAssembly yet
 
   test.nwa:10:19
@@ -54,38 +15,6 @@ error[E0501]: `abs` can't be compiled to WebAssembly yet
   Nothing is wrong with the program. This part of Nawia is still missing.
 
   help: write a function that does the same, until it is there
-
-error[E0501]: Options can't be compiled to WebAssembly yet
-
-  test.nwa:14:4
-
-  14 | fn half(n: Int) -> Option<Int> {
-     |    ^^^^ this gives back an Option
-  15 |   if n % 2 == 0 { Some(n / 2) } else { None }
-     |   ------------------------------------------- this is an Option
-  ...
-  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
-     |         ------- this is an Option
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
-error[E0501]: Results can't be compiled to WebAssembly yet
-
-  test.nwa:18:4
-
-  18 | fn check(n: Int) -> Result<Int, String> {
-     |    ^^^^^ this gives back a Result
-  19 |   if n < 0 { Err("too small") } else { Ok(n) }
-     |   -------------------------------------------- this is a Result
-  ...
-  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
-     |                                -------- this is a Result
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
 
 error[E0501]: Arrays can't be compiled to WebAssembly yet
 
@@ -111,3 +40,47 @@ error[E0501]: functions that are used as values can't be compiled to WebAssembly
   Nothing is wrong with the program. This part of Nawia is still missing.
 
   help: use `nawia run`, which runs the program without compiling it
+
+error[E0501]: `map` can't be compiled to WebAssembly yet
+
+  test.nwa:25:12
+
+  25 |   for n in numbers.map(double) { print(n) }
+     |            ^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `unwrap_or` can't be compiled to WebAssembly yet
+
+  test.nwa:27:9
+
+  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
+     |         ^^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `unwrap_or` can't be compiled to WebAssembly yet
+
+  test.nwa:27:32
+
+  27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
+     |                                ^^^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `length` can't be compiled to WebAssembly yet
+
+  test.nwa:28:11
+
+  28 |   print("{numbers.length()} numbers, {-5.abs()}")
+     |           ^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there

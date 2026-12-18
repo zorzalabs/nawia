@@ -691,13 +691,17 @@ pub(crate) fn field_set(ty: u32, field: u32) -> I<'static> {
 
 // Still to come.
 impl Builder<'_, '_> {
-    fn other_value(&mut self, expr: &Expr, _how: Use) -> Flow {
+    fn other_value(&mut self, expr: &Expr, how: Use) -> Flow {
         match &expr.kind {
             ExprKind::String(text) => {
                 self.string(text);
                 Flow::Continue(())
             }
             ExprKind::Interpolation(parts) => self.interpolation(parts),
+            ExprKind::Struct(fields) => self.struct_literal(fields, &expr.ty),
+            ExprKind::Variant { index, values } => self.variant(*index, values, &expr.ty),
+            ExprKind::Field { base, index } => self.field(base, *index, &expr.ty, how),
+            ExprKind::Match { subject, arms } => self.match_expr(subject, arms, &expr.ty, how),
             ExprKind::CallMethod {
                 method, receiver, ..
             } => {
