@@ -82,6 +82,10 @@ impl Builder<'_, '_> {
     /// knows to be this one. A value that comes out of an enum always gets the
     /// flag: enum values are passed around without one, so somebody else may
     /// hold the same one.
+    #[expect(
+        dead_code,
+        reason = "for `?` and the methods of `Option`, which come next"
+    )]
     pub fn payload(&mut self, variant: &VariantInfo, value: usize) {
         match variant.fields[value] {
             Some((field, _)) => {

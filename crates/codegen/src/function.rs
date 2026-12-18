@@ -63,13 +63,17 @@ pub(crate) enum Variable {
     /// Its type is `()`, so it needs no place.
     Nothing,
     /// In a variable of WebAssembly.
-    Plain(u32, ValType),
+    Plain(
+        u32,
+        #[expect(dead_code, reason = "for closures, which come next")] ValType,
+    ),
     /// A `var` that a closure shares with the code around it. The variable of
     /// WebAssembly holds an object with one field, and both sides know it.
     Boxed {
         local: u32,
         /// The type of the object.
         ty: u32,
+        #[expect(dead_code, reason = "for closures, which come next")]
         value: ValType,
     },
 }
@@ -734,7 +738,7 @@ impl Builder<'_, '_> {
                 match method {
                     nawia_types::Method::IntToFloat => self.add(I::F64ConvertI64S),
                     nawia_types::Method::FloatSqrt => self.add(I::F64Sqrt),
-                    nawia_types::Method::ToString => self.to_text(&receiver.ty),
+                    nawia_types::Method::ToString => self.as_text(&receiver.ty),
                     _ => return self.unreachable(),
                 }
                 Flow::Continue(())

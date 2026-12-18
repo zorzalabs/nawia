@@ -47,16 +47,20 @@ pub(crate) struct Runtime {
     /// `write_text(start, length)`
     pub write_text: u32,
     /// `fail(start, length)`
+    #[expect(dead_code, reason = "for the parts of the library that come next")]
     pub fail: u32,
     /// `int_text(value, at)` gives the length.
     pub int_text: u32,
     /// `float_text(value, at)` gives the length.
     pub float_text: u32,
     /// `is_int(start, length)`
+    #[expect(dead_code, reason = "for the parts of the library that come next")]
     pub is_int: u32,
     /// `parse_int(start, length)`
+    #[expect(dead_code, reason = "for the parts of the library that come next")]
     pub parse_int: u32,
     /// `parse_float(start, length)`, if this is the runtime that has it.
+    #[expect(dead_code, reason = "for the parts of the library that come next")]
     pub parse_float: Option<u32>,
 }
 

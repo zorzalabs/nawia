@@ -89,7 +89,7 @@ impl Builder<'_, '_> {
     }
 
     /// Turns the value on the stack into a String.
-    pub fn to_text(&mut self, ty: &Type) {
+    pub fn as_text(&mut self, ty: &Type) {
         if *ty != Type::String {
             self.help(Helper::Text(ty.clone()));
         }
@@ -104,7 +104,7 @@ impl Builder<'_, '_> {
             Type::Bool => self.add(I::Call(runtime.print_bool)),
             Type::Unit => self.add(I::Call(runtime.print_unit)),
             _ => {
-                self.to_text(ty);
+                self.as_text(ty);
                 self.help(Helper::PrintString);
             }
         }
@@ -177,7 +177,7 @@ impl Builder<'_, '_> {
                 self.add(I::LocalGet(held));
                 self.free(value, held);
             }
-            self.to_text(ty);
+            self.as_text(ty);
             self.add(I::LocalGet(length));
             self.help(Helper::ToMemory);
             self.add(I::LocalSet(end));
