@@ -10,6 +10,7 @@ macro_rules! body {
 
 mod aliasing;
 mod arrays;
+mod closures;
 mod control;
 mod copies;
 mod data;

@@ -5,6 +5,7 @@ use nawia_types::Type;
 use wasm_encoder::ValType;
 
 use crate::Context;
+use crate::closures::Callee;
 use crate::function::Builder;
 
 /// A function that the compiler writes itself.
@@ -37,6 +38,9 @@ pub(crate) enum Helper {
     Remove(Type),
     /// An array or a struct that nobody else holds.
     Unique(Type),
+    /// Functions as values, in `closures.rs`: something with a name as a
+    /// function value of this type.
+    Wrapper(Callee, Type),
 }
 
 /// What is known of a helper before its code is there.
@@ -45,6 +49,21 @@ pub(crate) struct Shape {
     pub name: String,
     pub params: Vec<ValType>,
     pub result: Option<ValType>,
+    /// The type of the function, if it has to be one that is already there.
+    /// Code that calls a function value wants exactly the type of that value,
+    /// and not another one with the same parameters.
+    pub ty: Option<u32>,
+}
+
+impl Shape {
+    pub fn new(name: impl Into<String>, params: Vec<ValType>, result: Option<ValType>) -> Self {
+        Shape {
+            name: name.into(),
+            params,
+            result,
+            ty: None,
+        }
+    }
 }
 
 impl Context<'_> {
@@ -57,7 +76,10 @@ impl Context<'_> {
         }
         let shape = Builder::empty(self, 0).shape(&helper);
         let params = shape.params.len() as u32;
-        let ty = self.layout.signature((shape.params, shape.result));
+        let ty = match shape.ty {
+            Some(ty) => ty,
+            None => self.layout.signature((shape.params, shape.result)),
+        };
         let function = self.module.declare(&shape.name, ty);
         self.helpers.insert(helper.clone(), function);
         let mut builder = Builder::empty(self, params);
@@ -79,6 +101,7 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_shape(helper),
             Helper::Unique(ty) => self.unique_shape(ty),
+            Helper::Wrapper(callee, ty) => self.wrapper_shape(*callee, ty),
             _ => self.string_shape(helper),
         }
     }
@@ -94,6 +117,7 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_body(helper),
             Helper::Unique(ty) => self.unique_body(ty),
+            Helper::Wrapper(callee, ty) => self.wrapper_body(*callee, ty),
             _ => self.string_body(helper),
         }
     }

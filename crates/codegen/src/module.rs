@@ -89,7 +89,6 @@ impl Module {
     }
 
     /// Notes that a function is used as a value.
-    #[expect(dead_code, reason = "for closures, which come next")]
     pub fn use_as_value(&mut self, function: u32) {
         self.values.insert(function);
     }

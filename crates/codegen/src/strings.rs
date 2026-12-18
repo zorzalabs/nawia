@@ -160,6 +160,25 @@ impl Builder<'_, '_> {
         label: Option<&Type>,
         message: impl Fn(bool, bool) -> nawia_diagnostics::Diagnostic,
     ) {
+        let table = self.text_table(message);
+        self.stop_with_text(label, I::I32Const(table));
+    }
+
+    /// The four messages for a text of the program, as a list from which the
+    /// runtime chooses.
+    pub fn text_table(
+        &mut self,
+        message: impl Fn(bool, bool) -> nawia_diagnostics::Diagnostic,
+    ) -> i32 {
+        // In the order in which the runtime counts them.
+        let messages = [(true, true), (false, true), (true, false), (false, false)]
+            .map(|(title, rest)| self.context.messages.add(&message(title, rest)));
+        self.context.messages.table(&messages)
+    }
+
+    /// Like [`panic_with_text`](Self::panic_with_text), with the list of
+    /// messages that the instruction `table` puts on the stack.
+    pub fn stop_with_text(&mut self, label: Option<&Type>, table: I<'static>) {
         let length = self.temp(ValType::I32);
         let end = self.temp(ValType::I32);
         if let Some(ty) = label {
@@ -186,11 +205,7 @@ impl Builder<'_, '_> {
             self.help(Helper::ToMemory);
             self.add_all([I::LocalTee(length), I::LocalSet(end)]);
         }
-        // In the order in which the runtime counts them.
-        let messages = [(true, true), (false, true), (true, false), (false, false)]
-            .map(|(title, rest)| self.context.messages.add(&message(title, rest)));
-        let table = self.context.messages.table(&messages);
-        self.add(I::I32Const(table));
+        self.add(table);
         self.scratch_address();
         self.add(I::LocalGet(length));
         self.scratch_address();
@@ -226,11 +241,7 @@ impl Builder<'_, '_> {
             Helper::PrintString => ("print", vec![string], None),
             _ => unreachable!("{helper:?} has nothing to do with Strings"),
         };
-        Shape {
-            name: name.to_string(),
-            params,
-            result,
-        }
+        Shape::new(name, params, result)
     }
 
     pub fn string_body(&mut self, helper: &Helper) {

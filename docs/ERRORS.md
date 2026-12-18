@@ -1346,24 +1346,25 @@ Only `nawia build` gives these messages. The program itself is fine.
 
 ### E0501: something that can't be compiled yet
 
-`nawia build` is new, and parts of the language are still missing. For now it knows numbers, `String`, structs, enums, `match`, Arrays, functions, `if` and loops. There is one message for each kind of thing that is missing, with the places where the program uses it.
+`nawia build` is new, and parts of the language are still missing. For now it knows numbers, `String`, structs, enums, `match`, Arrays, functions, closures, `if` and loops. There is one message for each kind of thing that is missing, with the places where the program uses it.
 
 ```nawia
 fn main() {
-  let double = fn(n: Int) { n * 2 }
-  print(double(4))
+  let distance = (3 - 8).abs()
+  print(distance)
 }
 ```
 
-Use `nawia run`, which can run every program. Or do without it for now:
+Do without it for now:
 
 ```nawia
-fn double(n: Int) -> Int {
-  n * 2
+fn without_sign(n: Int) -> Int {
+  if n < 0 { -n } else { n }
 }
 
 fn main() {
-  print(double(4))
+  let distance = without_sign(3 - 8)
+  print(distance)
 }
 ```
 

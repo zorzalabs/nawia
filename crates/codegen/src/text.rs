@@ -15,16 +15,16 @@ impl Builder<'_, '_> {
         let string = reference(self.context.layout.string);
         let text = reference(self.context.layout.text);
         match helper {
-            Helper::Write(ty) => Shape {
-                name: format!("add the text of {}", self.context.type_name(ty)),
-                params: [text].into_iter().chain(self.value_type(ty)).collect(),
-                result: None,
-            },
-            Helper::Text(ty) => Shape {
-                name: format!("text of {}", self.context.type_name(ty)),
-                params: self.value_type(ty).into_iter().collect(),
-                result: Some(string),
-            },
+            Helper::Write(ty) => Shape::new(
+                format!("add the text of {}", self.context.type_name(ty)),
+                [text].into_iter().chain(self.value_type(ty)).collect(),
+                None,
+            ),
+            Helper::Text(ty) => Shape::new(
+                format!("text of {}", self.context.type_name(ty)),
+                self.value_type(ty).into_iter().collect(),
+                Some(string),
+            ),
             _ => unreachable!("{helper:?} makes no text"),
         }
     }

@@ -194,11 +194,7 @@ impl Builder<'_, '_> {
         let long = ValType::I64;
         let any = reference(self.context.layout.any_array);
         if let Helper::Position = helper {
-            return Shape {
-                name: "check an index".to_string(),
-                params: vec![any, long, int],
-                result: Some(int),
-            };
+            return Shape::new("check an index", vec![any, long, int], Some(int));
         }
         let (Helper::Item(ty)
         | Helper::Push(ty)
@@ -235,11 +231,7 @@ impl Builder<'_, '_> {
             }
             _ => (format!("remove from {name}"), vec![array, long, int], None),
         };
-        Shape {
-            name,
-            params,
-            result,
-        }
+        Shape::new(name, params, result)
     }
 
     pub fn array_body(&mut self, helper: &Helper) {
@@ -437,11 +429,11 @@ impl Builder<'_, '_> {
 
     pub fn unique_shape(&mut self, ty: &Type) -> Shape {
         let value = self.value_type(ty).expect("arrays and structs are objects");
-        Shape {
-            name: format!("{} of one's own", self.context.type_name(ty)),
-            params: vec![value],
-            result: Some(value),
-        }
+        Shape::new(
+            format!("{} of one's own", self.context.type_name(ty)),
+            vec![value],
+            Some(value),
+        )
     }
 
     /// Gives back the array or struct in the first parameter if nobody else

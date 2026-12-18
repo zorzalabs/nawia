@@ -33,7 +33,6 @@ pub(crate) const ITEMS: u32 = 2;
 /// The field of an enum value that says which variant it is.
 pub(crate) const TAG: u32 = 0;
 /// The field of a function value with its code.
-#[expect(dead_code, reason = "for closures, which come next")]
 pub(crate) const CODE: u32 = 0;
 
 /// A reference to an object of the type with this number. All references may
@@ -84,7 +83,6 @@ pub(crate) struct VariantInfo {
 
 /// A type such as `fn(Int) -> Int`.
 #[derive(Debug)]
-#[expect(dead_code, reason = "for closures, which come next")]
 pub(crate) struct FunctionInfo {
     /// The object: a reference to the code, and in subtypes of it also the
     /// variables that a closure took along.
@@ -180,14 +178,12 @@ impl<'p> Layout<'p> {
         Rc::clone(&self.enums[ty])
     }
 
-    #[expect(dead_code, reason = "for closures, which come next")]
     pub fn function(&mut self, ty: &Type) -> Rc<FunctionInfo> {
         self.index(ty);
         Rc::clone(&self.functions[ty])
     }
 
     /// A closure of the type `function` that took these values along.
-    #[expect(dead_code, reason = "for closures, which come next")]
     pub fn closure(&mut self, function: &FunctionInfo, captures: &[ValType]) -> u32 {
         let mut fields = vec![field(reference(function.code), false)];
         fields.extend(captures.iter().map(|&ty| field(ty, false)));

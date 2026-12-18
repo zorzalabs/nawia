@@ -16,17 +16,6 @@ error[E0501]: `abs` can't be compiled to WebAssembly yet
 
   help: write a function that does the same, until it is there
 
-error[E0501]: functions that are used as values can't be compiled to WebAssembly yet
-
-  test.nwa:24:16
-
-  24 |   let double = fn(n: Int) { n * 2 }
-     |                ^^^^^^^^^^^^^^^^^^^^ this is a function as a value
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
 error[E0501]: `map` can't be compiled to WebAssembly yet
 
   test.nwa:25:12

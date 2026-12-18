@@ -12,7 +12,6 @@ use crate::errors;
 /// Something that is still missing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Missing {
-    Functions,
     /// Something else, by its name.
     Other(&'static str),
     /// A method of a number.
@@ -23,7 +22,6 @@ impl Missing {
     /// For the title of the message.
     fn name(self) -> String {
         match self {
-            Missing::Functions => "functions that are used as values".to_string(),
             Missing::Other(name) => name.to_string(),
             Missing::Method(method) => format!("`{}`", method.name()),
         }
@@ -31,17 +29,7 @@ impl Missing {
 
     /// What one of them is, for the labels.
     fn one(self) -> &'static str {
-        match self {
-            Missing::Functions => "a function as a value",
-            Missing::Method(_) | Missing::Other(_) => "used here",
-        }
-    }
-
-    fn of_type(ty: &Type) -> Option<Self> {
-        Some(match ty {
-            Type::Function(..) => Missing::Functions,
-            _ => return None,
-        })
+        "used here"
     }
 }
 
@@ -94,21 +82,7 @@ impl Finder {
         }
     }
 
-    fn is_known(&self, missing: Missing) -> bool {
-        self.found.iter().any(|(other, _)| *other == missing)
-    }
-
     fn function(&mut self, function: &Function) {
-        for param in &function.params {
-            let param = &function.locals[param.0];
-            if let Some(missing) = Missing::of_type(&param.ty) {
-                self.report(missing, param.span, format!("this is {}", missing.one()));
-            }
-        }
-        if let Some(missing) = Missing::of_type(&function.result) {
-            let label = format!("this gives back {}", missing.one());
-            self.report(missing, function.span, label);
-        }
         self.block(&function.body, None);
     }
 
@@ -149,15 +123,7 @@ impl Finder {
     }
 
     fn expr(&mut self, expr: &Expr, around: Option<Missing>) {
-        let mut inside = None;
-        if let Some(missing) = Missing::of_type(&expr.ty) {
-            inside = Some(missing);
-            let is_variable = matches!(expr.kind, ExprKind::Local(_) | ExprKind::Constant(_));
-            // For a variable, its declaration is already reported.
-            if around != inside && !(is_variable && self.is_known(missing)) {
-                self.report(missing, expr.span, format!("this is {}", missing.one()));
-            }
-        }
+        let inside = around;
         match &expr.kind {
             ExprKind::Interpolation(parts) | ExprKind::Array(parts) => {
                 self.all(parts, inside);

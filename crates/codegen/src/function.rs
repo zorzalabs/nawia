@@ -13,6 +13,7 @@ use nawia_types::{BuiltIn, ConstantId, FunctionId, LocalId, Type};
 use wasm_encoder::{BlockType, Instruction as I, ValType};
 
 use crate::Context;
+use crate::closures::Callee;
 use crate::helpers::Helper;
 use crate::layout::{Layout, reference};
 
@@ -63,17 +64,14 @@ pub(crate) enum Variable {
     /// Its type is `()`, so it needs no place.
     Nothing,
     /// In a variable of WebAssembly.
-    Plain(
-        u32,
-        #[expect(dead_code, reason = "for closures, which come next")] ValType,
-    ),
+    Plain(u32, ValType),
     /// A `var` that a closure shares with the code around it. The variable of
     /// WebAssembly holds an object with one field, and both sides know it.
     Boxed {
         local: u32,
         /// The type of the object.
         ty: u32,
-        #[expect(dead_code, reason = "for closures, which come next")]
+        /// The type of what is in it.
         value: ValType,
     },
 }
@@ -705,6 +703,23 @@ impl Builder<'_, '_> {
             ExprKind::Struct(fields) => self.struct_literal(fields, &expr.ty),
             ExprKind::Variant { index, values } => self.variant(*index, values, &expr.ty),
             ExprKind::Field { base, index } => self.field(base, *index, &expr.ty, how),
+            ExprKind::Function(id) => {
+                self.function_value(Callee::Function(*id), &expr.ty);
+                Flow::Continue(())
+            }
+            ExprKind::VariantFunction(index) => {
+                self.function_value(Callee::Variant(*index), &expr.ty);
+                Flow::Continue(())
+            }
+            ExprKind::BuiltIn(function) => {
+                self.function_value(Callee::BuiltIn(*function), &expr.ty);
+                Flow::Continue(())
+            }
+            ExprKind::Closure(closure) => {
+                self.closure(closure, &expr.ty, expr.span);
+                Flow::Continue(())
+            }
+            ExprKind::CallValue { callee, args } => self.call_value(callee, args, expr.span),
             ExprKind::Match { subject, arms } => self.match_expr(subject, arms, &expr.ty, how),
             ExprKind::Array(items) => self.array_literal(items, &expr.ty),
             ExprKind::Index { base, index } => self.index(base, index, expr, how),

@@ -4,6 +4,7 @@
 //! with `wasmtime program.wasm`. See `docs/DESIGN.md` §6.
 
 mod arrays;
+mod closures;
 mod data;
 mod errors;
 mod function;
@@ -47,20 +48,18 @@ pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diag
 pub struct Compiled {
     /// The module.
     pub module: Vec<u8>,
-    /// The number in the module of the first function of the program. The
-    /// others follow in the order of the program.
-    first_function: u32,
-    /// Where the name of each function of the program is.
-    functions: Vec<Span>,
+    /// Where each function of the program is declared, by its number in the
+    /// module. For a closure, this is its `fn`.
+    places: HashMap<u32, Span>,
 }
 
 impl Compiled {
     /// Where the function with this number in the module is declared in the
     /// program. Engines give that number when they say where a program
-    /// stopped. Functions that the compiler added have no place.
+    /// stopped. A closure counts as a function of the program. Functions that
+    /// the compiler added have no place.
     pub fn function(&self, index: u32) -> Option<Span> {
-        let number = index.checked_sub(self.first_function)?;
-        self.functions.get(number as usize).copied()
+        self.places.get(&index).copied()
     }
 }
 
@@ -101,12 +100,13 @@ pub fn compile_with(
         literals: Vec::new(),
         literal_globals: HashMap::new(),
         copied,
+        site: None,
+        places: Vec::new(),
         runtime,
     };
     Ok(Compiled {
         module: context.program(),
-        first_function: context.index(FunctionId(0)),
-        functions: (program.functions.iter().map(|function| function.span)).collect(),
+        places: context.places.into_iter().collect(),
     })
 }
 
@@ -127,6 +127,12 @@ struct Context<'p> {
     literal_globals: HashMap<String, u32>,
     /// The global that counts copied items, if somebody asked for it.
     copied: Option<u32>,
+    /// The global that says where the last call of a function value was, if
+    /// the program needs it.
+    site: Option<u32>,
+    /// Where the functions and closures of the program are declared, by
+    /// their numbers in the module.
+    places: Vec<(u32, Span)>,
 }
 
 impl<'p> Context<'p> {
@@ -145,7 +151,8 @@ impl<'p> Context<'p> {
                 .collect();
             let result = self.layout.value(&function.result);
             let ty = self.layout.signature((params, result));
-            self.module.declare(&function.name, ty);
+            let index = self.module.declare(&function.name, ty);
+            self.places.push((index, function.span));
         }
         for (number, function) in program.functions.iter().enumerate() {
             let code = Builder::new(self, function).function(function);
@@ -203,6 +210,17 @@ impl<'p> Context<'p> {
             builder.add_all([I::Call(from_memory), I::GlobalSet(global)]);
         }
         builder.finish()
+    }
+
+    /// The global for the place of the last call of a function value that
+    /// could be `panic`. It holds the address of the messages for that place.
+    fn site(&mut self) -> u32 {
+        match self.site {
+            Some(site) => site,
+            None => *self
+                .site
+                .insert(self.module.global(wasm_encoder::ValType::I32)),
+        }
     }
 
     /// What a variant of an enum, an `Option` or a `Result` is called.
