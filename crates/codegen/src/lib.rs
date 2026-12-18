@@ -5,19 +5,24 @@
 
 mod errors;
 mod function;
+mod helpers;
+mod layout;
 mod messages;
 mod module;
 mod operators;
 mod runtime;
 mod support;
 
+use std::collections::HashMap;
+
 use nawia_diagnostics::{Diagnostic, SourceFile};
+use nawia_types::FunctionId;
 use nawia_types::tree::Program;
-use nawia_types::{FunctionId, Type};
-use wasm_encoder::ValType;
 
 pub use errors::CODEGEN_CODES;
 use function::Builder;
+use helpers::Helper;
+use layout::Layout;
 use messages::Messages;
 use module::Module;
 use runtime::Runtime;
@@ -37,7 +42,9 @@ pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diag
         program,
         messages: Messages::new(file, runtime.free_memory),
         module: Module::new(&runtime),
+        layout: Layout::new(program, runtime.types),
         globals: Vec::new(),
+        helpers: HashMap::new(),
         runtime,
     };
     Ok(context.program())
@@ -49,36 +56,48 @@ struct Context<'p> {
     runtime: Runtime,
     messages: Messages<'p>,
     module: Module,
+    layout: Layout<'p>,
     /// The global that holds each constant, if it has a value.
     globals: Vec<Option<u32>>,
+    /// The functions that the compiler wrote itself.
+    helpers: HashMap<Helper, u32>,
 }
 
-impl Context<'_> {
+impl<'p> Context<'p> {
     fn program(&mut self) -> Vec<u8> {
         let program = self.program;
         for constant in &program.constants {
-            let ty = value_type(&constant.value.ty);
+            let ty = self.layout.value(&constant.value.ty);
             let global = ty.map(|ty| self.module.global(ty));
             self.globals.push(global);
         }
+        // All of them get their numbers first, because they call each other.
         for function in &program.functions {
             let params = function.params.iter();
-            let params = params.filter_map(|param| value_type(&function.locals[param.0].ty));
-            let result = value_type(&function.result);
+            let params: Vec<_> = params
+                .filter_map(|param| self.layout.value(&function.locals[param.0].ty))
+                .collect();
+            let result = self.layout.value(&function.result);
+            let ty = self.layout.signature((params, result));
+            self.module.declare(&function.name, ty);
+        }
+        for (number, function) in program.functions.iter().enumerate() {
             let code = Builder::new(self, function).function(function);
-            self.module
-                .function(&function.name, params.collect(), result, code);
+            self.module.define(self.index(FunctionId(number)), code);
         }
         let start = self.start();
-        let start = self.module.function("_start", Vec::new(), None, start);
+        let ty = self.layout.signature((Vec::new(), None));
+        let index = self.module.declare("_start", ty);
+        self.module.define(index, start);
+        let types = self.layout.section();
         self.module
-            .finish(&self.runtime, start, self.messages.bytes())
+            .finish(&self.runtime, &types, index, self.messages.bytes())
     }
 
     /// The code that runs first: it works out the constants and calls `main`.
     fn start(&mut self) -> function::Code {
         let program = self.program;
-        let mut builder = Builder::empty(self);
+        let mut builder = Builder::empty(self, 0);
         for id in &program.constant_order {
             builder.constant(*id, &program.constants[id.0].value);
         }
@@ -91,16 +110,5 @@ impl Context<'_> {
     /// The number of a function of the program in the module.
     fn index(&self, function: FunctionId) -> u32 {
         self.runtime.functions + function.0 as u32
-    }
-}
-
-/// How WebAssembly stores a value of this type. `()` needs no place at all, and
-/// code of the type `Never` has no value.
-fn value_type(ty: &Type) -> Option<ValType> {
-    match ty {
-        Type::Int => Some(ValType::I64),
-        Type::Float => Some(ValType::F64),
-        Type::Bool => Some(ValType::I32),
-        _ => None,
     }
 }

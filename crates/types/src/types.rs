@@ -25,7 +25,7 @@ pub struct LocalId(pub usize);
 pub struct UnknownId(pub(crate) usize);
 
 /// A type.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
     /// `Int`
     Int,

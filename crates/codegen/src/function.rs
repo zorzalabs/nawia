@@ -4,14 +4,17 @@
 //! `b`, and then an instruction takes both and leaves the sum. So the code of an
 //! expression is the code of its parts, in the order in which they run.
 
+use std::collections::HashMap;
 use std::ops::ControlFlow;
 
 use nawia_diagnostics::Diagnostic;
 use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Function, Stmt, StmtKind};
-use nawia_types::{BuiltIn, ConstantId, FunctionId, LocalId, Method, Type};
+use nawia_types::{BuiltIn, ConstantId, FunctionId, LocalId, Type};
 use wasm_encoder::{BlockType, Instruction as I, ValType};
 
-use crate::{Context, value_type};
+use crate::Context;
+use crate::helpers::Helper;
+use crate::layout::{Layout, reference};
 
 /// The finished code of a function, without the `end` behind it.
 pub(crate) struct Code {
@@ -24,6 +27,21 @@ pub(crate) struct Code {
 /// can run until the surrounding frame ends, so no more code is needed there.
 /// WebAssembly then accepts the stack as it is, whatever should be on it.
 pub(crate) type Flow = ControlFlow<()>;
+
+/// What happens with the value of an expression. It matters for arrays and
+/// structs, which have a flag that says whether two places may hold the same
+/// object. See "Values with copy on write" in the design.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Use {
+    /// It is kept somewhere. If it comes out of a variable or out of another
+    /// value, two places hold it from now on, so it gets the flag.
+    Keep,
+    /// It is only looked at, right now, as the array in `xs[0]`.
+    Peek,
+    /// The function gives it back. A variable of its own ends here, so the
+    /// value just moves on.
+    Move,
+}
 
 /// The frames that `break` and `continue` leave.
 struct Loop {
@@ -39,12 +57,39 @@ pub(crate) struct Scratch {
     pub result: u32,
 }
 
+/// Where a variable of the program lives.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Variable {
+    /// Its type is `()`, so it needs no place.
+    Nothing,
+    /// In a variable of WebAssembly.
+    Plain(u32, ValType),
+    /// A `var` that a closure shares with the code around it. The variable of
+    /// WebAssembly holds an object with one field, and both sides know it.
+    Boxed {
+        local: u32,
+        /// The type of the object.
+        ty: u32,
+        value: ValType,
+    },
+}
+
 pub(crate) struct Builder<'c, 'p> {
     pub context: &'c mut Context<'p>,
-    /// The number of each Nawia variable in WebAssembly, if it has a value.
-    variables: Vec<Option<u32>>,
-    params: u32,
+    /// The function of the program that the code belongs to. It knows the
+    /// types of the variables.
+    pub function: Option<&'p Function>,
+    pub variables: HashMap<LocalId, Variable>,
+    /// The variables that a closure got from the code around it. They live on
+    /// when it ends.
+    pub captures: Vec<LocalId>,
+    /// What `return` gives back.
+    pub result: Type,
+    pub params: u32,
     locals: Vec<ValType>,
+    /// Variables for values in the middle of some work, which nobody needs
+    /// right now.
+    spare: HashMap<ValType, Vec<u32>>,
     scratch: Option<Scratch>,
     instructions: Vec<I<'static>>,
     /// How many frames (`block`, `loop` and `if`) are open.
@@ -53,13 +98,18 @@ pub(crate) struct Builder<'c, 'p> {
 }
 
 impl<'c, 'p> Builder<'c, 'p> {
-    /// For code outside of the functions of the program.
-    pub fn empty(context: &'c mut Context<'p>) -> Self {
+    /// For code outside of the functions of the program. It has this many
+    /// parameters.
+    pub fn empty(context: &'c mut Context<'p>, params: u32) -> Self {
         Builder {
             context,
-            variables: Vec::new(),
-            params: 0,
+            function: None,
+            variables: HashMap::new(),
+            captures: Vec::new(),
+            result: Type::Unit,
+            params,
             locals: Vec::new(),
+            spare: HashMap::new(),
             scratch: None,
             instructions: Vec::new(),
             frames: 0,
@@ -67,30 +117,28 @@ impl<'c, 'p> Builder<'c, 'p> {
         }
     }
 
-    pub fn new(context: &'c mut Context<'p>, function: &Function) -> Self {
-        let mut builder = Builder::empty(context);
-        builder.variables.resize(function.locals.len(), None);
-        // The parameters have the first numbers.
-        for param in &function.params {
-            if value_type(&function.locals[param.0].ty).is_some() {
-                builder.variables[param.0] = Some(builder.params);
-                builder.params += 1;
-            }
-        }
-        for (index, local) in function.locals.iter().enumerate() {
-            if function.params.contains(&LocalId(index)) {
-                continue;
-            }
-            if let Some(ty) = value_type(&local.ty) {
-                builder.variables[index] = Some(builder.variable(ty));
-            }
-        }
+    pub fn new(context: &'c mut Context<'p>, function: &'p Function) -> Self {
+        let mut builder = Builder::empty(context, 0);
+        builder.function = Some(function);
+        builder.result = function.result.clone();
+        builder.take_params(&function.params);
         builder
+    }
+
+    /// Gives the next parameters of WebAssembly to these variables.
+    pub fn take_params(&mut self, params: &[LocalId]) {
+        for &param in params {
+            if let Some(value) = self.value_type(&self.local_type(param)) {
+                let variable = Variable::Plain(self.params, value);
+                self.variables.insert(param, variable);
+                self.params += 1;
+            }
+        }
     }
 
     /// The code of a whole function.
     pub fn function(mut self, function: &Function) -> Code {
-        let _ = self.block(&function.body);
+        let _ = self.block(&function.body, Use::Move);
         self.finish()
     }
 
@@ -124,10 +172,35 @@ impl<'c, 'p> Builder<'c, 'p> {
         self.instructions.extend(instructions);
     }
 
-    /// A new variable.
-    fn variable(&mut self, ty: ValType) -> u32 {
+    pub fn value_type(&mut self, ty: &Type) -> Option<ValType> {
+        self.context.layout.value(ty)
+    }
+
+    /// The type of a frame that leaves a value of this type.
+    pub fn block_type(&mut self, ty: &Type) -> BlockType {
+        match self.value_type(ty) {
+            Some(ty) => BlockType::Result(ty),
+            None => BlockType::Empty,
+        }
+    }
+
+    /// A new variable of WebAssembly.
+    pub fn local(&mut self, ty: ValType) -> u32 {
         self.locals.push(ty);
         self.params + self.locals.len() as u32 - 1
+    }
+
+    /// A variable for a value in the middle of some work. Give it back with
+    /// [`free`](Self::free) when the work is done.
+    pub fn temp(&mut self, ty: ValType) -> u32 {
+        match self.spare.get_mut(&ty).and_then(Vec::pop) {
+            Some(local) => local,
+            None => self.local(ty),
+        }
+    }
+
+    pub fn free(&mut self, ty: ValType, local: u32) {
+        self.spare.entry(ty).or_default().push(local);
     }
 
     pub fn scratch(&mut self) -> Scratch {
@@ -135,9 +208,9 @@ impl<'c, 'p> Builder<'c, 'p> {
             return scratch;
         }
         let scratch = Scratch {
-            a: self.variable(ValType::I64),
-            b: self.variable(ValType::I64),
-            result: self.variable(ValType::I64),
+            a: self.local(ValType::I64),
+            b: self.local(ValType::I64),
+            result: self.local(ValType::I64),
         };
         *self.scratch.insert(scratch)
     }
@@ -146,6 +219,12 @@ impl<'c, 'p> Builder<'c, 'p> {
     pub fn message(&mut self, message: &Diagnostic) {
         let address = self.context.messages.add(message);
         self.add(I::I32Const(address));
+    }
+
+    /// Calls a function that the compiler writes itself.
+    pub fn help(&mut self, helper: Helper) {
+        let function = self.context.helper(helper);
+        self.add(I::Call(function));
     }
 
     /// Starts a frame and gives back its number.
@@ -161,37 +240,137 @@ impl<'c, 'p> Builder<'c, 'p> {
     }
 
     /// How a jump names a frame: 0 is the innermost one.
-    fn distance(&self, frame: u32) -> u32 {
+    pub fn distance(&self, frame: u32) -> u32 {
         self.frames - frame
     }
 
     /// Marks a spot that can't be reached.
-    fn unreachable(&mut self) -> Flow {
+    pub fn unreachable(&mut self) -> Flow {
         self.add(I::Unreachable);
         Flow::Break(())
     }
 
-    fn get(&mut self, local: LocalId) {
-        if let Some(variable) = self.variables[local.0] {
-            self.add(I::LocalGet(variable));
+    /// Runs `body` with the numbers from 0 up to the one in `count`, which is
+    /// not included. `index` holds the number of the round.
+    pub fn count_up(&mut self, index: u32, count: u32, body: impl FnOnce(&mut Self)) {
+        self.add_all([I::I32Const(0), I::LocalSet(index)]);
+        let exit = self.open(I::Block(BlockType::Empty));
+        let round = self.open(I::Loop(BlockType::Empty));
+        self.add_all([I::LocalGet(index), I::LocalGet(count), I::I32GeU]);
+        self.add(I::BrIf(self.distance(exit)));
+        body(self);
+        self.add_all([I::LocalGet(index), I::I32Const(1), I::I32Add]);
+        self.add(I::LocalSet(index));
+        self.add(I::Br(self.distance(round)));
+        self.close();
+        self.close();
+    }
+
+    // Variables of the program.
+
+    pub fn local_type(&self, local: LocalId) -> Type {
+        let function = self.function.expect("only functions have variables");
+        function.locals[local.0].ty.clone()
+    }
+
+    /// Where a variable lives. It gets its place when it is first needed.
+    pub fn variable(&mut self, local: LocalId) -> Variable {
+        if let Some(&variable) = self.variables.get(&local) {
+            return variable;
+        }
+        let function = self.function.expect("only functions have variables");
+        let declared = &function.locals[local.0];
+        let variable = match self.value_type(&declared.ty) {
+            None => Variable::Nothing,
+            Some(value) if declared.is_mutable && declared.is_captured => {
+                let ty = self.context.layout.boxed(value);
+                Variable::Boxed {
+                    local: self.local(reference(ty)),
+                    ty,
+                    value,
+                }
+            }
+            Some(value) => Variable::Plain(self.local(value), value),
+        };
+        self.variables.insert(local, variable);
+        variable
+    }
+
+    /// Whether the variable ends together with this function.
+    fn is_own(&mut self, local: LocalId) -> bool {
+        matches!(self.variable(local), Variable::Plain(..)) && !self.captures.contains(&local)
+    }
+
+    /// Puts the value of a variable on the stack.
+    pub fn read(&mut self, local: LocalId) {
+        match self.variable(local) {
+            Variable::Nothing => {}
+            Variable::Plain(local, _) => self.add(I::LocalGet(local)),
+            Variable::Boxed { local, ty, .. } => {
+                self.add(I::LocalGet(local));
+                self.add(field_get(ty, 0));
+            }
         }
     }
 
-    fn set(&mut self, local: LocalId) {
-        if let Some(variable) = self.variables[local.0] {
-            self.add(I::LocalSet(variable));
+    /// Makes a variable out of the value on the stack. Each time that a `let`
+    /// runs, this is another one, so closures from different rounds of a loop
+    /// don't share it.
+    pub fn declare(&mut self, local: LocalId) {
+        match self.variable(local) {
+            Variable::Nothing => {}
+            Variable::Plain(local, _) => self.add(I::LocalSet(local)),
+            Variable::Boxed { local, ty, .. } => {
+                self.add_all([I::StructNew(ty), I::LocalSet(local)]);
+            }
         }
+    }
+
+    /// Has to come before the code of a value that [`write`](Self::write) then
+    /// gives to the variable.
+    pub fn before_write(&mut self, local: LocalId) {
+        if let Variable::Boxed { local, .. } = self.variable(local) {
+            self.add(I::LocalGet(local));
+        }
+    }
+
+    pub fn write(&mut self, local: LocalId) {
+        match self.variable(local) {
+            Variable::Nothing => {}
+            Variable::Plain(local, _) => self.add(I::LocalSet(local)),
+            Variable::Boxed { ty, .. } => self.add(field_set(ty, 0)),
+        }
+    }
+
+    /// Sets the flag of the array or struct on the stack: from now on, two
+    /// places may hold it. Other values need no flag, because they never
+    /// change.
+    pub fn mark(&mut self, ty: &Type) {
+        if !Layout::is_flagged(ty) {
+            return;
+        }
+        let Some(value @ ValType::Ref(object)) = self.value_type(ty) else {
+            unreachable!("arrays and structs are objects");
+        };
+        let wasm_encoder::HeapType::Concrete(object) = object.heap_type else {
+            unreachable!("they have types of their own");
+        };
+        let temp = self.temp(value);
+        self.add_all([I::LocalTee(temp), I::I32Const(1)]);
+        self.add(field_set(object, crate::layout::SHARED));
+        self.add(I::LocalGet(temp));
+        self.free(value, temp);
     }
 
     // Statements.
 
     /// Leaves the value of the block on the stack.
-    fn block(&mut self, block: &Block) -> Flow {
+    pub fn block(&mut self, block: &Block, how: Use) -> Flow {
         for statement in &block.statements {
             self.statement(statement)?;
         }
         if let Some(value) = &block.value {
-            self.expr(value)?;
+            self.eval(value, how)?;
         }
         match block.ty {
             Type::Never => self.unreachable(),
@@ -206,23 +385,11 @@ impl<'c, 'p> Builder<'c, 'p> {
                 value,
             } => {
                 self.expr(value)?;
-                self.set(*local);
+                self.declare(*local);
             }
             StmtKind::Let { local: None, value } | StmtKind::Expr(value) => self.dropped(value)?,
             StmtKind::Assign { place, op, value } => {
-                if !place.steps.is_empty() {
-                    return self.unreachable();
-                }
-                match op {
-                    None => self.expr(value)?,
-                    Some(op) => {
-                        // The old value waits on the stack.
-                        self.get(place.local);
-                        self.expr(value)?;
-                        self.operator(*op, &place.ty, value, statement.span);
-                    }
-                }
-                self.set(place.local);
+                self.assign(place, *op, value, statement.span)?;
             }
             StmtKind::While {
                 never_ends,
@@ -247,23 +414,23 @@ impl<'c, 'p> Builder<'c, 'p> {
                 inclusive,
                 body,
             } => {
-                let number = self.variable(ValType::I64);
-                let last = self.variable(ValType::I64);
+                let number = self.local(ValType::I64);
+                let last = self.local(ValType::I64);
                 self.expr(start)?;
                 self.add(I::LocalSet(number));
                 self.expr(end)?;
                 self.add(I::LocalSet(last));
                 self.range(*local, number, last, *inclusive, body);
             }
-            StmtKind::For { .. } => return self.unreachable(),
+            StmtKind::For { local, array, body } => self.for_each(*local, array, body)?,
         }
         Flow::Continue(())
     }
 
     /// Runs an expression and throws its value away.
     fn dropped(&mut self, value: &Expr) -> Flow {
-        self.expr(value)?;
-        if value_type(&value.ty).is_some() {
+        self.eval(value, Use::Peek)?;
+        if self.value_type(&value.ty).is_some() {
             self.add(I::Drop);
         }
         Flow::Continue(())
@@ -275,7 +442,7 @@ impl<'c, 'p> Builder<'c, 'p> {
         self.expr(condition)?;
         self.add(I::I32Eqz);
         self.add(I::BrIf(self.distance(exit)));
-        self.block(body)?;
+        self.block(body, Use::Peek)?;
         self.add(I::Br(self.distance(next)));
         Flow::Break(())
     }
@@ -297,15 +464,11 @@ impl<'c, 'p> Builder<'c, 'p> {
             false => I::I64GeS,
         });
         self.add(I::BrIf(self.distance(exit)));
-        if let Some(variable) = local.and_then(|local| self.variables[local.0]) {
-            self.add_all([I::LocalGet(number), I::LocalSet(variable)]);
+        if let Some(local) = local {
+            self.add(I::LocalGet(number));
+            self.declare(local);
         }
-        // `continue` leaves this frame, and so comes to the next number.
-        let next = self.open(I::Block(BlockType::Empty));
-        self.loops.push(Loop { exit, next });
-        let _ = self.block(body);
-        self.loops.pop();
-        self.close();
+        self.round(exit, body);
         if is_inclusive {
             // The last number can be the biggest Int, which has none after it.
             self.add_all([I::LocalGet(number), I::LocalGet(last), I::I64Eq]);
@@ -318,27 +481,62 @@ impl<'c, 'p> Builder<'c, 'p> {
         self.close();
     }
 
+    /// The body of a `for`. `break` goes to the end of the frame `exit`.
+    pub fn round(&mut self, exit: u32, body: &Block) {
+        // `continue` leaves this frame, and so comes to the next round.
+        let next = self.open(I::Block(BlockType::Empty));
+        self.loops.push(Loop { exit, next });
+        let _ = self.block(body, Use::Peek);
+        self.loops.pop();
+        self.close();
+    }
+
     // Expressions.
 
-    /// Leaves the value of an expression on the stack.
+    /// Leaves the value of an expression on the stack, to be kept somewhere.
     pub fn expr(&mut self, expr: &Expr) -> Flow {
-        self.value(expr)?;
+        self.eval(expr, Use::Keep)
+    }
+
+    /// Leaves the value of an expression on the stack.
+    pub fn eval(&mut self, expr: &Expr, how: Use) -> Flow {
+        self.value(expr, how)?;
         match expr.ty {
             Type::Never => self.unreachable(),
             _ => Flow::Continue(()),
         }
     }
 
-    fn value(&mut self, expr: &Expr) -> Flow {
+    /// Works out a value that is only looked at once the expressions in
+    /// `then` have run. If one of them could change it on the way, it is
+    /// kept after all, so that it gets the flag.
+    pub fn eval_before(&mut self, expr: &Expr, then: &[Expr]) -> Flow {
+        let how = match then.iter().all(is_calm) {
+            true => Use::Peek,
+            false => Use::Keep,
+        };
+        self.eval(expr, how)
+    }
+
+    fn value(&mut self, expr: &Expr, how: Use) -> Flow {
         match &expr.kind {
             ExprKind::Int(value) => self.add(I::I64Const(*value)),
             ExprKind::Float(value) => self.add(I::F64Const((*value).into())),
             ExprKind::Bool(value) => self.add(I::I32Const((*value).into())),
             ExprKind::Unit => {}
-            ExprKind::Local(local) => self.get(*local),
+            ExprKind::Local(local) => {
+                self.read(*local);
+                let is_moved = how == Use::Move && self.is_own(*local);
+                if how != Use::Peek && !is_moved {
+                    self.mark(&expr.ty);
+                }
+            }
             ExprKind::Constant(id) => {
                 if let Some(global) = self.context.globals[id.0] {
                     self.add(I::GlobalGet(global));
+                }
+                if how != Use::Peek {
+                    self.mark(&expr.ty);
                 }
             }
             ExprKind::Negate(value) => self.negate(value, expr.span)?,
@@ -346,27 +544,27 @@ impl<'c, 'p> Builder<'c, 'p> {
                 self.expr(value)?;
                 self.add(I::I32Eqz);
             }
-            ExprKind::Binary { op, left, right } => {
-                self.expr(left)?;
-                match op {
-                    BinaryOp::And => {
-                        self.open(I::If(BlockType::Result(ValType::I32)));
-                        let _ = self.expr(right);
-                        self.add_all([I::Else, I::I32Const(0)]);
-                        self.close();
-                    }
-                    BinaryOp::Or => {
-                        self.open(I::If(BlockType::Result(ValType::I32)));
-                        self.add_all([I::I32Const(1), I::Else]);
-                        let _ = self.expr(right);
-                        self.close();
-                    }
-                    _ => {
-                        self.expr(right)?;
-                        self.operator(*op, &left.ty, right, expr.span);
-                    }
+            ExprKind::Binary { op, left, right } => match op {
+                BinaryOp::And => {
+                    self.expr(left)?;
+                    self.open(I::If(BlockType::Result(ValType::I32)));
+                    let _ = self.expr(right);
+                    self.add_all([I::Else, I::I32Const(0)]);
+                    self.close();
                 }
-            }
+                BinaryOp::Or => {
+                    self.expr(left)?;
+                    self.open(I::If(BlockType::Result(ValType::I32)));
+                    self.add_all([I::I32Const(1), I::Else]);
+                    let _ = self.expr(right);
+                    self.close();
+                }
+                _ => {
+                    self.eval_before(left, std::slice::from_ref(right))?;
+                    self.eval(right, Use::Peek)?;
+                    self.operator(*op, &left.ty, right, expr.span);
+                }
+            },
             ExprKind::CallFunction { function, args } => {
                 for arg in args {
                     self.expr(arg)?;
@@ -374,42 +572,27 @@ impl<'c, 'p> Builder<'c, 'p> {
                 self.call(*function);
             }
             ExprKind::CallBuiltIn { function, args } => {
-                for arg in args {
-                    self.expr(arg)?;
-                }
-                self.built_in(*function, &args[0].ty)?;
+                self.built_in(*function, args, expr.span)?;
             }
-            ExprKind::CallMethod {
-                method, receiver, ..
-            } => {
-                self.expr(receiver)?;
-                match method {
-                    Method::IntToFloat => self.add(I::F64ConvertI64S),
-                    Method::FloatSqrt => self.add(I::F64Sqrt),
-                    _ => return self.unreachable(),
-                }
-            }
-            ExprKind::Block(block) => self.block(block)?,
+            ExprKind::Block(block) => self.block(block, how)?,
             ExprKind::If {
                 condition,
                 then,
                 otherwise,
             } => {
                 self.expr(condition)?;
-                self.open(I::If(match value_type(&expr.ty) {
-                    Some(ty) => BlockType::Result(ty),
-                    None => BlockType::Empty,
-                }));
-                let _ = self.block(then);
+                let ty = self.block_type(&expr.ty);
+                self.open(I::If(ty));
+                let _ = self.block(then, how);
                 if let Some(otherwise) = otherwise {
                     self.add(I::Else);
-                    let _ = self.expr(otherwise);
+                    let _ = self.eval(otherwise, how);
                 }
                 self.close();
             }
             ExprKind::Return(value) => {
                 if let Some(value) = value {
-                    self.expr(value)?;
+                    self.eval(value, Use::Move)?;
                 }
                 self.add(I::Return);
                 return Flow::Break(());
@@ -423,23 +606,34 @@ impl<'c, 'p> Builder<'c, 'p> {
                 self.add(I::Br(self.distance(frame)));
                 return Flow::Break(());
             }
-            // `support.rs` stops programs with anything else. Such values can
-            // still have a variable, as in `let text: String = return`, but
-            // code that uses it can never run.
-            _ => return self.unreachable(),
+            _ => return self.other_value(expr, how),
         }
+        Flow::Continue(())
+    }
+
+    /// Calls a function that every program has.
+    fn built_in(
+        &mut self,
+        function: BuiltIn,
+        args: &[Expr],
+        span: nawia_diagnostics::Span,
+    ) -> Flow {
+        if function == BuiltIn::Panic {
+            return self.panic_with(&args[0], span);
+        }
+        for arg in args {
+            self.eval(arg, Use::Peek)?;
+        }
+        self.built_in_call(function, &args[0].ty);
         Flow::Continue(())
     }
 
     /// Calls a function that every program has. Its arguments have the type
     /// `ty` and are on the stack.
-    fn built_in(&mut self, function: BuiltIn, ty: &Type) -> Flow {
+    pub fn built_in_call(&mut self, function: BuiltIn, ty: &Type) {
         let runtime = &self.context.runtime;
         match (function, ty) {
-            (BuiltIn::Print, Type::Int) => self.add(I::Call(runtime.print_int)),
-            (BuiltIn::Print, Type::Float) => self.add(I::Call(runtime.print_float)),
-            (BuiltIn::Print, Type::Bool) => self.add(I::Call(runtime.print_bool)),
-            (BuiltIn::Print, Type::Unit) => self.add(I::Call(runtime.print_unit)),
+            (BuiltIn::Print, _) => self.print(ty),
             // These know about NaN and -0.0, just as Nawia wants it.
             (BuiltIn::Min, Type::Float) => self.add(I::F64Min),
             (BuiltIn::Max, Type::Float) => self.add(I::F64Max),
@@ -453,8 +647,110 @@ impl<'c, 'p> Builder<'c, 'p> {
                 });
                 self.add_all([I::LocalGet(a), I::LocalGet(b), I::I64LtS, I::Select]);
             }
-            _ => return self.unreachable(),
+            _ => {
+                let _ = runtime;
+                self.add(I::Unreachable);
+            }
         }
+    }
+}
+
+/// Whether an expression changes nothing and calls nothing, so that a value
+/// that was looked up before it is still the same after it.
+fn is_calm(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Unit
+        | ExprKind::Local(_)
+        | ExprKind::Constant(_)
+        | ExprKind::Function(_) => true,
+        ExprKind::Negate(value) | ExprKind::Not(value) => is_calm(value),
+        ExprKind::Field { base, .. } => is_calm(base),
+        ExprKind::Binary { left, right, .. } => is_calm(left) && is_calm(right),
+        ExprKind::Index { base, index } => is_calm(base) && is_calm(index),
+        _ => false,
+    }
+}
+
+pub(crate) fn field_get(ty: u32, field: u32) -> I<'static> {
+    I::StructGet {
+        struct_type_index: ty,
+        field_index: field,
+    }
+}
+
+pub(crate) fn field_set(ty: u32, field: u32) -> I<'static> {
+    I::StructSet {
+        struct_type_index: ty,
+        field_index: field,
+    }
+}
+
+// Still to come.
+impl Builder<'_, '_> {
+    fn other_value(&mut self, expr: &Expr, _how: Use) -> Flow {
+        match &expr.kind {
+            ExprKind::CallMethod {
+                method, receiver, ..
+            } => {
+                self.expr(receiver)?;
+                match method {
+                    nawia_types::Method::IntToFloat => self.add(I::F64ConvertI64S),
+                    nawia_types::Method::FloatSqrt => self.add(I::F64Sqrt),
+                    _ => return self.unreachable(),
+                }
+                Flow::Continue(())
+            }
+            // `support.rs` stops programs with anything else. Such values can
+            // still have a variable, as in `let text: String = return`, but
+            // code that uses it can never run.
+            _ => self.unreachable(),
+        }
+    }
+
+    fn assign(
+        &mut self,
+        place: &nawia_types::tree::Place,
+        op: Option<BinaryOp>,
+        value: &Expr,
+        span: nawia_diagnostics::Span,
+    ) -> Flow {
+        if !place.steps.is_empty() {
+            return self.unreachable();
+        }
+        self.before_write(place.local);
+        match op {
+            None => self.expr(value)?,
+            Some(op) => {
+                // The old value waits on the stack.
+                self.read(place.local);
+                self.expr(value)?;
+                self.operator(op, &place.ty, value, span);
+            }
+        }
+        self.write(place.local);
         Flow::Continue(())
+    }
+
+    fn for_each(&mut self, _local: Option<LocalId>, _array: &Expr, _body: &Block) -> Flow {
+        self.unreachable()
+    }
+
+    fn panic_with(&mut self, _message: &Expr, _span: nawia_diagnostics::Span) -> Flow {
+        self.unreachable()
+    }
+
+    fn print(&mut self, ty: &Type) {
+        let runtime = &self.context.runtime;
+        self.add(match ty {
+            Type::Int => I::Call(runtime.print_int),
+            Type::Float => I::Call(runtime.print_float),
+            Type::Bool => I::Call(runtime.print_bool),
+            Type::Unit => I::Call(runtime.print_unit),
+            _ => I::Unreachable,
+        });
     }
 }

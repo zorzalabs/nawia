@@ -7,7 +7,7 @@ use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::tree::{Block, Expr, ExprKind, Function, Program, Stmt, StmtKind};
 use nawia_types::{Method, Type};
 
-use crate::{errors, value_type};
+use crate::errors;
 
 /// Something that is still missing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -196,7 +196,10 @@ impl Finder {
                 args,
             } => {
                 let is_there = matches!(method, Method::IntToFloat | Method::FloatSqrt);
-                if inside.is_none() && value_type(&receiver.ty).is_some() && !is_there {
+                if inside.is_none()
+                    && matches!(receiver.ty, Type::Int | Type::Float | Type::Bool)
+                    && !is_there
+                {
                     let missing = Missing::Method(*method);
                     self.report(missing, expr.span, format!("it is {}", missing.one()));
                 }
