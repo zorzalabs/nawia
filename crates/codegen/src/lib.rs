@@ -3,6 +3,7 @@
 //! The module uses WASI preview 1 for its output and its exit code, so it runs
 //! with `wasmtime program.wasm`. See `docs/DESIGN.md` §6.
 
+mod arrays;
 mod data;
 mod errors;
 mod function;
@@ -12,6 +13,7 @@ mod messages;
 mod module;
 mod operators;
 mod patterns;
+mod places;
 mod runtime;
 mod strings;
 mod support;
@@ -37,20 +39,46 @@ use runtime::Runtime;
 /// Not everything can be compiled yet. If the program uses something that
 /// can't, the result is one message for each kind of thing.
 pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    compile_with(program, file, Options::default())
+}
+
+/// What a module should have on top of the program.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Options {
+    /// Counts the items of arrays and structs that are copied because one
+    /// side of a shared value changes, as the interpreter does. The module
+    /// then has a global called `copied`. Tests use it to find copies that
+    /// nobody needed.
+    pub count_copies: bool,
+}
+
+/// Like [`compile`], with extras.
+pub fn compile_with(
+    program: &Program,
+    file: &SourceFile,
+    options: Options,
+) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let missing = support::missing(program);
     if !missing.is_empty() {
         return Err(missing);
     }
     let runtime = Runtime::load(support::uses(program, Method::StringParseFloat));
+    let mut module = Module::new(&runtime);
+    let copied = options.count_copies.then(|| {
+        let global = module.global(wasm_encoder::ValType::I64);
+        module.export_global("copied", global);
+        global
+    });
     let mut context = Context {
         program,
         messages: Messages::new(file, runtime.free_memory),
-        module: Module::new(&runtime),
+        module,
         layout: Layout::new(program, runtime.types),
         globals: Vec::new(),
         helpers: HashMap::new(),
         literals: Vec::new(),
         literal_globals: HashMap::new(),
+        copied,
         runtime,
     };
     Ok(context.program())
@@ -71,6 +99,8 @@ struct Context<'p> {
     /// and where its bytes are in the memory.
     literals: Vec<(u32, i32, i32)>,
     literal_globals: HashMap<String, u32>,
+    /// The global that counts copied items, if somebody asked for it.
+    copied: Option<u32>,
 }
 
 impl<'p> Context<'p> {

@@ -12,7 +12,6 @@ use crate::errors;
 /// Something that is still missing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Missing {
-    Arrays,
     Functions,
     /// Something else, by its name.
     Other(&'static str),
@@ -24,7 +23,6 @@ impl Missing {
     /// For the title of the message.
     fn name(self) -> String {
         match self {
-            Missing::Arrays => "Arrays".to_string(),
             Missing::Functions => "functions that are used as values".to_string(),
             Missing::Other(name) => name.to_string(),
             Missing::Method(method) => format!("`{}`", method.name()),
@@ -34,7 +32,6 @@ impl Missing {
     /// What one of them is, for the labels.
     fn one(self) -> &'static str {
         match self {
-            Missing::Arrays => "an Array",
             Missing::Functions => "a function as a value",
             Missing::Method(_) | Missing::Other(_) => "used here",
         }
@@ -42,7 +39,6 @@ impl Missing {
 
     fn of_type(ty: &Type) -> Option<Self> {
         Some(match ty {
-            Type::Array(_) => Missing::Arrays,
             Type::Function(..) => Missing::Functions,
             _ => return None,
         })
@@ -131,13 +127,7 @@ impl Finder {
         match &statement.kind {
             StmtKind::Let { value, .. } | StmtKind::Expr(value) => self.expr(value, None),
             // The variable got its value somewhere, and that was reported.
-            StmtKind::Assign { place, value, .. } => {
-                if !place.steps.is_empty() {
-                    let missing = Missing::Other("changing a part of a value");
-                    self.report(missing, place.span, format!("it is {}", missing.one()));
-                }
-                self.expr(value, None);
-            }
+            StmtKind::Assign { value, .. } => self.expr(value, None),
             StmtKind::While {
                 condition, body, ..
             } => {
@@ -207,7 +197,11 @@ impl Finder {
                 self.methods.push(*method);
                 let is_there = matches!(
                     method,
-                    Method::IntToFloat | Method::FloatSqrt | Method::ToString
+                    Method::IntToFloat
+                        | Method::FloatSqrt
+                        | Method::ToString
+                        | Method::ArrayLength
+                        | Method::ArrayIsEmpty
                 );
                 if !is_there {
                     let missing = Missing::Method(*method);

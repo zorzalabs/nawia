@@ -3,12 +3,12 @@
 use std::ops::ControlFlow;
 use std::sync::LazyLock;
 
-use nawia_codegen::compile;
+use nawia_codegen::{Options, compile, compile_with};
 use nawia_diagnostics::{Color, SourceFile, render};
 use nawia_interp::{Ending, Host, STACK_PER_LEVEL, run};
 use nawia_syntax::parse;
+use nawia_types::check;
 use nawia_types::tree::Program;
-use nawia_types::{Options, check};
 use wasmtime::{Caller, Config, Engine, Extern, Linker, Module, OptLevel, Store};
 
 /// What can be seen of a program from outside.
@@ -27,9 +27,22 @@ pub fn both(source: &str) -> Seen {
         panic!("{}", messages.collect::<Vec<_>>().join("\n"))
     });
     let compiled = run_module(&module, Closed::Never);
-    let interpreted = interpret(&file);
+    let (interpreted, _) = interpret(&file);
     assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
     compiled
+}
+
+/// How many items a program copied because one side of a shared value
+/// changed: as WebAssembly, and in the interpreter. The output has to be the
+/// same.
+pub fn copied(source: &str) -> (u64, u64) {
+    let file = SourceFile::new("test.nwa", source);
+    let options = Options { count_copies: true };
+    let module = compile_with(&checked(&file), &file, options).expect("it can be compiled");
+    let (compiled, count) = run_counting(&module, Closed::Never);
+    let (interpreted, interpreted_count) = interpret(&file);
+    assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
+    (count.expect("the module counts"), interpreted_count)
 }
 
 /// The output of a program that comes to its end in both ways.
@@ -47,7 +60,11 @@ pub fn panic_message(source: &str) -> String {
 }
 
 pub fn checked(file: &SourceFile) -> Program {
-    let checked = check(file.text(), &parse(file.text()), Options::default());
+    let checked = check(
+        file.text(),
+        &parse(file.text()),
+        nawia_types::Options::default(),
+    );
     checked.program.unwrap_or_else(|| {
         let messages = checked.diagnostics.iter();
         let messages: Vec<_> = messages.map(|d| render(file, d, Color::Off)).collect();
@@ -72,23 +89,25 @@ impl Host for Recorder {
     }
 }
 
-/// Does the same as `nawia run`.
-fn interpret(file: &SourceFile) -> Seen {
+/// Does the same as `nawia run`. Also says how many items were copied.
+fn interpret(file: &SourceFile) -> (Seen, u64) {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().stack_size(STACK);
         let thread = thread.spawn_scoped(scope, || {
             let mut host = Recorder(String::new());
-            let (errors, code) = match run(checked(file), &mut host).ending {
+            let finished = run(checked(file), &mut host);
+            let (errors, code) = match finished.ending {
                 Ending::Done => (String::new(), 0),
                 Ending::Failed(error) => (format!("error: {error}\n"), 1),
                 Ending::Panic(panic) => (render(file, &panic, Color::Off), 101),
                 Ending::Closed => unreachable!("this host takes everything"),
             };
-            Seen {
+            let seen = Seen {
                 output: host.0,
                 errors,
                 code,
-            }
+            };
+            (seen, finished.copied)
         });
         let seen = thread.expect("a thread").join();
         seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
@@ -128,6 +147,11 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 
 /// Runs a module with the two functions of WASI that it needs.
 pub fn run_module(module: &[u8], closed: Closed) -> Seen {
+    run_counting(module, closed).0
+}
+
+/// Also reads the counter of copied items, if the module has one.
+pub fn run_counting(module: &[u8], closed: Closed) -> (Seen, Option<u64>) {
     wasmparser::validate(module).expect("the module should be valid");
     let module = Module::new(&ENGINE, module).expect("the module should load");
     let mut linker = Linker::new(&ENGINE);
@@ -163,7 +187,9 @@ pub fn run_module(module: &[u8], closed: Closed) -> Seen {
     {
         panic!("the engine stopped the program: {error:?}");
     }
-    store.into_data().seen
+    let copied = instance.get_global(&mut store, "copied");
+    let copied = copied.and_then(|global| global.get(&mut store).i64());
+    (store.into_data().seen, copied.map(|count| count as u64))
 }
 
 fn fd_write(mut caller: Caller<World>, file: i32, pieces: i32, count: i32, written: i32) -> i32 {

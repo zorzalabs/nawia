@@ -28,6 +28,15 @@ pub(crate) enum Helper {
     // Values as text, in `text.rs`.
     Write(Type),
     Text(Type),
+    // Arrays, in `arrays.rs`. The type is that of the array.
+    Position,
+    Item(Type),
+    Push(Type),
+    Pop(Type),
+    Insert(Type),
+    Remove(Type),
+    /// An array or a struct that nobody else holds.
+    Unique(Type),
 }
 
 /// What is known of a helper before its code is there.
@@ -63,6 +72,13 @@ impl Builder<'_, '_> {
     fn shape(&mut self, helper: &Helper) -> Shape {
         match helper {
             Helper::Write(_) | Helper::Text(_) => self.text_shape(helper),
+            Helper::Position
+            | Helper::Item(_)
+            | Helper::Push(_)
+            | Helper::Pop(_)
+            | Helper::Insert(_)
+            | Helper::Remove(_) => self.array_shape(helper),
+            Helper::Unique(ty) => self.unique_shape(ty),
             _ => self.string_shape(helper),
         }
     }
@@ -71,6 +87,13 @@ impl Builder<'_, '_> {
     fn body(&mut self, helper: &Helper) {
         match helper {
             Helper::Write(_) | Helper::Text(_) => self.text_body(helper),
+            Helper::Position
+            | Helper::Item(_)
+            | Helper::Push(_)
+            | Helper::Pop(_)
+            | Helper::Insert(_)
+            | Helper::Remove(_) => self.array_body(helper),
+            Helper::Unique(ty) => self.unique_body(ty),
             _ => self.string_body(helper),
         }
     }

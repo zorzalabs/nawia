@@ -98,7 +98,7 @@ impl Builder<'_, '_> {
             Type::Function(..) => self.write_known("<function>"),
             Type::Struct(id) => self.write_struct(*id),
             Type::Enum(_) | Type::Option(_) | Type::Result(..) => self.write_variants(ty),
-            Type::Array(_) => self.add(I::Unreachable),
+            Type::Array(_) => self.write_array(ty),
         }
     }
 

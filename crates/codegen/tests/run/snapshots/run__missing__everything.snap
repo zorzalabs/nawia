@@ -16,20 +16,6 @@ error[E0501]: `abs` can't be compiled to WebAssembly yet
 
   help: write a function that does the same, until it is there
 
-error[E0501]: Arrays can't be compiled to WebAssembly yet
-
-  test.nwa:23:17
-
-  23 |   let numbers = [1, 2, 3]
-     |                 ^^^^^^^^^ this is an Array
-  24 |   let double = fn(n: Int) { n * 2 }
-  25 |   for n in numbers.map(double) { print(n) }
-     |            ------------------- this is an Array
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: use `nawia run`, which runs the program without compiling it
-
 error[E0501]: functions that are used as values can't be compiled to WebAssembly yet
 
   test.nwa:24:16
@@ -69,17 +55,6 @@ error[E0501]: `unwrap_or` can't be compiled to WebAssembly yet
 
   27 |   print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
      |                                ^^^^^^^^^^^^^^^^^^^^^ it is used here
-
-  Nothing is wrong with the program. This part of Nawia is still missing.
-
-  help: write a function that does the same, until it is there
-
-error[E0501]: `length` can't be compiled to WebAssembly yet
-
-  test.nwa:28:11
-
-  28 |   print("{numbers.length()} numbers, {-5.abs()}")
-     |           ^^^^^^^^^^^^^^^^ it is used here
 
   Nothing is wrong with the program. This part of Nawia is still missing.
 

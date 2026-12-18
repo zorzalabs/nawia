@@ -216,7 +216,9 @@ fn build_writes_a_module() {
 
 #[test]
 fn build_says_what_is_missing() {
-    let path = file("build_missing", b"fn main() { print(\"hi\") }\n");
+    let path = file("build_missing", b"fn main() { print((-5).abs()) }\n");
+    // An older run of this test may have left one.
+    let _ = std::fs::remove_file(path.replace(".nwa", ".wasm"));
     let out = nawia(&["build", &path]);
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0501]"));

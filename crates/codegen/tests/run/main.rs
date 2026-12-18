@@ -8,7 +8,10 @@ macro_rules! body {
     };
 }
 
+mod aliasing;
+mod arrays;
 mod control;
+mod copies;
 mod data;
 mod engine;
 mod missing;

@@ -702,6 +702,31 @@ impl Builder<'_, '_> {
             ExprKind::Variant { index, values } => self.variant(*index, values, &expr.ty),
             ExprKind::Field { base, index } => self.field(base, *index, &expr.ty, how),
             ExprKind::Match { subject, arms } => self.match_expr(subject, arms, &expr.ty, how),
+            ExprKind::Array(items) => self.array_literal(items, &expr.ty),
+            ExprKind::Index { base, index } => self.index(base, index, expr, how),
+            ExprKind::ChangeInPlace {
+                method,
+                place,
+                args,
+            } => self.change_in_place(*method, place, args, expr.span),
+            ExprKind::CallMethod {
+                method: nawia_types::Method::ArrayLength,
+                receiver,
+                ..
+            } => {
+                self.array_length(receiver)?;
+                self.add(I::I64ExtendI32U);
+                Flow::Continue(())
+            }
+            ExprKind::CallMethod {
+                method: nawia_types::Method::ArrayIsEmpty,
+                receiver,
+                ..
+            } => {
+                self.array_length(receiver)?;
+                self.add(I::I32Eqz);
+                Flow::Continue(())
+            }
             ExprKind::CallMethod {
                 method, receiver, ..
             } => {
@@ -719,33 +744,5 @@ impl Builder<'_, '_> {
             // code that uses it can never run.
             _ => self.unreachable(),
         }
-    }
-
-    fn assign(
-        &mut self,
-        place: &nawia_types::tree::Place,
-        op: Option<BinaryOp>,
-        value: &Expr,
-        span: nawia_diagnostics::Span,
-    ) -> Flow {
-        if !place.steps.is_empty() {
-            return self.unreachable();
-        }
-        self.before_write(place.local);
-        match op {
-            None => self.expr(value)?,
-            Some(op) => {
-                // The old value waits on the stack.
-                self.read(place.local);
-                self.expr(value)?;
-                self.operator(op, &place.ty, value, span);
-            }
-        }
-        self.write(place.local);
-        Flow::Continue(())
-    }
-
-    fn for_each(&mut self, _local: Option<LocalId>, _array: &Expr, _body: &Block) -> Flow {
-        self.unreachable()
     }
 }

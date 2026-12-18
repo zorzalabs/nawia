@@ -1,17 +1,14 @@
 ---
 source: crates/codegen/tests/run/missing.rs
-expression: "messages(\"fn sum(numbers: Array<Int>) -> Int {\\n  numbers[0] + numbers[1]\\n}\\n\\n\\\n         fn main() {\\n  print(sum([1, 2]))\\n}\\n\")"
+expression: "messages(\"fn distance(a: Int, b: Int) -> Int {\\n  (a - b).abs()\\n}\\n\\n\\\n         fn main() {\\n  print(distance(1, 5))\\n}\\n\")"
 ---
-error[E0501]: Arrays can't be compiled to WebAssembly yet
+error[E0501]: `abs` can't be compiled to WebAssembly yet
 
-  test.nwa:1:8
+  test.nwa:2:3
 
-  1 | fn sum(numbers: Array<Int>) -> Int {
-    |        ^^^^^^^ this is an Array
-  ...
-  6 |   print(sum([1, 2]))
-    |             ------ this is an Array
+  2 |   (a - b).abs()
+    |   ^^^^^^^^^^^^^ it is used here
 
   Nothing is wrong with the program. This part of Nawia is still missing.
 
-  help: use `nawia run`, which runs the program without compiling it
+  help: write a function that does the same, until it is there

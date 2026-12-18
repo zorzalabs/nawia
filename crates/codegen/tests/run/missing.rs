@@ -18,8 +18,8 @@ fn messages(source: &str) -> String {
 #[test]
 fn one_kind() {
     assert_snapshot!(messages(
-        "fn sum(numbers: Array<Int>) -> Int {\n  numbers[0] + numbers[1]\n}\n\n\
-         fn main() {\n  print(sum([1, 2]))\n}\n"
+        "fn distance(a: Int, b: Int) -> Int {\n  (a - b).abs()\n}\n\n\
+         fn main() {\n  print(distance(1, 5))\n}\n"
     ));
 }
 
