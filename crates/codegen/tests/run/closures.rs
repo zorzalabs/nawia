@@ -196,3 +196,28 @@ fn panic_as_a_value() {
     ));
     assert!(message.contains("panic: chosen\n"), "{message}");
 }
+
+/// A closure holds a value, and the function around it gives the same value
+/// back as its result. From then on two places have it.
+#[test]
+fn a_value_that_a_closure_holds_and_its_function_returns() {
+    let source = "
+fn main() {
+  var stash: Array<fn() -> Array<Int>> = []
+  let maker = fn() -> Array<Int> {
+    let made = [1]
+    stash.push(fn() { made })
+    made
+  }
+  var mine = maker()
+  mine.push(2)
+  print(mine)
+  print(stash[0]())
+  var again = stash[0]()
+  again.push(3)
+  print(again)
+  print(stash[0]())
+}
+";
+    assert_eq!(output(source), "[1, 2]\n[1]\n[1, 3]\n[1]\n");
+}
