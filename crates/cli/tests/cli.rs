@@ -237,6 +237,24 @@ fn run_as_webassembly_names_a_function_of_the_program() {
     );
 }
 
+/// The calls can end inside a closure too. The message shows its `fn`.
+#[test]
+fn run_as_webassembly_names_a_closure() {
+    let source = b"fn main() {\n  var down = fn(n: Int) -> Int { n }\n  \
+                   let again = fn(n: Int) -> Int {\n    down(n + 1) + 1\n  }\n  \
+                   down = again\n  print(down(0))\n}\n";
+    let path = file("wasm_deep_closure", source);
+    let out = nawia(&["run", "--wasm", &path]);
+    assert_eq!(out.status.code(), Some(101));
+    let err = String::from_utf8_lossy(&out.stderr);
+    let wanted = format!(
+        "panic: calls are nested too deeply\n\n  {path}:3:15\n\n\
+         \x20 3 |   let again = fn(n: Int) -> Int {{\n\
+         \x20   |               ^^ the program was in this function\n\n"
+    );
+    assert!(err.starts_with(&wanted), "{err}");
+}
+
 #[test]
 fn run_as_webassembly_says_what_is_missing() {
     let path = file("wasm_missing", b"fn main() { print((-5).abs()) }\n");
