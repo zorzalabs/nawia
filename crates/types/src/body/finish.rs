@@ -64,7 +64,7 @@ impl Body<'_> {
             Origin::Value => errors::unknown_value(span),
             Origin::ErrorOfOk => errors::unknown_error(span),
             Origin::ValueOfErr => errors::unknown_ok(span),
-            Origin::Other => errors::unknown_other(span),
+            Origin::Other | Origin::Nothing => errors::unknown_other(span),
         });
     }
 

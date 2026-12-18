@@ -339,6 +339,17 @@ impl Body<'_> {
 
     /// `print` and the like as a value.
     pub(super) fn built_in_value(&mut self, function: BuiltIn, span: Span) -> Expr {
+        if function == BuiltIn::Panic {
+            // It gives nothing back, so it fits where a function with any
+            // result is wanted. Each use has to settle on one result type,
+            // because a backend stores functions by their exact types.
+            let result = self.unknowns.fresh(Origin::Nothing, span);
+            return Expr {
+                kind: ExprKind::BuiltIn(function),
+                ty: Type::Function(vec![Type::String], Box::new(result)),
+                span,
+            };
+        }
         let any = self.unknowns.fresh(Origin::Other, span);
         let (params, result) = function.types(any.clone());
         let value = Expr {
@@ -346,10 +357,6 @@ impl Body<'_> {
             ty: Type::Function(params, Box::new(result)),
             span,
         };
-        if function == BuiltIn::Panic {
-            // Nothing can be chosen here, and nobody should ask for it.
-            return value;
-        }
         self.needs(function.needs(), &any, &value, span);
         value
     }

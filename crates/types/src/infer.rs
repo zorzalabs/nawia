@@ -31,6 +31,9 @@ pub(crate) enum Origin {
     ErrorOfOk,
     /// The value type of an `Err`.
     ValueOfErr,
+    /// The result of `panic` as a value. It can stand for a function with any
+    /// result. If nothing decides which one, it is `Never`, and nobody is asked.
+    Nothing,
     /// Something else.
     Other,
 }
@@ -112,6 +115,7 @@ impl Unknowns {
                     params.iter().map(|param| Some(*part(param)?)).collect();
                 Type::Function(params?, part(&result)?)
             }
+            Type::Unknown(id) if self.list[id.0].origin == Origin::Nothing => Type::Never,
             other => other,
         })
     }

@@ -114,6 +114,38 @@ fn the_tree_is_complete() {
     assert!(matches!(args[0].kind, ExprKind::CallFunction { .. }));
 }
 
+/// `panic` as a value is a function with the result that its use asks for.
+/// A backend can't put a function into a place for functions of another type.
+#[test]
+fn panic_as_a_value_takes_the_type_that_is_wanted() {
+    let program = program(
+        "fn apply(f: fn(String), text: String) { f(text) }
+fn number(f: fn(String) -> Int) -> Int { f(\"a\") }
+fn f(alone: Bool) -> Int {
+  let stop = panic
+  let other = panic
+  apply(other, \"b\")
+  let chosen = if alone { panic } else { fn(text: String) { text.length() } }
+  if alone { stop(\"c\") }
+  number(panic) + chosen(\"d\")
+}
+",
+    );
+    let types: Vec<String> = (program.functions[2].locals.iter())
+        .map(|local| format!("{}: {:?}", local.name, local.ty))
+        .collect();
+    assert_eq!(
+        types,
+        [
+            "alone: Bool",
+            "stop: Function([String], Never)",
+            "other: Function([String], Unit)",
+            "text: String",
+            "chosen: Function([String], Int)",
+        ]
+    );
+}
+
 #[test]
 fn captured_variables_are_marked() {
     let program = program(
