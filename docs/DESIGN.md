@@ -232,7 +232,7 @@ Both backends must print `0.1 + 0.2` as `0.30000000000000004`. Shortest float pr
 
 The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. Sections of a module are lists, so adding to one means a new length and more bytes at the end.
 
-The runtime has the printing of numbers, the checks for `Int` multiplication and division, `%` on `Float`s, panics, and the calls to WASI. It is 26 KB, two thirds of it for printing floats, and every program carries all of it. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
+The runtime has the printing and reading of numbers, the checks for `Int` multiplication and division, `%` on `Float`s, panics, and the calls to WASI. It is 31 KB, more than half of it for printing floats, and every program carries all of it. Reading a `Float` from text needs 20 KB more, so there is a second build of the runtime with it, and only programs that call `parse_float` get that one. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
 
 `Int` addition and subtraction are checked right in the code of the program, because they are in every loop. The check looks only at the signs of the numbers and of the result.
 
