@@ -235,6 +235,28 @@ impl Builder<'_, '_> {
             Helper::WriteFloat => ("add the text of a Float", vec![text, ValType::F64], None),
             Helper::WriteQuoted => ("add a String in quotes", vec![text, string], None),
             Helper::PrintString => ("print", vec![string], None),
+            Helper::StringLength => ("String.length", vec![string], Some(int)),
+            Helper::Offset => ("where a character starts", vec![string, int], Some(int)),
+            Helper::StringSlice => {
+                let long = ValType::I64;
+                ("String.slice", vec![string, long, long, int], Some(string))
+            }
+            Helper::MatchesAt => ("String at a place", vec![string, string, int], Some(int)),
+            Helper::Contains => ("String.contains", vec![string, string], Some(int)),
+            Helper::EndsWith => ("String.ends_with", vec![string, string], Some(int)),
+            Helper::Chars => {
+                let chars = Type::Array(Box::new(Type::String));
+                ("String.chars", vec![string], self.value_type(&chars))
+            }
+            Helper::ParseInt => {
+                let option = Type::Option(Box::new(Type::Int));
+                ("String.parse_int", vec![string], self.value_type(&option))
+            }
+            Helper::ParseFloat => {
+                let option = Type::Option(Box::new(Type::Float));
+                ("String.parse_float", vec![string], self.value_type(&option))
+            }
+            Helper::CodePoint => ("String.code_point", vec![string, int], Some(ValType::I64)),
             _ => unreachable!("{helper:?} has nothing to do with Strings"),
         };
         Shape::new(name, params, result)
@@ -485,7 +507,7 @@ impl Builder<'_, '_> {
                 self.add_all([I::LocalGet(length), I::I32Const(1), I::I32Add]);
                 self.add(I::Call(self.context.runtime.write_text));
             }
-            _ => unreachable!("{helper:?} has nothing to do with Strings"),
+            _ => self.string_method_body(helper),
         }
     }
 

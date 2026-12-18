@@ -136,3 +136,88 @@ fn panics_with_text_of_the_program() {
         assert!(first.starts_with("panic:") && second.starts_with("panic: 5:"));
     }
 }
+
+/// The methods count characters, and a character can take up to four bytes.
+#[test]
+fn methods() {
+    let source = r#"
+fn main() {
+  let plain = "hello"
+  let mixed = "zażółć 💀 gęślą"
+  let empty = ""
+  print([plain.length(), mixed.length(), empty.length(), "💀".length()])
+  print([plain.is_empty(), empty.is_empty()])
+  print(plain.chars())
+  print(mixed.chars())
+  print(empty.chars())
+  print(mixed.chars().length())
+  print([plain.slice(1, 3), plain.slice(0, 5), plain.slice(5, 5), plain.slice(0, 0), empty.slice(0, 0)])
+  print([mixed.slice(0, 6), mixed.slice(7, 8), mixed.slice(9, 14), mixed.slice(2, 4)])
+  print([plain.contains("ell"), plain.contains(""), plain.contains("hello"), plain.contains("hello!"), plain.contains("lo"), plain.contains("x"), empty.contains(""), empty.contains("a")])
+  print([mixed.contains("💀"), mixed.contains("żółć"), mixed.contains("zolc")])
+  print([plain.starts_with("he"), plain.starts_with(""), plain.starts_with("hello"), plain.starts_with("hello!"), plain.starts_with("el")])
+  print([plain.ends_with("lo"), plain.ends_with(""), plain.ends_with("hello"), plain.ends_with("!hello"), plain.ends_with("ll"), mixed.ends_with("ślą")])
+  print(["12".parse_int(), "-7".parse_int(), "+7".parse_int(), "".parse_int(), " 1".parse_int(), "1.5".parse_int(), "9223372036854775807".parse_int(), "9223372036854775808".parse_int(), "-9223372036854775808".parse_int(), "12a".parse_int(), "0x10".parse_int(), "1_000".parse_int(), "007".parse_int(), "-".parse_int()])
+  print(["1.5".parse_float(), "-1.5e3".parse_float(), "7".parse_float(), "".parse_float(), ".5".parse_float(), "1.".parse_float(), "inf".parse_float(), "NaN".parse_float(), "1e999".parse_float(), " 1".parse_float(), "1.2.3".parse_float(), "0.1".parse_float(), "1e-320".parse_float(), "+2.5E2".parse_float()])
+  print(["a".code_point(), "ż".code_point(), "€".code_point(), "💀".code_point(), "\u{10ffff}".code_point(), "\0".code_point(), "abc".code_point(), "\u{7f}".code_point(), "\u{80}".code_point(), "\u{7ff}".code_point(), "\u{800}".code_point(), "\u{ffff}".code_point(), "\u{10000}".code_point()])
+  var long = "ab"
+  for _ in 0..12 { long = long + long }
+  print([long.length(), long.slice(8000, 8192).length(), long.chars().length()])
+  print(long.contains("ba" + "ab") && !long.contains("aa"))
+  print((long + "7").slice(8190, 8193).parse_int())
+}
+"#;
+    let wanted = "\
+[5, 14, 0, 1]
+[false, true]
+[\"h\", \"e\", \"l\", \"l\", \"o\"]
+[\"z\", \"a\", \"ż\", \"ó\", \"ł\", \"ć\", \" \", \"💀\", \" \", \"g\", \"ę\", \"ś\", \"l\", \"ą\"]
+[]
+14
+[\"el\", \"hello\", \"\", \"\", \"\"]
+[\"zażółć\", \"💀\", \"gęślą\", \"żó\"]
+[true, true, true, false, true, false, true, false]
+[true, true, false]
+[true, true, true, false, false]
+[true, true, true, false, false, true]
+[Some(12), Some(-7), Some(7), None, None, None, Some(9223372036854775807), None, Some(-9223372036854775808), None, None, None, Some(7), None]
+[Some(1.5), Some(-1500.0), Some(7.0), None, None, None, None, None, None, None, None, Some(0.1), Some(1e-320), Some(250.0)]
+[97, 380, 8364, 128128, 1114111, 0, 97, 127, 128, 2047, 2048, 65535, 65536]
+[8192, 192, 8192]
+false
+None
+";
+    assert_eq!(output(source), wanted);
+}
+
+#[test]
+fn methods_that_stop_the_program() {
+    for (code, title, label) in [
+        (
+            "\"zażółć\".slice(2, 7)",
+            "there is no slice from 2 to 7",
+            "the String has 6 characters",
+        ),
+        (
+            "\"a\".slice(1, 0)",
+            "there is no slice from 1 to 0",
+            "the String has 1 character\n",
+        ),
+        (
+            "\"\".slice(-1, 0)",
+            "there is no slice from -1 to 0",
+            "the String is empty",
+        ),
+        (
+            "\"a\".code_point() + \"\".code_point()",
+            "an empty String has no code point",
+            "the String is empty",
+        ),
+    ] {
+        let message = panic_message(body!(format!("  print({code})")));
+        assert!(
+            message.contains(title) && message.contains(label),
+            "{message}"
+        );
+    }
+}

@@ -757,6 +757,13 @@ impl Builder<'_, '_> {
                 self.option_method(*method, receiver, args, &expr.ty, expr.span)
             }
             ExprKind::CallMethod {
+                method,
+                receiver,
+                args,
+            } if receiver.ty == Type::String && *method != nawia_types::Method::ToString => {
+                self.string_method(*method, receiver, args, expr.span)
+            }
+            ExprKind::CallMethod {
                 method, receiver, ..
             } => {
                 self.eval(receiver, Use::Peek)?;

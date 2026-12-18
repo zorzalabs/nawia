@@ -17,6 +17,16 @@ fn is_there(method: Method) -> bool {
         Method::ToString
             | Method::IntToFloat
             | Method::FloatSqrt
+            | Method::StringLength
+            | Method::StringIsEmpty
+            | Method::StringChars
+            | Method::StringSlice
+            | Method::StringContains
+            | Method::StringStartsWith
+            | Method::StringEndsWith
+            | Method::StringParseInt
+            | Method::StringParseFloat
+            | Method::StringCodePoint
             | Method::ArrayLength
             | Method::ArrayIsEmpty
             | Method::ArrayPush

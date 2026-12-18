@@ -26,6 +26,17 @@ pub(crate) enum Helper {
     WriteFloat,
     WriteQuoted,
     PrintString,
+    // The methods of String, in `string_methods.rs`.
+    StringLength,
+    Offset,
+    StringSlice,
+    MatchesAt,
+    Contains,
+    EndsWith,
+    Chars,
+    ParseInt,
+    ParseFloat,
+    CodePoint,
     // Values as text, in `text.rs`.
     Write(Type),
     Text(Type),

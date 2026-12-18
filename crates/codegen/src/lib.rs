@@ -18,6 +18,7 @@ mod options;
 mod patterns;
 mod places;
 mod runtime;
+mod string_methods;
 mod strings;
 mod support;
 mod text;
