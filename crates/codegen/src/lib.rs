@@ -3,6 +3,7 @@
 //! The module uses WASI preview 1 for its output and its exit code, so it runs
 //! with `wasmtime program.wasm`. See `docs/DESIGN.md` §6.
 
+mod array_methods;
 mod arrays;
 mod closures;
 mod data;

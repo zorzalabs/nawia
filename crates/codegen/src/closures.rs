@@ -135,23 +135,24 @@ impl Builder<'_, '_> {
         for arg in args {
             self.expr(arg)?;
         }
-        self.call_held(held, &callee.ty, span);
+        self.set_site(&callee.ty, span);
+        self.call_held(held, &callee.ty);
         self.free(object, held);
         Flow::Continue(())
     }
 
     /// Calls the function value in the variable `held`. The object itself and
-    /// the arguments are on the stack. `span` is the code that a panic of
-    /// `panic` as a value points at.
-    pub fn call_held(&mut self, held: u32, ty: &Type, span: Span) {
+    /// the arguments are on the stack. If the value can be `panic`,
+    /// [`set_site`](Self::set_site) has to come first.
+    pub fn call_held(&mut self, held: u32, ty: &Type) {
         let info = self.context.layout.function(ty);
-        self.set_site(ty, span);
         self.add_all([I::LocalGet(held), field_get(info.ty, CODE)]);
         self.add(I::CallRef(info.code));
     }
 
     /// Says where the next call of a function value of the type `ty` is, if
-    /// that value can be `panic`.
+    /// that value can be `panic`. `span` is the code that the message of the
+    /// panic points at.
     pub fn set_site(&mut self, ty: &Type, span: Span) {
         if !can_be_panic(ty) {
             return;

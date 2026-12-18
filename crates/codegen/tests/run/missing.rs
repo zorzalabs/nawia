@@ -29,29 +29,22 @@ fn everything() {
     assert_snapshot!(messages(include_str!("missing.nwa")));
 }
 
-/// Each example either does the same in both ways, or gives these errors.
+/// Every example does the same in both ways.
 #[test]
 fn the_examples() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
-    let mut works = Vec::new();
+    let mut found = 0;
     for file in std::fs::read_dir(folder).expect("the folder should be there") {
         let path = file.expect("a file").path();
         if path.extension().is_none_or(|extension| extension != "nwa") {
             continue;
         }
         let source = std::fs::read_to_string(&path).expect("text");
-        let file = SourceFile::new("test.nwa", source.as_str());
-        match compile(&checked(&file), &file) {
-            Ok(_) => {
-                let wanted = std::fs::read_to_string(path.with_extension("out"));
-                assert_eq!(output(&source), wanted.expect("the output"));
-                works.push(path.file_stem().expect("a name").to_owned());
-            }
-            Err(missing) => assert!(missing.iter().all(|error| error.code == "E0501")),
-        }
+        let wanted = std::fs::read_to_string(path.with_extension("out"));
+        assert_eq!(output(&source), wanted.expect("the output"), "{path:?}");
+        found += 1;
     }
-    works.sort();
-    assert_eq!(works, ["fizzbuzz", "primes"]);
+    assert!(found >= 6, "only {found} examples");
 }
 
 #[test]

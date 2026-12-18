@@ -760,6 +760,15 @@ impl Builder<'_, '_> {
                 method,
                 receiver,
                 args,
+            } if matches!(receiver.ty, Type::Array(_))
+                && *method != nawia_types::Method::ToString =>
+            {
+                self.array_method(*method, receiver, args, expr)
+            }
+            ExprKind::CallMethod {
+                method,
+                receiver,
+                args,
             } if receiver.ty == Type::String && *method != nawia_types::Method::ToString => {
                 self.string_method(*method, receiver, args, expr.span)
             }

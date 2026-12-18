@@ -1,29 +1,19 @@
 struct Point { x: Int, y: Int }
 
-enum Shape { Dot, Line(Point, Point) }
-
-let origin = Point { x: 0, y: 0 }
-
-fn length(shape: Shape) -> Int {
-  match shape {
-    Dot => 0,
-    Line(a, b) => (b.x - a.x).abs(),
-  }
+fn distance(a: Point, b: Point) -> Int {
+  (b.x - a.x).abs() + (b.y - a.y).abs()
 }
 
-fn half(n: Int) -> Option<Int> {
-  if n % 2 == 0 { Some(n / 2) } else { None }
-}
-
-fn check(n: Int) -> Result<Int, String> {
-  if n < 0 { Err("too small") } else { Ok(n) }
+fn shout(words: Array<String>) -> String {
+  words.map(fn(word) { word.to_upper() }).join(" ")
 }
 
 fn main() {
-  let numbers = [1, 2, 3]
-  let double = fn(n: Int) { n * 2 }
-  for n in numbers.map(double) { print(n) }
-  print(Line(origin, Point { x: 3, y: 4 }).length())
-  print(half(4).unwrap_or(0) + check(5).unwrap_or(0))
-  print("{numbers.length()} numbers, {-5.abs()}")
+  let origin = Point { x: 0, y: 0 }
+  print(distance(origin, Point { x: 3, y: -4 }))
+  print(shout("where your bugs go to die".split(" ")))
+  var numbers = [3, 1, 2]
+  numbers[numbers.index_of(1).unwrap_or(0)] = 2.pow(5)
+  print(numbers.sorted().reversed())
+  print("{2.5.floor()} {-5.abs()} {"a".repeat(3)}")
 }

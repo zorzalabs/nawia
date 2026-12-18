@@ -126,7 +126,8 @@ impl Builder<'_, '_> {
             let info = code.context.layout.variants(of);
             code.add_all([I::LocalGet(function), I::LocalGet(held)]);
             code.payload(&info.variants[variant], 0);
-            code.call_held(function, function_ty, span);
+            code.set_site(function_ty, span);
+            code.call_held(function, function_ty);
         };
         match method {
             Method::OptionUnwrapOr | Method::ResultUnwrapOr => {

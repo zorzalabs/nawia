@@ -4,24 +4,101 @@ expression: "messages(include_str!(\"missing.nwa\"))"
 ---
 error[E0501]: `abs` can't be compiled to WebAssembly yet
 
-  test.nwa:10:19
+  test.nwa:4:3
 
-  10 |     Line(a, b) => (b.x - a.x).abs(),
-     |                   ^^^^^^^^^^^^^^^^^ it is used here
+   4 |   (b.x - a.x).abs() + (b.y - a.y).abs()
+     |   ^^^^^^^^^^^^^^^^^   ----------------- it is used here
   ...
-  28 |   print("{numbers.length()} numbers, {-5.abs()}")
-     |                                        ------- it is used here
+  18 |   print("{2.5.floor()} {-5.abs()} {"a".repeat(3)}")
+     |                          ------- it is used here
 
   Nothing is wrong with the program. This part of Nawia is still missing.
 
   help: write a function that does the same, until it is there
 
-error[E0501]: `map` can't be compiled to WebAssembly yet
+error[E0501]: `to_upper` can't be compiled to WebAssembly yet
 
-  test.nwa:25:12
+  test.nwa:8:24
 
-  25 |   for n in numbers.map(double) { print(n) }
-     |            ^^^^^^^^^^^^^^^^^^^ it is used here
+  8 |   words.map(fn(word) { word.to_upper() }).join(" ")
+    |                        ^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `split` can't be compiled to WebAssembly yet
+
+  test.nwa:14:15
+
+  14 |   print(shout("where your bugs go to die".split(" ")))
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `index_of` can't be compiled to WebAssembly yet
+
+  test.nwa:16:11
+
+  16 |   numbers[numbers.index_of(1).unwrap_or(0)] = 2.pow(5)
+     |           ^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `pow` can't be compiled to WebAssembly yet
+
+  test.nwa:16:47
+
+  16 |   numbers[numbers.index_of(1).unwrap_or(0)] = 2.pow(5)
+     |                                               ^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `reversed` can't be compiled to WebAssembly yet
+
+  test.nwa:17:9
+
+  17 |   print(numbers.sorted().reversed())
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `sorted` can't be compiled to WebAssembly yet
+
+  test.nwa:17:9
+
+  17 |   print(numbers.sorted().reversed())
+     |         ^^^^^^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `floor` can't be compiled to WebAssembly yet
+
+  test.nwa:18:11
+
+  18 |   print("{2.5.floor()} {-5.abs()} {"a".repeat(3)}")
+     |           ^^^^^^^^^^^ it is used here
+
+  Nothing is wrong with the program. This part of Nawia is still missing.
+
+  help: write a function that does the same, until it is there
+
+error[E0501]: `repeat` can't be compiled to WebAssembly yet
+
+  test.nwa:18:36
+
+  18 |   print("{2.5.floor()} {-5.abs()} {"a".repeat(3)}")
+     |                                    ^^^^^^^^^^^^^ it is used here
 
   Nothing is wrong with the program. This part of Nawia is still missing.
 

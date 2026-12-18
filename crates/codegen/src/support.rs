@@ -29,6 +29,20 @@ fn is_there(method: Method) -> bool {
             | Method::StringCodePoint
             | Method::ArrayLength
             | Method::ArrayIsEmpty
+            | Method::ArrayGet
+            | Method::ArrayFirst
+            | Method::ArrayLast
+            | Method::ArrayMap
+            | Method::ArrayFilter
+            | Method::ArrayEach
+            | Method::ArrayFold
+            | Method::ArrayAny
+            | Method::ArrayAll
+            | Method::ArrayFind
+            | Method::ArrayContains
+            | Method::ArraySlice
+            | Method::ArrayConcat
+            | Method::ArrayJoin
             | Method::ArrayPush
             | Method::ArrayPop
             | Method::ArrayInsert

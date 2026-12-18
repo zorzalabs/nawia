@@ -5,6 +5,7 @@ use nawia_types::Type;
 use wasm_encoder::ValType;
 
 use crate::Context;
+use crate::array_methods::ArrayMethod;
 use crate::closures::Callee;
 use crate::function::Builder;
 
@@ -47,6 +48,8 @@ pub(crate) enum Helper {
     Pop(Type),
     Insert(Type),
     Remove(Type),
+    /// A method that only looks at its array, in `array_methods.rs`.
+    ArrayMethod(ArrayMethod),
     /// An array or a struct that nobody else holds.
     Unique(Type),
     /// `==` on two values with parts, in `equality.rs`.
@@ -113,6 +116,7 @@ impl Builder<'_, '_> {
             | Helper::Pop(_)
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_shape(helper),
+            Helper::ArrayMethod(call) => self.array_method_shape(call),
             Helper::Unique(ty) => self.unique_shape(ty),
             Helper::Equal(ty) => self.equal_shape(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_shape(*callee, ty),
@@ -130,6 +134,7 @@ impl Builder<'_, '_> {
             | Helper::Pop(_)
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_body(helper),
+            Helper::ArrayMethod(call) => self.array_method_body(call),
             Helper::Unique(ty) => self.unique_body(ty),
             Helper::Equal(ty) => self.equal_body(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_body(*callee, ty),

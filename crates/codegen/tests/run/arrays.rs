@@ -280,3 +280,233 @@ fn garbage() {
     );
     assert_eq!(output(source), "4498500\n3\n");
 }
+
+/// The methods that only look at their array.
+#[test]
+fn methods_that_read() {
+    let source = r#"
+struct Point { x: Int, tags: Array<String> }
+enum Shape { Dot, Box(Array<Int>) }
+
+fn double(n: Int) -> Int { n * 2 }
+fn is_even(n: Int) -> Bool { n % 2 == 0 }
+
+fn main() {
+  let xs = [3, 1, 4, 1, 5, 9, 2, 6]
+  let none: Array<Int> = []
+  print([xs.get(0), xs.get(7), xs.get(8), xs.get(-1), none.get(0)])
+  print([xs.first(), xs.last(), none.first(), none.last()])
+  print(xs.map(double))
+  print(xs.map(fn(n) { "{n}!" }))
+  print(xs.map(fn(n) { [n, n] }).map(fn(pair) { pair.length() }))
+  print(none.map(double))
+  print(xs.filter(is_even))
+  print(xs.filter(fn(n) { n > 100 }))
+  print(none.filter(is_even))
+  var seen: Array<Int> = []
+  xs.each(fn(n) { seen.push(n * 10) })
+  print(seen)
+  xs.each(print)
+  print(xs.fold(0, fn(sum, n) { sum + n }))
+  print(xs.fold("", fn(text, n) { "{text}{n}" }))
+  print(xs.fold(none, fn(all, n) { all.concat([n, n]) }))
+  print(none.fold(7, fn(sum, n) { sum + n }))
+  print([xs.any(is_even), xs.any(fn(n) { n > 9 }), none.any(is_even)])
+  print([xs.all(is_even), xs.all(fn(n) { n > 0 }), none.all(is_even)])
+  print([xs.find(is_even), xs.find(fn(n) { n > 9 }), none.find(is_even)])
+  print([xs.contains(9), xs.contains(7), none.contains(1)])
+  print([["a", "b"].contains("b"), ["a", "b"].contains("ab")])
+  print([[[1], [2, 3]].contains([2, 3]), [[1], [2, 3]].contains([3])])
+  print([xs.slice(2, 5), xs.slice(0, 8), xs.slice(8, 8), xs.slice(0, 0), none.slice(0, 0)])
+  print([xs.concat([7, 7]), none.concat(xs), xs.concat(none), none.concat(none)])
+  print([["a", "b", "c"].join(", "), ["a"].join(", "), ["a", "b"].join(""), ["zażółć", "💀"].join(" — ")])
+  let words: Array<String> = []
+  print("[{words.join("x")}]")
+
+  // Units take no place, but they are counted.
+  let units = [(), (), ()]
+  print(units.map(fn(u) { u }))
+  print(units.map(fn(u) { 1 }))
+  print(xs.slice(0, 2).map(fn(n) { () }))
+  print([units.contains(()), units.first() == Some(()), units.get(5) == None])
+  print(units.filter(fn(u) { true }).length())
+  print(units.fold((), fn(a, u) { a }))
+  print(units.concat(units).slice(1, 5))
+  var calls = 0
+  units.each(fn(u) { calls += 1 })
+  print(calls)
+
+  // What comes out of an array is a copy.
+  var rows = [[1, 2], [3], []]
+  var first = rows.first().unwrap_or([])
+  first.push(100)
+  var got = rows.get(1).unwrap_or([])
+  got.push(200)
+  var found = rows.find(fn(row) { row.is_empty() }).unwrap_or([0])
+  found.push(300)
+  var part = rows.slice(0, 2)
+  part[0].push(400)
+  part[1][0] = 500
+  var joined = rows.concat(rows)
+  joined[0][0] = 600
+  joined[3].push(700)
+  var kept = rows.filter(fn(row) { row.length() > 0 })
+  kept[0][1] = 800
+  var same = rows.map(fn(row) { row })
+  same[2].push(900)
+  let grown = rows.map(fn(row) {
+    var mine = row
+    mine.push(0)
+    mine
+  })
+  print([first, got, found])
+  print([part, joined, kept, same, grown])
+  print(rows)
+  rows[0][0] = -1
+  print([part, joined, kept, same, grown])
+  print(rows)
+
+  // The array is the one from the start, whatever the function does.
+  var changing = [1, 2, 3]
+  let twice = changing.map(fn(n) {
+    changing.push(n)
+    changing[0] = 50
+    n * 2
+  })
+  print("{twice} {changing}")
+  changing.each(fn(n) { if changing.length() < 20 { changing.push(n) } })
+  print(changing.length())
+  let total = changing.fold(0, fn(sum, n) {
+    changing.clear()
+    sum + n
+  })
+  print("{total} {changing}")
+
+  let points = [Point { x: 1, tags: ["a"] }, Point { x: 2, tags: [] }]
+  var moved = points.map(fn(p) {
+    var q = p
+    q.x += 10
+    q.tags.push("moved")
+    q
+  })
+  moved[0].tags.push("first")
+  print(points)
+  print(moved)
+  print(points.filter(fn(p) { p.tags.is_empty() }).map(fn(p) { p.x }))
+  print(points.contains(Point { x: 2, tags: [] }))
+  let shapes = [Dot, Box([1, 2])]
+  print(shapes.map(fn(s) {
+    match s {
+      Dot => 0,
+      Box(sides) => sides.fold(0, fn(a, b) { a + b }),
+    }
+  }))
+  print([shapes.contains(Box([1, 2])), shapes.contains(Box([1])), shapes.find(fn(s) { s != Dot }) == Some(Box([1, 2]))])
+  print(xs.map(Some).filter(fn(o) { o.unwrap_or(0) > 4 }))
+  print([Some(1), None, Some(3)].map(fn(o) { o.map(double).unwrap_or(-1) }))
+}
+"#;
+    let wanted = "\
+[Some(3), Some(6), None, None, None]
+[Some(3), Some(6), None, None]
+[6, 2, 8, 2, 10, 18, 4, 12]
+[\"3!\", \"1!\", \"4!\", \"1!\", \"5!\", \"9!\", \"2!\", \"6!\"]
+[2, 2, 2, 2, 2, 2, 2, 2]
+[]
+[4, 2, 6]
+[]
+[]
+[30, 10, 40, 10, 50, 90, 20, 60]
+3
+1
+4
+1
+5
+9
+2
+6
+31
+31415926
+[3, 3, 1, 1, 4, 4, 1, 1, 5, 5, 9, 9, 2, 2, 6, 6]
+7
+[true, false, false]
+[false, true, true]
+[Some(4), None, None]
+[true, false, false]
+[true, false]
+[true, false]
+[[4, 1, 5], [3, 1, 4, 1, 5, 9, 2, 6], [], [], []]
+[[3, 1, 4, 1, 5, 9, 2, 6, 7, 7], [3, 1, 4, 1, 5, 9, 2, 6], [3, 1, 4, 1, 5, 9, 2, 6], []]
+[\"a, b, c\", \"a\", \"ab\", \"zażółć — 💀\"]
+[]
+[(), (), ()]
+[1, 1, 1]
+[(), ()]
+[true, true, true]
+3
+()
+[(), (), (), ()]
+3
+[[1, 2, 100], [3, 200], [300]]
+[[[1, 2, 400], [500]], [[600, 2], [3], [], [1, 2, 700], [3], []], [[1, 800], [3]], [[1, 2], [3], [900]], [[1, 2, 0], [3, 0], [0]]]
+[[1, 2], [3], []]
+[[[1, 2, 400], [500]], [[600, 2], [3], [], [1, 2, 700], [3], []], [[1, 800], [3]], [[1, 2], [3], [900]], [[1, 2, 0], [3, 0], [0]]]
+[[-1, 2], [3], []]
+[2, 4, 6] [50, 2, 3, 1, 2, 3]
+12
+122 []
+[Point { x: 1, tags: [\"a\"] }, Point { x: 2, tags: [] }]
+[Point { x: 11, tags: [\"a\", \"moved\", \"first\"] }, Point { x: 12, tags: [\"moved\"] }]
+[2]
+true
+[0, 3]
+[true, false, true]
+[Some(5), Some(9), Some(6)]
+[2, -1, 6]
+";
+    assert_eq!(output(source), wanted);
+}
+
+#[test]
+fn slices_that_do_not_fit() {
+    for (code, title, label) in [
+        (
+            "[1, 2, 3].slice(2, 4)",
+            "there is no slice from 2 to 4",
+            "the array has 3 items",
+        ),
+        (
+            "[\"a\"].slice(1, 0)",
+            "there is no slice from 1 to 0",
+            "the array has 1 item\n",
+        ),
+        (
+            "[1].slice(-9223372036854775807, 1)",
+            "there is no slice from -9223372036854775807 to 1",
+            "the array has 1 item\n",
+        ),
+        (
+            "[1].filter(fn(n) { n > 1 }).slice(0, 1)",
+            "there is no slice from 0 to 1",
+            "the array is empty",
+        ),
+    ] {
+        let message = panic_message(body!(format!("  print({code})")));
+        assert!(
+            message.contains(title) && message.contains(label),
+            "{message}"
+        );
+    }
+}
+
+/// `panic` can be the function that a method calls. The message shows the
+/// call of the method.
+#[test]
+fn a_method_calls_panic() {
+    let message = panic_message(body!(
+        "  let words = [\"a\", \"b\"]\n  words.each(print)\n  \
+         words.map(fn(word) { word + \"!\" }).each(panic)"
+    ));
+    assert!(message.contains("panic: a!\n"), "{message}");
+    assert!(message.contains("test.nwa:4:3"), "{message}");
+}
