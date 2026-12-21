@@ -19,7 +19,7 @@ use nawia_syntax::Parsed;
 use nawia_syntax::ast::{self, ItemKind};
 
 use body::Body;
-pub use built_in::{BuiltIn, Method};
+pub use built_in::{BuiltIn, METHODS, Method, MethodInfo, NAMES, NameInfo};
 use constants::Numbers;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
