@@ -71,7 +71,7 @@ fn statements() -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(200)) })]
+    #![proptest_config(crate::engine::random_programs(200))]
 
     #[test]
     fn arithmetic(expressions in prop::collection::vec(expression(), 1..6)) {

@@ -14,6 +14,24 @@ use wasmtime::{
     StoreLimitsBuilder,
 };
 
+/// The settings of the tests with random programs. `PROPTEST_CASES` gives
+/// more cases for a long run.
+///
+/// A failing case is kept: proptest prints its seed and adds it to a file in
+/// `tests/proptest-regressions`, and every later run tries the cases of that
+/// file first. Commit the file, so the case stays a test. Making the program
+/// smaller stops after a minute, so that a failure is shown soon.
+pub fn random_programs(cases: u32) -> proptest::test_runner::Config {
+    let asked = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|n| n.parse().ok());
+    let mut config = proptest::test_runner::Config::with_cases(asked.unwrap_or(cases));
+    if std::env::var_os("PROPTEST_MAX_SHRINK_TIME").is_none() {
+        config.max_shrink_time = 60_000;
+    }
+    config
+}
+
 /// What can be seen of a program from outside.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Seen {

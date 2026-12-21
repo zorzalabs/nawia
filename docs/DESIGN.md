@@ -311,6 +311,8 @@ The interpreter is the reference: simple code that follows the spec line by line
 
 Every example and many generated programs run in both the interpreter and compiled WebAssembly under wasmtime. Standard output, exit code and panic message must be the same. If they differ, the spec decides who is right. The tests also check that each module is valid, and try every operator with every pair of numbers from a list of edge cases.
 
+A test with random input must be able to show its failure again. proptest prints the seed of a failing case and adds it to a file in a `proptest-regressions` folder next to the test, and later runs try the cases of that file first. These files are committed, so a case that failed once stays a test. In CI the file is lost, but the seed is in the log as a line `cc ...` that can be added to the file by hand. A run with many cases, for a search: `PROPTEST_CASES=10000 cargo test --release -p nawia-codegen aliasing`.
+
 ## 8. Tools on top
 
 - **REPL:** each input is checked on its own, against everything declared before. Messages can point at earlier inputs, because all of them together are one source text. A `let` outside of functions is a constant, so functions can use it, as in a file. Any name can be declared again. Old code was checked with the old types, so it keeps the old declaration, except if a new function has the same types: then old code calls the new one. If an input panics, its declarations don't exist.

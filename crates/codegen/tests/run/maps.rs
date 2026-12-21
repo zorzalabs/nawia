@@ -380,7 +380,7 @@ fn program(changes: &[Change]) -> (String, String) {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(64))]
+    #![proptest_config(crate::engine::random_programs(64))]
 
     #[test]
     fn random_changes(changes in prop::collection::vec(change(), 0..60)) {

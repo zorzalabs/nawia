@@ -324,7 +324,7 @@ fn statements() -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(150)) })]
+    #![proptest_config(crate::engine::random_programs(150))]
 
     #[test]
     fn changes_stay_where_they_are_made(code in statements()) {
