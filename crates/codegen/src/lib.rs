@@ -72,20 +72,27 @@ impl Compiled {
 /// What a module should have on top of the program.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Options {
-    /// Counts the items of arrays and structs that are copied because one
-    /// side of a shared value changes, as the interpreter does. The module
-    /// then has a global called `copied`. Tests use it to find copies that
-    /// nobody needed.
-    pub count_copies: bool,
+    /// Measures what tests need to see and the output can't show. The module
+    /// then has two globals. `copied` counts the items of arrays, maps and
+    /// structs that are copied because one side of a shared value changes,
+    /// as the interpreter does, to find copies that nobody needed.
+    /// `map_room` is the most keys that the rows of any map had room for, to
+    /// find maps that grow without need.
+    pub measure: bool,
 }
 
 /// Like [`compile`], with extras.
 pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> Compiled {
     let runtime = Runtime::load(support::needs_full_runtime(program));
     let mut module = Module::new(&runtime);
-    let copied = options.count_copies.then(|| {
+    let copied = options.measure.then(|| {
         let global = module.global(wasm_encoder::ValType::I64);
         module.export_global("copied", global);
+        global
+    });
+    let map_room = options.measure.then(|| {
+        let global = module.global(wasm_encoder::ValType::I32);
+        module.export_global("map_room", global);
         global
     });
     let mut context = Context {
@@ -99,6 +106,7 @@ pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> C
         literal_globals: HashMap::new(),
         lends: Vec::new(),
         copied,
+        map_room,
         site: None,
         places: Vec::new(),
         runtime,
@@ -129,6 +137,8 @@ struct Context<'p> {
     lends: Vec<Vec<bool>>,
     /// The global that counts copied items, if somebody asked for it.
     copied: Option<u32>,
+    /// The global with the largest room of a map, if somebody asked for it.
+    map_room: Option<u32>,
     /// The global that says where the last call of a function value was, if
     /// the program needs it.
     site: Option<u32>,

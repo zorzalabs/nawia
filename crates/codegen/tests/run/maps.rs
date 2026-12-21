@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use crate::engine::{output, panic_message};
+use crate::engine::{map_room, output, panic_message};
 
 #[test]
 fn keys_stay_in_the_order_in_which_they_came() {
@@ -262,6 +262,86 @@ fn many_keys() {
     assert_eq!(output(source), wanted);
 }
 
+/// Keys that come and go all the time. The holes that `remove` leaves are
+/// cleaned up, so the rows of the map never get much room. The interpreter
+/// has a test of its own for the same (`map.rs`).
+#[test]
+fn keys_that_come_and_go_all_the_time() {
+    let source = body!(
+        r#"  var recent: Map<Int, Int> = [:]
+  var sum = 0
+  for i in 0..100000 {
+    recent[i] = i
+    if i >= 3 { recent.remove(i - 3) }
+    sum += recent.length()
+  }
+  print([sum, recent.length()])
+  print(recent)
+  var names: Map<String, Int> = [:]
+  for i in 0..20000 {
+    names["name {i}"] = i
+    names.remove("name {i - 1}")
+  }
+  print(names)"#
+    );
+    assert!(map_room(source) <= 64, "{}", map_room(source));
+    let wanted = "[299997, 3]\n[99997: 99997, 99998: 99998, 99999: 99999]\n\
+                  [\"name 19999\": 19999]\n";
+    assert_eq!(output(source), wanted);
+}
+
+/// Room grows with the keys that are there, not with all that ever were.
+#[test]
+fn room_for_the_keys_that_are_there() {
+    let source = body!(
+        r#"  var m: Map<Int, Int> = [:]
+  for round in 0..100 {
+    for i in 0..1000 { m[round * 1000 + i] = i }
+    for i in 0..1000 { m.remove(round * 1000 + i) }
+  }
+  print(m)"#
+    );
+    let room = map_room(source);
+    assert!((1000..=4000).contains(&room), "{room}");
+}
+
+/// A map that shrinks a lot is made again while keys are taken out. Its
+/// order, its lookups and new keys must not notice.
+#[test]
+fn a_map_that_shrinks() {
+    let source = body!(
+        r#"  var m: Map<Int, String> = [:]
+  for i in 0..1000 { m[i] = "{i}" }
+  for i in 0..1000 {
+    if i % 100 != 7 { m.remove(i) }
+  }
+  print(m)
+  print("{m.get(507)} {m.get(500)} {m.contains_key(7)} {m.length()}")
+  m[3] = "back"
+  m[107] = "new"
+  print(m.keys())
+  print(m[107])
+  for i in 0..1000 { m.remove(1000 - i) }
+  print("{m} {m.length()} {m.is_empty()}")
+  m[1] = "one"
+  print(m)
+  var other: Map<Int, String> = [:]
+  for i in 0..40 { other[i] = "{i}" }
+  let kept = other
+  for i in 0..39 { other.remove(i) }
+  print("{other.length()} {kept.length()} {other == [39: "39"]}")"#
+    );
+    let wanted = r#"[7: "7", 107: "107", 207: "207", 307: "307", 407: "407", 507: "507", 607: "607", 707: "707", 807: "807", 907: "907"]
+Some("507") None true 10
+[7, 107, 207, 307, 407, 507, 607, 707, 807, 907, 3]
+new
+[:] 0 true
+[1: "one"]
+1 40 true
+"#;
+    assert_eq!(output(source), wanted);
+}
+
 /// The interpreter's tests show these messages in full.
 #[test]
 fn a_missing_key() {
@@ -383,7 +463,7 @@ proptest! {
     #![proptest_config(crate::engine::random_programs(64))]
 
     #[test]
-    fn random_changes(changes in prop::collection::vec(change(), 0..60)) {
+    fn random_changes(changes in prop::collection::vec(change(), 0..150)) {
         let (source, wanted) = program(&changes);
         prop_assert_eq!(output(&source), wanted, "{}", source);
     }

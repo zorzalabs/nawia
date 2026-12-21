@@ -71,12 +71,25 @@ impl TooBig {
     }
 }
 
+/// The largest room for keys that a map got while the program ran, as
+/// WebAssembly. The output has to be the same as in the interpreter.
+pub fn map_room(source: &str) -> u32 {
+    let file = SourceFile::new("test.nwa", source);
+    let options = Options { measure: true };
+    let module = compile_with(&checked(&file), &file, options);
+    let ran = try_run(&module.module, Closed::Never);
+    let ran = ran.unwrap_or_else(|TooBig| panic!("{}\n{source}", TooBig.message()));
+    let (interpreted, _) = interpret(&file);
+    assert_eq!(ran.seen, interpreted, "compiled, interpreted\n{source}");
+    ran.map_room.expect("the module measures")
+}
+
 /// How many items a program copied because one side of a shared value
 /// changed: as WebAssembly, and in the interpreter. The output has to be the
 /// same.
 pub fn copied(source: &str) -> (u64, u64) {
     let file = SourceFile::new("test.nwa", source);
-    let options = Options { count_copies: true };
+    let options = Options { measure: true };
     let module = compile_with(&checked(&file), &file, options);
     let (compiled, count) = run_counting(&module.module, Closed::Never);
     let (interpreted, interpreted_count) = interpret(&file);
@@ -88,7 +101,7 @@ pub fn copied(source: &str) -> (u64, u64) {
 /// interpreter doesn't run, so this is for programs that would take it long.
 pub fn copied_compiled(source: &str) -> (Seen, u64) {
     let file = SourceFile::new("test.nwa", source);
-    let options = Options { count_copies: true };
+    let options = Options { measure: true };
     let module = compile_with(&checked(&file), &file, options);
     let (seen, count) = run_counting(&module.module, Closed::Never);
     (seen, count.expect("the module counts"))
@@ -215,6 +228,7 @@ pub fn run_counting(module: &[u8], closed: Closed) -> (Seen, Option<u64>) {
 pub struct Ran {
     pub seen: Seen,
     pub copied: Option<u64>,
+    pub map_room: Option<u32>,
 }
 
 pub fn try_run(module: &[u8], closed: Closed) -> Result<Ran, TooBig> {
@@ -257,9 +271,12 @@ pub fn try_run(module: &[u8], closed: Closed) -> Result<Ran, TooBig> {
     }
     let copied = instance.get_global(&mut store, "copied");
     let copied = copied.and_then(|global| global.get(&mut store).i64());
+    let room = instance.get_global(&mut store, "map_room");
+    let room = room.and_then(|global| global.get(&mut store).i32());
     Ok(Ran {
         seen: store.into_data().seen,
         copied: copied.map(|count| count as u64),
+        map_room: room.map(|room| room as u32),
     })
 }
 

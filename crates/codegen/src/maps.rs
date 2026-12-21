@@ -10,7 +10,8 @@
 //! Taking a key out leaves a hole in the rows, so nothing has to move. A row
 //! of bytes marks the holes, and everything that walks over a map skips
 //! them. `end` is where the next key goes. When the rows or the slots are
-//! full, both are made again, without the holes. The slots are always more
+//! full, both are made again, without the holes. `remove` does the same when
+//! there are more holes than keys. The slots are always more
 //! than twice as many as the positions up to `end`, so a search soon comes
 //! to an empty one.
 
@@ -42,6 +43,10 @@ const REMOVED: i32 = -1;
 const MIN_SLOTS: i32 = 8;
 /// The smallest room that the rows get.
 const MIN_ROOM: i32 = 4;
+/// Holes are cleaned up by `remove` only in rows longer than this, so that a
+/// small map that changes all the time isn't made again all the time. The
+/// interpreter has the same rule.
+const MIN_CLEANED: i32 = 16;
 
 /// A method for maps of one type, and with a function of one type for
 /// `each`.
@@ -400,6 +405,11 @@ impl Builder<'_, '_> {
                     I::I32Const(MIN_ROOM),
                 ]);
                 self.add_all([I::I32GtU, I::Select, I::LocalSet(room)]);
+                if let Some(largest) = self.context.map_room {
+                    self.add_all([I::GlobalGet(largest), I::LocalGet(room)]);
+                    self.add_all([I::GlobalGet(largest), I::LocalGet(room), I::I32GtU]);
+                    self.add_all([I::Select, I::GlobalSet(largest)]);
+                }
                 self.add_all([I::LocalGet(room), I::ArrayNewDefault(info.keys.backing)]);
                 self.add(I::LocalSet(keys));
                 self.add_all([I::LocalGet(room), I::ArrayNewDefault(info.values.backing)]);
@@ -535,6 +545,27 @@ impl Builder<'_, '_> {
                 }
                 self.add_all([I::LocalGet(0), I::LocalGet(0), field_get(info.ty, LENGTH)]);
                 self.add_all([I::I32Const(1), I::I32Sub, field_set(info.ty, LENGTH)]);
+                // With more holes than keys, the rows are made again. So a
+                // map that shrinks gives its room back, and a walk doesn't
+                // step over many holes. That happens at most once for each
+                // key that was added, so `remove` stays fast on average.
+                self.add_all([
+                    I::LocalGet(0),
+                    field_get(info.ty, END),
+                    I::I32Const(MIN_CLEANED),
+                ]);
+                self.add_all([I::I32GtU, I::LocalGet(0), field_get(info.ty, END)]);
+                self.add_all([I::LocalGet(0), field_get(info.ty, LENGTH), I::I32Sub]);
+                self.add_all([
+                    I::LocalGet(0),
+                    field_get(info.ty, LENGTH),
+                    I::I32GtU,
+                    I::I32And,
+                ]);
+                self.open(I::If(BlockType::Empty));
+                self.add(I::LocalGet(0));
+                self.help(Helper::MapRebuild(ty.clone()));
+                self.close();
             }
             _ => unreachable!("handled above"),
         }

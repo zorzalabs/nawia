@@ -108,6 +108,9 @@ impl Table {
         let holes = self.row.len() - self.places.len();
         if holes > self.places.len() && self.row.len() > MIN_CLEANED {
             self.row.retain(Option::is_some);
+            // A map that shrank gives its room back.
+            self.row.shrink_to(2 * self.row.len());
+            self.places.shrink_to(2 * self.row.len());
             for (place, entry) in self.row.iter().enumerate() {
                 let (key, _) = entry.as_ref().expect("the holes are gone");
                 *self.places.get_mut(key).expect("every key has a place") = place;
@@ -186,6 +189,29 @@ mod tests {
         assert_eq!(keys, wanted);
         assert!(table.get(&Key::Int(95)).unwrap().equals(&Value::Int(95)));
         assert_eq!(table.len(), 11);
+    }
+
+    /// Keys that come and go all the time don't make the row grow.
+    #[test]
+    fn a_map_that_changes_all_the_time_stays_small() {
+        let mut table = Table::default();
+        for number in 0..100_000 {
+            table.insert(Key::Int(number), Value::Int(number));
+            if number >= 3 {
+                table.remove(&Key::Int(number - 3));
+            }
+            assert!(table.row.len() <= 2 * MIN_CLEANED, "{}", table.row.len());
+        }
+        assert_eq!(keys(&table), [99_997, 99_998, 99_999].map(Key::Int));
+        for number in 99_997..100_000 {
+            table.remove(&Key::Int(number));
+        }
+        assert!(table.is_empty());
+        assert!(
+            table.row.capacity() <= 2 * MIN_CLEANED,
+            "{}",
+            table.row.capacity()
+        );
     }
 
     #[test]
