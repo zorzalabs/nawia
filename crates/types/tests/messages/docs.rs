@@ -33,8 +33,14 @@ fn error_docs() {
 fn every_code_has_a_snapshot() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/messages/snapshots");
     let files = std::fs::read_dir(folder).expect("the folder should be there");
+    // Other tests run at the same time and may write a new snapshot next to
+    // an old one, or take it away again, while this one reads.
     let all: String = files
-        .map(|file| std::fs::read_to_string(file.expect("a file").path()).expect("text"))
+        .filter_map(|file| {
+            let path = file.ok()?.path();
+            let is_snapshot = path.extension().is_some_and(|end| end == "snap");
+            is_snapshot.then(|| std::fs::read_to_string(path).ok())?
+        })
         .collect();
     for code in CHECKER_CODES {
         assert!(all.contains(&format!("[{code}]")), "{code} has no snapshot");
