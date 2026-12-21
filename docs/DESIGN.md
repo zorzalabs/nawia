@@ -212,6 +212,13 @@ The flag never goes back to "not shared". So a value that was shared once may be
 
 A `for` loop, and a method that calls a function (`map`, `each` and the like), holds its array while other code runs. The array gets the flag only if that code can change it in place: the body or the arguments change the variable that the array comes from, or closures share that variable and something is called. Otherwise a loop that walks over an array and then pushes to it would copy the whole array in every round.
 
+A call of a function works the same way. Most functions only borrow what they get: they look at it, and it is the caller's again when they end. So an argument that comes out of a variable is passed without the flag, and `total(xs)` followed by `xs.push(1)` in a loop copies nothing. Two things keep this safe:
+
+- A function that keeps its parameter somewhere (in a variable, in another value, in a closure) sets the flag at that spot, as for any value that a second place starts to hold. A function that can give its parameter back as its result (`fn same(xs: Array<Int>) -> Array<Int> { xs }`) is found before any code is written, and its callers set the flag when they pass the value. If that search ever misses a case, the function still sets the flag itself when a borrowed parameter leaves it.
+- The caller sets the flag after all if the value can change while the function runs: an argument further to the right changes the variable, or closures share it.
+
+A parameter can't be changed in place (SPEC §4), so the function itself never changes what it borrowed.
+
 **Tests.** Wrong results and needless copies are separate bugs, and the second kind is invisible in a program's output. So both backends count the elements they copy for copy on write. The interpreter always counts. The WebAssembly backend adds a counter only when tests ask for it. The tests check the counts:
 
 | Program | Elements copied |

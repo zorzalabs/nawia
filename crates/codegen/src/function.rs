@@ -132,6 +132,16 @@ impl<'c, 'p> Builder<'c, 'p> {
         builder
     }
 
+    /// For the code of a function of the program: the parameters that it
+    /// only borrows may come in without the flag while the caller still
+    /// holds them, so they can't just move on when the function ends.
+    pub fn borrow_params(&mut self, function: FunctionId) {
+        let params = &self.context.program.functions[function.0].params;
+        let lends = &self.context.lends[function.0];
+        let borrowed = params.iter().zip(lends).filter(|(_, is_lent)| **is_lent);
+        self.lent.extend(borrowed.map(|(param, _)| *param));
+    }
+
     /// Gives the next parameters of WebAssembly to these variables.
     pub fn take_params(&mut self, params: &[LocalId]) {
         for &param in params {
@@ -520,10 +530,7 @@ impl<'c, 'p> Builder<'c, 'p> {
     /// `then` have run. If one of them could change it on the way, it is
     /// kept after all, so that it gets the flag.
     pub fn eval_before(&mut self, expr: &Expr, then: &[Expr]) -> Flow {
-        let how = match then.iter().all(is_calm) {
-            true => Use::Peek,
-            false => Use::Keep,
-        };
+        let how = self.held(expr, During::Call(then));
         self.eval(expr, how)
     }
 
@@ -553,6 +560,31 @@ impl<'c, 'p> Builder<'c, 'p> {
         match reach::can_change(local, is_shared, during) {
             true => Use::Keep,
             false => Use::Peek,
+        }
+    }
+
+    /// How to read the argument with this number for a function of the
+    /// program. A function that only borrows its parameter holds the value
+    /// just while it runs, so looking is enough, and the caller can still
+    /// change the value in place afterwards. It has to be kept after all if
+    /// something can change it during the call: an argument further to the
+    /// right, or a closure that shares the variable.
+    fn passed(&mut self, function: FunctionId, number: usize, args: &[Expr]) -> Use {
+        if !self.context.lends[function.0][number] {
+            return Use::Keep;
+        }
+        let local = match reach::root(&args[number]) {
+            None => return Use::Keep,
+            Some(Root::Constant) => return Use::Peek,
+            Some(Root::Local(local)) => local,
+        };
+        let later = During::Call(&args[number + 1..]);
+        match self.variable(local) {
+            Variable::Nothing => Use::Peek,
+            // The function may call a closure that changes the variable.
+            Variable::Boxed { .. } => Use::Keep,
+            Variable::Plain(..) if reach::can_change(local, false, later) => Use::Keep,
+            Variable::Plain(..) => Use::Peek,
         }
     }
 
@@ -604,8 +636,9 @@ impl<'c, 'p> Builder<'c, 'p> {
                 }
             },
             ExprKind::CallFunction { function, args } => {
-                for arg in args {
-                    self.expr(arg)?;
+                for (number, arg) in args.iter().enumerate() {
+                    let how = self.passed(*function, number, args);
+                    self.eval(arg, how)?;
                 }
                 self.call(*function);
             }

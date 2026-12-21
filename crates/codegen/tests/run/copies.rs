@@ -465,3 +465,208 @@ fn main() {
     let wanted = "[[1, 2], [3, 4]]\n[[9, 2], [9, 4], [1, 2, 5], [3, 4, 6]]\n";
     assert_eq!(output(source), wanted);
 }
+
+// A function that only looks at its array holds it just while it runs. A
+// change after the call has to work in place, or a loop that calls and then
+// pushes copies the whole array in every round.
+
+/// Passes arrays to functions and then pushes to them, this many times.
+fn call_then_push(rounds: u32) -> String {
+    format!(
+        "
+struct Team {{ scores: Array<Int> }}
+
+fn total(xs: Array<Int>) -> Int {{
+  var sum = 0
+  for x in xs {{ sum += x }}
+  sum
+}}
+
+fn newest(xs: Array<Int>) -> Int {{
+  if xs.is_empty() {{ 0 }} else {{ xs[xs.length() - 1] }}
+}}
+
+fn through(xs: Array<Int>) -> Int {{ newest(xs) + xs.length() }}
+
+fn size(team: Team) -> Int {{ team.scores.length() }}
+
+fn main() {{
+  var xs: Array<Int> = []
+  var team = Team {{ scores: [] }}
+  var grid: Array<Array<Int>> = [[], []]
+  var sum = 0
+  for round in 0..{rounds} {{
+    sum += newest(xs) + through(xs)
+    xs.push(round)
+    sum += xs.through()
+    sum += size(team) + newest(team.scores)
+    team.scores.push(round)
+    sum += newest(grid[1])
+    grid[1].push(round)
+  }}
+  sum += total(xs)
+  print(sum)
+  print(xs.length() + team.scores.length() + grid[1].length())
+}}
+"
+    )
+}
+
+/// What `call_then_push` prints.
+fn call_then_push_output(rounds: i64) -> String {
+    let mut sum = 0;
+    for round in 0..rounds {
+        let newest = (round - 1).max(0);
+        sum += newest + (newest + round);
+        sum += round + (round + 1);
+        sum += round + newest;
+        sum += newest;
+    }
+    sum += (0..rounds).sum::<i64>();
+    format!("{sum}\n{}\n", 3 * rounds)
+}
+
+#[test]
+fn a_push_after_a_call_copies_nothing() {
+    let source = call_then_push(300);
+    assert_eq!(output(&source), call_then_push_output(300));
+    assert_eq!(copied(&source), 0);
+}
+
+/// One copy of each array in each round would be about 150 million items.
+/// Only the compiled program runs here, as for the walks.
+#[test]
+fn ten_thousand_pushes_after_calls_copy_nothing() {
+    let (seen, count) = engine::copied_compiled(&call_then_push(10_000));
+    assert_eq!(seen.output, call_then_push_output(10_000));
+    assert_eq!(count, 0);
+}
+
+/// A function that keeps its array somewhere, or gives it back, makes a
+/// second place that holds it. Then a change on either side needs a copy.
+#[test]
+fn an_array_that_a_function_keeps_is_still_shared() {
+    let source = "
+struct Holder { items: Array<Int> }
+
+fn same(xs: Array<Int>) -> Array<Int> { xs }
+
+fn pick(xs: Array<Int>, other: Array<Int>, first: Bool) -> Array<Int> {
+  if first { return xs }
+  other
+}
+
+fn through(xs: Array<Int>) -> Array<Int> { same(xs) }
+
+fn copy(xs: Array<Int>) -> Array<Int> {
+  let mine = xs
+  mine
+}
+
+fn by_name(xs: Array<Int>) -> Array<Int> {
+  match xs {
+    ys => ys,
+  }
+}
+
+fn hold(xs: Array<Int>) -> Holder { Holder { items: xs } }
+
+fn wrap(xs: Array<Int>) -> Option<Array<Int>> { Some(xs) }
+
+fn later(xs: Array<Int>) -> fn() -> Array<Int> { fn() { xs } }
+
+fn row(grid: Array<Array<Int>>) -> Array<Int> { grid[0] }
+
+fn inside(holder: Holder) -> Array<Int> { holder.items }
+
+fn main() {
+  var xs = [1, 2, 3]
+  var a = same(xs)
+  a.push(10)
+  var b = pick(xs, [0], true)
+  b.push(11)
+  var c = pick([0], xs, false)
+  c.push(12)
+  var d = through(xs)
+  d.push(13)
+  var e = copy(xs)
+  e.push(14)
+  var f = by_name(xs)
+  f.push(15)
+  var g = hold(xs)
+  g.items.push(16)
+  var h = wrap(xs).unwrap_or([])
+  h.push(17)
+  let get = later(xs)
+  var i = get()
+  i.push(18)
+  print(xs)
+  print([a, b, c, d, e, f, g.items, h, i])
+
+  let kept = [same(xs), copy(xs), hold(xs).items, later(xs)()]
+  xs.push(4)
+  xs[0] = 0
+  print(xs)
+  print(kept)
+
+  var grid = [[1], [2]]
+  var first = row(grid)
+  first.push(5)
+  let old = row(grid)
+  grid[0].push(6)
+  var holder = Holder { items: [7] }
+  var items = inside(holder)
+  items.push(8)
+  let before = inside(holder)
+  holder.items.push(9)
+  print([grid[0], first, old, holder.items, items, before])
+}
+";
+    let wanted = "[1, 2, 3]
+[[1, 2, 3, 10], [1, 2, 3, 11], [1, 2, 3, 12], [1, 2, 3, 13], [1, 2, 3, 14], [1, 2, 3, 15], \
+[1, 2, 3, 16], [1, 2, 3, 17], [1, 2, 3, 18]]
+[0, 2, 3, 4]
+[[1, 2, 3], [1, 2, 3], [1, 2, 3], [1, 2, 3]]
+[[1, 6], [1, 5], [1], [7, 9], [7, 8], [7]]
+";
+    assert_eq!(output(source), wanted);
+}
+
+/// A function keeps the array that it got if something changes the
+/// caller's variable while it runs: an argument further to the right, or a
+/// closure that shares the variable.
+#[test]
+fn a_change_during_a_call_still_copies() {
+    let source = "
+fn sum_with(xs: Array<Int>, extra: Int) -> Int {
+  var sum = extra
+  for x in xs { sum += x }
+  sum
+}
+
+fn run(xs: Array<Int>, change: fn()) -> Int {
+  change()
+  var sum = 0
+  for x in xs { sum += x }
+  sum
+}
+
+fn main() {
+  var xs = [1, 2, 3]
+  print(sum_with(xs, {
+    xs.push(4)
+    xs[0] = 10
+    0
+  }))
+  print(xs)
+  var ys = [1, 2]
+  let grow = fn() { ys.push(3) }
+  print(run(ys, grow))
+  print(run(ys, fn() { ys[0] = 5 }))
+  print(ys)
+}
+";
+    assert_eq!(output(source), "6\n[10, 2, 3, 4]\n3\n6\n[5, 2, 3]\n");
+    // One copy for each call: 3, 2 and 3 items.
+    assert_eq!(copied(source), 8);
+}

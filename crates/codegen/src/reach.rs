@@ -13,7 +13,7 @@
 //! found it in. Only a change that starts at this variable can change it in
 //! place, and here we look for one.
 
-use nawia_types::tree::{Block, Expr, ExprKind, Place, StepKind, Stmt, StmtKind};
+use nawia_types::tree::{Block, Expr, ExprKind, Function, Place, StepKind, Stmt, StmtKind};
 use nawia_types::{LocalId, Type};
 
 /// Where a value comes from, if the code only reads it out of something.
@@ -50,11 +50,7 @@ pub(crate) enum During<'a> {
 /// `is_shared` says that closures hold the variable too. Then any call may
 /// run one of them, and we can't know what it does.
 pub(crate) fn can_change(local: LocalId, is_shared: bool, during: During) -> bool {
-    let mut search = Search {
-        local,
-        is_shared,
-        found: false,
-    };
+    let mut search = Search::new(local, is_shared);
     match during {
         During::Body(body) => search.block(body),
         During::Call(args) => {
@@ -73,13 +69,67 @@ pub(crate) fn can_change(local: LocalId, is_shared: bool, during: During) -> boo
     search.found
 }
 
+/// Whether a function can give this parameter back as its result, just as
+/// it came in: `fn same(xs: Array<Int>) -> Array<Int> { xs }`.
+///
+/// If it can't, the function only borrows the value. Whatever it keeps of it
+/// (in a variable, in another value, in a closure) gets the flag at that
+/// spot, as any value that a second place starts to hold. So the caller can
+/// pass the value without the flag, and a loop that calls the function and
+/// then pushes doesn't copy the array in every round.
+///
+/// A wrong "no" here costs nothing but a flag: the code of the function
+/// treats such a parameter as borrowed, and marks it if it leaves after all.
+pub(crate) fn gives_back(function: &Function, param: LocalId) -> bool {
+    let mut search = Search::new(param, false);
+    search.block(&function.body);
+    search.is_returned || block_ends_in(&function.body, param)
+}
+
+/// Whether the value of the block can be the variable itself.
+fn block_ends_in(block: &Block, local: LocalId) -> bool {
+    (block.value.as_deref()).is_some_and(|value| ends_in(value, local))
+}
+
+/// Whether the value of the expression can be the variable itself, and not
+/// something that was made or read out of it.
+fn ends_in(expr: &Expr, local: LocalId) -> bool {
+    match &expr.kind {
+        ExprKind::Local(found) => *found == local,
+        ExprKind::Block(block) => block_ends_in(block, local),
+        ExprKind::If {
+            then, otherwise, ..
+        } => {
+            block_ends_in(then, local)
+                || (otherwise.as_deref()).is_some_and(|value| ends_in(value, local))
+        }
+        ExprKind::Match { arms, .. } => arms.iter().any(|arm| ends_in(&arm.body, local)),
+        _ => false,
+    }
+}
+
 struct Search {
     local: LocalId,
     is_shared: bool,
     found: bool,
+    /// Whether a `return` of the function itself gives the variable back.
+    is_returned: bool,
+    /// How many closures are around the code that is looked at. A `return`
+    /// in a closure ends only the closure.
+    closures: u32,
 }
 
 impl Search {
+    fn new(local: LocalId, is_shared: bool) -> Self {
+        Search {
+            local,
+            is_shared,
+            found: false,
+            is_returned: false,
+            closures: 0,
+        }
+    }
+
     fn block(&mut self, block: &Block) {
         for statement in &block.statements {
             self.statement(statement);
@@ -157,8 +207,13 @@ impl Search {
             ExprKind::Negate(value)
             | ExprKind::Not(value)
             | ExprKind::Try(value)
-            | ExprKind::Field { base: value, .. }
-            | ExprKind::Return(Some(value)) => self.expr(value),
+            | ExprKind::Field { base: value, .. } => self.expr(value),
+            ExprKind::Return(Some(value)) => {
+                if self.closures == 0 && ends_in(value, self.local) {
+                    self.is_returned = true;
+                }
+                self.expr(value);
+            }
             ExprKind::Binary { left, right, .. } => {
                 self.expr(left);
                 self.expr(right);
@@ -206,7 +261,11 @@ impl Search {
                 }
             }
             // It may never run, but looking into it is the safe side.
-            ExprKind::Closure(closure) => self.block(&closure.body),
+            ExprKind::Closure(closure) => {
+                self.closures += 1;
+                self.block(&closure.body);
+                self.closures -= 1;
+            }
             ExprKind::Return(None)
             | ExprKind::Break
             | ExprKind::Continue

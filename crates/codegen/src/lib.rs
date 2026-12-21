@@ -96,6 +96,7 @@ pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> C
         helpers: HashMap::new(),
         literals: Vec::new(),
         literal_globals: HashMap::new(),
+        lends: Vec::new(),
         copied,
         site: None,
         places: Vec::new(),
@@ -122,6 +123,9 @@ struct Context<'p> {
     /// and where its bytes are in the memory.
     literals: Vec<(u32, i32, i32)>,
     literal_globals: HashMap<String, u32>,
+    /// For each function and each of its parameters, whether the function
+    /// only borrows it. See `reach::gives_back`.
+    lends: Vec<Vec<bool>>,
     /// The global that counts copied items, if somebody asked for it.
     copied: Option<u32>,
     /// The global that says where the last call of a function value was, if
@@ -135,6 +139,11 @@ struct Context<'p> {
 impl<'p> Context<'p> {
     fn program(&mut self) -> Vec<u8> {
         let program = self.program;
+        for function in &program.functions {
+            let params = function.params.iter();
+            let lends = params.map(|&param| !reach::gives_back(function, param));
+            self.lends.push(lends.collect());
+        }
         for constant in &program.constants {
             let ty = self.layout.value(&constant.value.ty);
             let global = ty.map(|ty| self.module.global(ty));
@@ -152,7 +161,9 @@ impl<'p> Context<'p> {
             self.places.push((index, function.span));
         }
         for (number, function) in program.functions.iter().enumerate() {
-            let code = Builder::new(self, function).function(function);
+            let mut builder = Builder::new(self, function);
+            builder.borrow_params(FunctionId(number));
+            let code = builder.function(function);
             self.module.define(self.index(FunctionId(number)), code);
         }
         let ty = self.layout.signature((Vec::new(), None));
