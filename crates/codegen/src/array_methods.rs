@@ -287,6 +287,8 @@ impl Builder<'_, '_> {
                 self.add_all([I::Else, I::LocalGet(1), I::I32WrapI64, I::LocalSet(index)]);
                 self.add(I::I32Const(0));
                 self.item_at(info, index);
+                // The array and the Option hold it now.
+                self.mark(&item);
                 self.new_variant(0, &call.result);
                 self.close();
             }
@@ -303,6 +305,7 @@ impl Builder<'_, '_> {
                 }
                 self.add(I::I32Const(0));
                 self.item_at(info, index);
+                self.mark(&item);
                 self.new_variant(0, &call.result);
                 self.close();
             }

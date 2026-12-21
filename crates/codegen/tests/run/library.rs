@@ -135,6 +135,34 @@ fn new_arrays_share_their_items() {
     assert_eq!(output(source), wanted);
 }
 
+/// `get`, `first` and `last` put an item into an `Option` while the array
+/// still holds it. A later change through the array must not reach the
+/// `Option`.
+#[test]
+fn an_item_in_an_option_and_in_its_array() {
+    let source = r#"
+fn rows() -> Array<Array<Int>> {
+  var rows: Array<Array<Int>> = []
+  rows.push([1])
+  rows.push([2])
+  rows
+}
+
+fn main() {
+  var a = rows()
+  let got = a.get(0)
+  let first = a.first()
+  let last = a.last()
+  a[0].push(9)
+  a[1][0] = 9
+  print([got, first, last])
+  print(a)
+}
+"#;
+    let wanted = "[Some([1]), Some([1]), Some([2])]\n[[1, 9], [9]]\n";
+    assert_eq!(output(source), wanted);
+}
+
 /// Texts that don't fit into the memory that is there from the start, so it
 /// has to grow, and characters that get longer in upper case.
 #[test]
