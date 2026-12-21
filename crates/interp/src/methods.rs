@@ -5,7 +5,7 @@ use nawia_types::Method;
 use nawia_types::tree::{Expr, Place};
 
 use crate::machine::{Machine, Run};
-use crate::panics::{self, Length};
+use crate::panics::{self, Length, Size};
 use crate::places::position;
 use crate::value::{Items, Owner, Value};
 
@@ -25,8 +25,8 @@ impl Machine<'_> {
             return Ok(Value::string(self.text(&value, span)?));
         }
         match &value {
-            Value::Int(value) => number(method, *value, span),
-            Value::Float(value) => float(method, *value, span),
+            Value::Int(value) => number(method, *value, &args, span),
+            Value::Float(value) => float(method, *value, &args, span),
             Value::String(text) => string(method, text, &args, span),
             Value::Array(items) => self.array_method(method, items, &args, span),
             Value::Variant(Owner::Option, index, values) => {
@@ -110,6 +110,16 @@ impl Machine<'_> {
                 Value::option(None)
             }
             Method::ArrayContains => Value::Bool(items.iter().any(|item| item.equals(&args[0]))),
+            Method::ArrayIndexOf => {
+                let at = items.iter().position(|item| item.equals(&args[0]));
+                Value::option(at.map(count))
+            }
+            Method::ArrayReversed => Value::array(items.iter().rev().cloned().collect()),
+            Method::ArraySorted => Value::array(sorted(items, |a, b| Ok(comes_first(a, b)))?),
+            Method::ArraySortedBy => Value::array(sorted(items, |a, b| {
+                let answer = self.call_value(&args[0], vec![a.clone(), b.clone()], span)?;
+                Ok(is_true(&answer))
+            })?),
             Method::ArraySlice => {
                 let what = panics::items(&Length::of(items.len()));
                 let range = slice(&args[0], &args[1], items.len(), what, span)?;
@@ -123,7 +133,7 @@ impl Machine<'_> {
                 let parts: Vec<&str> = items.iter().map(text).collect();
                 Value::string(parts.join(text(&args[0])))
             }
-            _ => return Err(panics::not_yet(method, span).into()),
+            _ => unreachable!("`{}` is no method of arrays that only looks", method.name()),
         })
     }
 
@@ -151,7 +161,7 @@ impl Machine<'_> {
             (Method::OptionExpect, None) => {
                 return Err(panics::nothing_there(text(&args[0]), "None", span).into());
             }
-            _ => return Err(panics::not_yet(method, span).into()),
+            _ => unreachable!("`{}` is no method of this type", method.name()),
         })
     }
 
@@ -184,7 +194,7 @@ impl Machine<'_> {
                 }
                 return Err(panics::nothing_there(text(&args[0]), &found, span).into());
             }
-            _ => return Err(panics::not_yet(method, span).into()),
+            _ => unreachable!("`{}` is no method of this type", method.name()),
         })
     }
 
@@ -230,25 +240,167 @@ impl Machine<'_> {
                     *items = Items::new(Vec::new());
                     Value::Unit
                 }
-                _ => return Err(panics::not_yet(method, span).into()),
+                _ => unreachable!("`{}` changes no array", method.name()),
             })
         })?
     }
 }
 
-fn number(method: Method, value: i64, span: Span) -> Run<Value> {
+fn number(method: Method, value: i64, args: &[Value], span: Span) -> Run<Value> {
     Ok(match method {
         Method::IntToFloat => Value::Float(value as f64),
-        _ => return Err(panics::not_yet(method, span).into()),
+        // Only the smallest Int has no positive twin.
+        Method::IntAbs => match value.checked_abs() {
+            Some(result) => Value::Int(result),
+            None => return Err(panics::abs(value, span).into()),
+        },
+        Method::IntPow => {
+            let exponent = int(&args[0]);
+            if exponent < 0 {
+                return Err(panics::negative_power(value, exponent, span).into());
+            }
+            match power(value, exponent) {
+                Some(result) => Value::Int(result),
+                None => {
+                    let size = match value > 0 || exponent % 2 == 0 {
+                        true => Size::TooBig,
+                        false => Size::TooSmall,
+                    };
+                    return Err(panics::power(size, value, exponent, span).into());
+                }
+            }
+        }
+        _ => unreachable!("`{}` is no method of Int", method.name()),
     })
 }
 
-fn float(method: Method, value: f64, span: Span) -> Run<Value> {
-    Ok(match method {
-        // The result is the same on every machine, unlike that of `sin`.
-        Method::FloatSqrt => Value::Float(value.sqrt()),
-        _ => return Err(panics::not_yet(method, span).into()),
-    })
+/// `base` multiplied with itself `exponent` times, if that fits. The
+/// exponent is not negative.
+///
+/// It squares the base again and again, and uses the squares that the bits
+/// of the exponent ask for, so a big exponent needs only a few steps.
+fn power(base: i64, exponent: i64) -> Option<i64> {
+    let (mut result, mut square, mut rest) = (1_i64, base, exponent);
+    loop {
+        if rest & 1 == 1 {
+            result = result.checked_mul(square)?;
+        }
+        rest >>= 1;
+        if rest == 0 {
+            return Some(result);
+        }
+        // A square that doesn't fit is still needed, so the result can't
+        // fit either.
+        square = square.checked_mul(square)?;
+    }
+}
+
+/// The most digits that `to_fixed` writes behind the point.
+const MAX_DIGITS: i64 = 100;
+
+fn float(method: Method, value: f64, args: &[Value], span: Span) -> Run<Value> {
+    let other = || match args[0] {
+        Value::Float(other) => other,
+        _ => unreachable!("the checker allows only a Float here"),
+    };
+    Ok(Value::Float(match method {
+        // These give the same result on every machine.
+        Method::FloatSqrt => value.sqrt(),
+        Method::FloatAbs => value.abs(),
+        Method::FloatFloor => value.floor(),
+        Method::FloatCeil => value.ceil(),
+        Method::FloatRound => value.round(),
+        Method::FloatTrunc => value.trunc(),
+        // The ones of the operating system differ in the last digit, so
+        // these come from a library that compiled programs use too.
+        Method::FloatPow => libm::pow(value, other()),
+        Method::FloatExp => libm::exp(value),
+        Method::FloatLn => libm::log(value),
+        Method::FloatSin => libm::sin(value),
+        Method::FloatCos => libm::cos(value),
+        Method::FloatTan => libm::tan(value),
+        Method::FloatAtan2 => libm::atan2(value, other()),
+        Method::FloatIsNan => return Ok(Value::Bool(value.is_nan())),
+        Method::FloatToInt => {
+            let whole = value.trunc();
+            // The limits are powers of two, so they are exact as Floats.
+            // The upper one is the first number that doesn't fit.
+            let limit = i64::MAX as f64;
+            if value.is_nan() || whole >= limit || whole < -limit {
+                let shown = format!("{value:?}");
+                return Err(panics::not_an_int(float_problem(value), &shown, span).into());
+            }
+            return Ok(Value::Int(whole as i64));
+        }
+        Method::FloatToFixed => {
+            let digits = int(&args[0]);
+            if !(0..=MAX_DIGITS).contains(&digits) {
+                return Err(panics::digits(digits, span).into());
+            }
+            let digits = usize::try_from(digits).expect("it was just checked");
+            return Ok(Value::string(format!("{value:.digits$}")));
+        }
+        _ => unreachable!("`{}` is no method of Float", method.name()),
+    }))
+}
+
+/// Why a Float can't become an Int.
+fn float_problem(value: f64) -> panics::NotAnInt {
+    match value {
+        _ if value.is_nan() => panics::NotAnInt::Nan,
+        _ if value > 0.0 => panics::NotAnInt::TooBig,
+        _ => panics::NotAnInt::TooSmall,
+    }
+}
+
+/// Whether `a` has to come before `b` in a sorted array. The checker allows
+/// `sorted` only for these types. NaN comes behind all other Floats.
+fn comes_first(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Int(a), Value::Int(b)) => a < b,
+        (Value::Float(a), Value::Float(b)) => a < b || (b.is_nan() && !a.is_nan()),
+        (Value::String(a), Value::String(b)) => a < b,
+        _ => unreachable!("the checker allows `sorted` only for Int, Float and String"),
+    }
+}
+
+/// The items in order. `comes_first` says whether its first item has to come
+/// before its second one. Items stay in their order if neither has to.
+///
+/// This is a merge sort: runs of 1, 2, 4, ... items that are in order already
+/// are merged into runs of twice that length. The function can be one of the
+/// program, which may print or answer strangely, so compiled programs have to
+/// ask the same questions in the same order. They use the same steps.
+fn sorted(
+    items: &[Value],
+    mut comes_first: impl FnMut(&Value, &Value) -> Run<bool>,
+) -> Run<Vec<Value>> {
+    let length = items.len();
+    let (mut from, mut to) = (items.to_vec(), items.to_vec());
+    let mut width = 1;
+    while width < length {
+        let mut start = 0;
+        while start < length {
+            let middle = (start + width).min(length);
+            let end = (start + 2 * width).min(length);
+            let (mut left, mut right) = (start, middle);
+            for place in &mut to[start..end] {
+                // The left one wins unless the right one has to come first.
+                let take_right =
+                    right < end && (left == middle || comes_first(&from[right], &from[left])?);
+                let next = match take_right {
+                    true => &mut right,
+                    false => &mut left,
+                };
+                *place = from[*next].clone();
+                *next += 1;
+            }
+            start = end;
+        }
+        std::mem::swap(&mut from, &mut to);
+        width *= 2;
+    }
+    Ok(from)
 }
 
 fn string(method: Method, value: &str, args: &[Value], span: Span) -> Run<Value> {
@@ -275,7 +427,67 @@ fn string(method: Method, value: &str, args: &[Value], span: Span) -> Run<Value>
             Some(c) => Value::Int(u32::from(c).into()),
             None => return Err(panics::no_character(span).into()),
         },
-        _ => return Err(panics::not_yet(method, span).into()),
+        Method::StringIndexOf => {
+            let at = value.find(text(&args[0]));
+            Value::option(at.map(|at| count(value[..at].chars().count())))
+        }
+        Method::StringSplit => Value::array(match text(&args[0]) {
+            // Nothing is between all characters.
+            "" => value
+                .chars()
+                .map(|c| Value::string(c.to_string()))
+                .collect(),
+            between => value.split(between).map(Value::string).collect(),
+        }),
+        Method::StringLines => Value::array(lines(value).map(Value::string).collect()),
+        Method::StringTrim => Value::string(value.trim()),
+        Method::StringReplace => match text(&args[0]) {
+            "" => Value::string(value),
+            old => Value::string(value.replace(old, text(&args[1]))),
+        },
+        Method::StringRepeat => {
+            let times = usize::try_from(int(&args[0])).unwrap_or(0);
+            match value.len().checked_mul(times) {
+                Some(length) if length <= MAX_STRING => Value::string(value.repeat(times)),
+                _ => return Err(panics::too_long(span).into()),
+            }
+        }
+        // Character by character, with the tables of Unicode. One character
+        // can become several: the upper case of `ß` is `SS`.
+        Method::StringToUpper => Value::string(
+            value
+                .chars()
+                .flat_map(char::to_uppercase)
+                .collect::<String>(),
+        ),
+        Method::StringToLower => Value::string(
+            value
+                .chars()
+                .flat_map(char::to_lowercase)
+                .collect::<String>(),
+        ),
+        _ => unreachable!("`{}` is no method of String", method.name()),
+    })
+}
+
+/// The most bytes that a String can have: what fits into a WebAssembly array.
+const MAX_STRING: usize = i32::MAX as usize;
+
+/// The lines of a text. Each one ends before a newline, and a carriage return
+/// right before that newline doesn't count either. Text behind the last
+/// newline is a line too, unless there is none.
+fn lines(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let (line, after) = match rest.split_once('\n') {
+            Some((line, after)) => (line.strip_suffix('\r').unwrap_or(line), after),
+            None => (rest, ""),
+        };
+        rest = after;
+        Some(line)
     })
 }
 

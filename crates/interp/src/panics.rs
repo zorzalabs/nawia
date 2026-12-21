@@ -7,7 +7,6 @@
 use std::fmt::Display;
 
 use nawia_diagnostics::{Diagnostic, Span};
-use nawia_types::Method;
 use nawia_types::tree::BinaryOp;
 
 /// On which side a number doesn't fit into an Int.
@@ -250,12 +249,71 @@ pub fn too_deep_in(function: Span) -> Diagnostic {
     .with_explanation(TOO_DEEP)
 }
 
-/// A method that the checker knows, but the interpreter doesn't yet.
-pub(crate) fn not_yet(method: Method, span: Span) -> Diagnostic {
+/// `a.abs()` doesn't fit into an Int.
+pub fn abs(a: impl Display, span: Span) -> Diagnostic {
+    does_not_fit("number", Size::TooBig, span, format!("({a}).abs()"))
+}
+
+/// `a.pow(b)` doesn't fit into an Int.
+pub fn power(size: Size, a: impl Display, b: impl Display, span: Span) -> Diagnostic {
+    does_not_fit("power", size, span, format!("({a}).pow({b})"))
+}
+
+/// `a.pow(b)` with a negative `b`.
+pub fn negative_power(a: impl Display, b: impl Display, span: Span) -> Diagnostic {
     Diagnostic::panic(
-        format!("`{}` doesn't work yet", method.name()),
+        "an Int can't be raised to a negative power",
         span,
-        "Nawia can't run this yet",
+        format!("({a}).pow({b})"),
     )
-    .with_explanation("Nothing is wrong with the program. This part of Nawia is still missing.")
+    .with_explanation("The result would be a fraction, and an Int has none.")
+    .with_help("turn the number into a Float first: `x.to_float().pow(-2.0)`")
+}
+
+/// Why a Float can't become an Int.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAnInt {
+    /// It is NaN.
+    Nan,
+    /// It is above the biggest Int.
+    TooBig,
+    /// It is below the smallest Int.
+    TooSmall,
+}
+
+/// `value.to_int()` on a Float that is no whole number of that size.
+pub fn not_an_int(problem: NotAnInt, value: impl Display, span: Span) -> Diagnostic {
+    let label = format!("this is {value}");
+    let size = match problem {
+        NotAnInt::Nan => {
+            return Diagnostic::panic("NaN can't become an Int", span, label)
+                .with_explanation(
+                    "NaN means \"not a number\". It comes out of maths that has no answer, \
+                     such as `0.0 / 0.0`.",
+                )
+                .with_help("check it first with `is_nan`");
+        }
+        NotAnInt::TooBig => Size::TooBig,
+        NotAnInt::TooSmall => Size::TooSmall,
+    };
+    does_not_fit("Float", size, span, label)
+}
+
+/// `to_fixed(digits)` with a number of digits that it doesn't write.
+pub fn digits(digits: impl Display, span: Span) -> Diagnostic {
+    Diagnostic::panic(
+        "`to_fixed` writes from 0 to 100 digits behind the point",
+        span,
+        format!("this asks for {digits}"),
+    )
+}
+
+/// `repeat` with a result that no String can hold.
+pub fn too_long(span: Span) -> Diagnostic {
+    Diagnostic::panic(
+        "this String would be too long",
+        span,
+        "the result doesn't fit",
+    )
+    .with_explanation("A String holds up to 2147483647 bytes.")
 }

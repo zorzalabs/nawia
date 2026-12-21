@@ -1480,6 +1480,12 @@ A panic stops a running program, so it has no code. It means that the program ha
 | a new item can't go to index 5 | `insert` takes an index from 0 to the length, which is the end. |
 | there is no slice from 2 to 9 | Both numbers of `slice` can be from 0 to the length, and the first one can't be the bigger one. |
 | an empty String has no code point | Check the text with `is_empty` first. |
+| this power is too big for an Int | `pow` on an `Int` gives an `Int`. For big results, turn the number into a `Float` first. There is a message like this for `abs` too: the smallest `Int` has no positive twin. |
+| an Int can't be raised to a negative power | The result would be a fraction. Use `x.to_float().pow(-2.0)`. |
+| NaN can't become an Int | NaN comes out of maths that has no answer, such as `0.0 / 0.0`. Check with `is_nan` before `to_int`. |
+| this Float is too big for an Int | `to_int` works for numbers from -9223372036854775808 to 9223372036854775807. Check the size first. |
+| `to_fixed` writes from 0 to 100 digits behind the point | Give `to_fixed` a number from 0 to 100. |
+| this String would be too long | A `String` holds up to 2147483647 bytes. `repeat` asked for more. |
 | calls are nested too deeply | Most often, a function calls itself without an end. It needs a case where it stops. |
 
 Two panics have a message that the program chooses: `panic(message)`, and `expect(message)` on a `None` or an `Err`.

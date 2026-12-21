@@ -471,9 +471,21 @@ Notes:
 - `insert(index, item)` panics unless the index is from 0 to the length, which is the end.
 - `parse_int` reads digits with an optional sign. `parse_float` also reads a fraction and an exponent, written as in a program. Anything else gives `None`, also spaces and numbers that don't fit.
 - `expect(message)` panics with that message if there is no value. For a `Result`, the panic also shows the error.
+- `abs` and `pow` on an `Int` panic if the result doesn't fit. `pow` also panics if the exponent is negative. `0.pow(0)` is 1.
+- `floor`, `ceil`, `round` and `trunc` give a `Float`. `round` goes to the nearest whole number, and a half goes away from zero: `2.5.round()` is `3.0` and `(-2.5).round()` is `-3.0`.
+- `pow`, `exp`, `ln`, `sin`, `cos`, `tan` and `atan2` give the same digits on every machine, in the interpreter and in compiled programs. The angles are in radians. `y.atan2(x)` is the angle of the point `(x, y)`. The last digit can be off by one: `1.0.exp()` prints `2.7182818284590455`.
 - `to_int` drops the fraction, and panics on NaN and on numbers that don't fit.
-- `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last.
-- `sorted_by` takes a function that says whether its first item has to come before its second: `people.sorted_by(fn(a, b) { a.age < b.age })`. It keeps the order of items if neither comes first.
+- `to_fixed(digits)` gives the number as text with exactly that many digits behind the point, rounded to the nearest one: `3.14159.to_fixed(2)` is `"3.14"`. It panics unless `digits` is from 0 to 100.
+- `index_of` on a `String` gives the position of the first place where the other text starts, counted in characters. An empty text is found at 0.
+- `split(separator)` cuts the text at each separator, from left to right: `"a,b,,c".split(",")` is `["a", "b", "", "c"]`. A text without the separator gives one piece, also the empty text. An empty separator gives the characters, like `chars`.
+- `lines` cuts the text at each newline. A carriage return right before a newline goes away with it. A newline at the very end starts no new line, so `"a\nb\n".lines()` is `["a", "b"]`, and the empty text has no lines.
+- `trim` takes away the white space at both ends, as Unicode defines it.
+- `replace(old, new)` replaces every `old`, from left to right. If `old` is empty, nothing changes.
+- `repeat(count)` gives the text that many times in a row. A count of 0 or less gives the empty text. It panics if the result would be longer than 2147483647 bytes.
+- `to_upper` and `to_lower` change each character with the tables of Unicode, so they know more than English: `"żółw".to_upper()` is `"ŻÓŁW"`. One character can become several: `"ß".to_upper()` is `"SS"`.
+- `index_of` on an array gives the position of the first item that is equal to the given one.
+- `sorted` works on `Int`, `Float` and `String`, and keeps equal items in order. NaN sorts last. Text is sorted by the numbers of its characters, so `"B"` comes before `"a"`.
+- `sorted_by` takes a function that says whether its first item has to come before its second: `people.sorted_by(fn(a, b) { a.age < b.age })`. It keeps the order of items if neither comes first. Both sort by merging: runs of 1, 2, 4 and more items are merged into runs of twice the length, and the function is asked about the next item of the right run and the next item of the left one. So the questions and their order are the same wherever the program runs.
 - `join` works on an `Array<String>`.
 - Every value that can be printed has `to_string`, also structs, enums and arrays.
 

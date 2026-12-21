@@ -1,0 +1,134 @@
+---
+source: crates/interp/tests/run/panics.rs
+expression: "all(&[\"  let smallest = -9223372036854775807 - 1\\n  print(smallest.abs())\",\n\"  let base = 10\\n  print(base.pow(19))\",\n\"  let base = -10\\n  print(base.pow(19))\",\n\"  let exponent = -2\\n  print(2.pow(exponent))\",\n\"  let nothing = 0.0 / 0.0\\n  print(nothing.to_int())\",\n\"  print(1e19.to_int())\", \"  print((-1e300).to_int())\",\n\"  print(9223372036854775808.0.to_int())\", \"  print((1.0 / 0.0).to_int())\",\n\"  let digits = 101\\n  print(1.5.to_fixed(digits))\",\n\"  print(1.5.to_fixed(-1))\", \"  print(\\\"abc\\\".repeat(1000000000))\",])"
+---
+panic: this number is too big for an Int
+
+  test.nwa:3:9
+
+  3 |   print(smallest.abs())
+    |         ^^^^^^^^^^^^^^ (-9223372036854775808).abs()
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this power is too big for an Int
+
+  test.nwa:3:9
+
+  3 |   print(base.pow(19))
+    |         ^^^^^^^^^^^^ (10).pow(19)
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this power is too small for an Int
+
+  test.nwa:3:9
+
+  3 |   print(base.pow(19))
+    |         ^^^^^^^^^^^^ (-10).pow(19)
+
+  An Int holds whole numbers down to -9223372036854775808.
+
+----------
+
+panic: an Int can't be raised to a negative power
+
+  test.nwa:3:9
+
+  3 |   print(2.pow(exponent))
+    |         ^^^^^^^^^^^^^^^ (2).pow(-2)
+
+  The result would be a fraction, and an Int has none.
+
+  help: turn the number into a Float first: `x.to_float().pow(-2.0)`
+
+----------
+
+panic: NaN can't become an Int
+
+  test.nwa:3:9
+
+  3 |   print(nothing.to_int())
+    |         ^^^^^^^^^^^^^^^^ this is NaN
+
+  NaN means "not a number". It comes out of maths that has no answer, such as
+  `0.0 / 0.0`.
+
+  help: check it first with `is_nan`
+
+----------
+
+panic: this Float is too big for an Int
+
+  test.nwa:2:9
+
+  2 |   print(1e19.to_int())
+    |         ^^^^^^^^^^^^^ this is 1e19
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this Float is too small for an Int
+
+  test.nwa:2:9
+
+  2 |   print((-1e300).to_int())
+    |         ^^^^^^^^^^^^^^^^^ this is -1e300
+
+  An Int holds whole numbers down to -9223372036854775808.
+
+----------
+
+panic: this Float is too big for an Int
+
+  test.nwa:2:9
+
+  2 |   print(9223372036854775808.0.to_int())
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is 9.223372036854776e18
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: this Float is too big for an Int
+
+  test.nwa:2:9
+
+  2 |   print((1.0 / 0.0).to_int())
+    |         ^^^^^^^^^^^^^^^^^^^^ this is inf
+
+  An Int holds whole numbers up to 9223372036854775807.
+
+----------
+
+panic: `to_fixed` writes from 0 to 100 digits behind the point
+
+  test.nwa:3:9
+
+  3 |   print(1.5.to_fixed(digits))
+    |         ^^^^^^^^^^^^^^^^^^^^ this asks for 101
+
+----------
+
+panic: `to_fixed` writes from 0 to 100 digits behind the point
+
+  test.nwa:2:9
+
+  2 |   print(1.5.to_fixed(-1))
+    |         ^^^^^^^^^^^^^^^^ this asks for -1
+
+----------
+
+panic: this String would be too long
+
+  test.nwa:2:9
+
+  2 |   print("abc".repeat(1000000000))
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^ the result doesn't fit
+
+  A String holds up to 2147483647 bytes.

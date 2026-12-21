@@ -12,6 +12,7 @@ mod control;
 mod copies;
 mod data;
 mod docs;
+mod library_cases;
 mod methods;
 mod numbers;
 mod panics;
@@ -83,10 +84,14 @@ fn output(source: &str) -> String {
 
 /// Checks that each piece of code gives this value as text.
 fn gives(cases: &[(&str, &str)]) {
+    let mut wrong = Vec::new();
     for (code, wanted) in cases {
         let found = output(body!(format!("print({code})")));
-        assert_eq!(found, format!("{wanted}\n"), "{code}");
+        if found != format!("{wanted}\n") {
+            wrong.push(format!("{code}\n  gives  {found}  wanted {wanted}"));
+        }
     }
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
 
 /// The message of a program that has to stop.

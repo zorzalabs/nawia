@@ -131,8 +131,20 @@ fn failed_expect() {
     ]));
 }
 
-/// Goes away with the rest of the library.
 #[test]
-fn missing_methods() {
-    assert_snapshot!(all(&["  print([2, 1].sorted())"]));
+fn methods_of_numbers() {
+    assert_snapshot!(all(&[
+        "  let smallest = -9223372036854775807 - 1\n  print(smallest.abs())",
+        "  let base = 10\n  print(base.pow(19))",
+        "  let base = -10\n  print(base.pow(19))",
+        "  let exponent = -2\n  print(2.pow(exponent))",
+        "  let nothing = 0.0 / 0.0\n  print(nothing.to_int())",
+        "  print(1e19.to_int())",
+        "  print((-1e300).to_int())",
+        "  print(9223372036854775808.0.to_int())",
+        "  print((1.0 / 0.0).to_int())",
+        "  let digits = 101\n  print(1.5.to_fixed(digits))",
+        "  print(1.5.to_fixed(-1))",
+        "  print(\"abc\".repeat(1000000000))",
+    ]));
 }

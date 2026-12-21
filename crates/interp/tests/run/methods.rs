@@ -1,6 +1,28 @@
 //! Methods that every program has.
 
+use crate::library_cases::CASES;
 use crate::{gives, output};
+
+#[test]
+fn of_the_library() {
+    gives(CASES);
+}
+
+/// A function of the program may print, so the order in which `sorted_by`
+/// asks it is part of what a program does.
+#[test]
+fn sorting_asks_in_a_fixed_order() {
+    let source = body!(
+        "  let sorted = [3, 1, 2, 5, 4].sorted_by(fn(a, b) {
+    print(\"{a} before {b}?\")
+    a < b
+  })
+  print(sorted)"
+    );
+    let wanted = "1 before 3?\n5 before 2?\n2 before 1?\n2 before 3?\n5 before 3?\n\
+                  4 before 1?\n4 before 2?\n4 before 3?\n4 before 5?\n[1, 2, 3, 4, 5]\n";
+    assert_eq!(output(source), wanted);
+}
 
 #[test]
 fn of_numbers() {

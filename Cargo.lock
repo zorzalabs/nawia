@@ -618,6 +618,7 @@ name = "nawia-interp"
 version = "0.1.0"
 dependencies = [
  "insta",
+ "libm",
  "nawia-diagnostics",
  "nawia-syntax",
  "nawia-types",
