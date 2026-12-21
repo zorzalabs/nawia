@@ -234,11 +234,17 @@ Both backends must print `0.1 + 0.2` as `0.30000000000000004`. Shortest float pr
 
 The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. Sections of a module are lists, so adding to one means a new length and more bytes at the end.
 
-The runtime has the printing and reading of numbers, the checks for `Int` multiplication and division, `%` on `Float`s, panics, and the calls to WASI. It is 31 KB, more than half of it for printing floats, and every program carries all of it. Reading a `Float` from text needs 20 KB more, so there is a second build of the runtime with it, and only programs that call `parse_float` get that one. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
+The runtime has the printing and reading of numbers, the checks for `Int` multiplication, division and powers, `%` on `Float`s, `trim`, panics, and the calls to WASI. It is 32 KB, more than half of it for printing floats, and every program carries all of it. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
+
+Some things need a lot of code or big tables: reading a `Float` from text, the maths of `libm`, `to_fixed`, and upper and lower case for all of Unicode. Together they are 37 KB more. So there is a second build of the runtime with them, 69 KB in all, and only programs that call one of these methods get that one.
+
+A method that works on text gets it through the memory: the program copies the bytes of its String there, the runtime reads them and writes its answer behind them, and the program makes a new String out of that.
 
 `Int` addition and subtraction are checked right in the code of the program, because they are in every loop. The check looks only at the signs of the numbers and of the result.
 
-`sin`, `exp` and friends come from the `libm` crate in both the interpreter and the runtime. The versions built into operating systems differ in the last digit.
+`sin`, `exp` and friends come from the `libm` crate in both the interpreter and the runtime. The versions built into operating systems differ in the last digit. `build.sh` compiles the crate from the source that cargo downloaded, in the version of `Cargo.lock`, so both sides use the same code. `floor`, `ceil`, `trunc`, `abs` and `sqrt` are single instructions with one right answer. `round` is written out in both, because the instruction of WebAssembly sends a half to the even neighbour.
+
+`sorted` and `sorted_by` are the same merge sort in both backends, step for step. A function of the program may print or give answers that make no sense, so the questions and their order are part of what a program does.
 
 ### The output
 
@@ -274,10 +280,6 @@ A function value is an object whose first field is a reference to code. That cod
 
 So unlike the interpreter (§7), a compiled program uses the call stack to compare or print a value that is nested very deeply, such as a list of a million `Node(1, Node(2, ...))`. If the stack runs out, the program stops with "calls are nested too deeply". Building, passing around and freeing such a value is fine.
 
-### What can't be compiled yet
-
-Before any code is made, the compiler looks for everything that the backend doesn't know. Each kind of thing gives one error (E0501) with all its places, so a program never becomes a broken module. What is left are methods of the library that the interpreter doesn't have yet either: there, the program stops when it calls one.
-
 ## 7. Interpreter and differential testing
 
 The interpreter is the reference: simple code that follows the spec line by line, slow but easy to trust.
@@ -307,4 +309,4 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. Planned: `libm` for maths, `wasm-bindgen` for the browser, `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). Planned: `wasm-bindgen` for the browser, `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).

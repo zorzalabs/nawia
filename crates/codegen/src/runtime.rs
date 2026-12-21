@@ -7,8 +7,8 @@ use wasm_encoder::SectionId;
 
 /// Made by `crates/runtime/build.sh`.
 const FILE: &[u8] = include_bytes!("runtime.wasm");
-/// The same, and it can also read a Float from text.
-const FILE_WITH_PARSING: &[u8] = include_bytes!("runtime_parse.wasm");
+/// The same with the maths library and the tables of Unicode.
+const FULL_FILE: &[u8] = include_bytes!("runtime_full.wasm");
 
 /// The magic bytes and the version of the format.
 const HEADER: usize = 8;
@@ -56,15 +56,44 @@ pub(crate) struct Runtime {
     pub is_int: u32,
     /// `parse_int(start, length)`
     pub parse_int: u32,
-    /// `parse_float(start, length)`, if this is the runtime that has it.
-    pub parse_float: Option<u32>,
+    /// `panic_float(message, value)`
+    pub panic_float: u32,
+    /// `trim_text(start, length)` gives the start and the end in one number.
+    pub trim_text: u32,
+    /// `int_abs(a, too_big)`
+    pub int_abs: u32,
+    /// `int_pow(a, b, negative, too_big, too_small)`
+    pub int_pow: u32,
+    /// What only the big runtime has.
+    pub full: Option<Full>,
+}
+
+/// The functions of the big runtime. Only programs that call one of them get
+/// it, because it is more than twice as big.
+#[derive(Clone, Copy)]
+pub(crate) struct Full {
+    /// `parse_float(start, length)`
+    pub parse_float: u32,
+    pub float_pow: u32,
+    pub float_exp: u32,
+    pub float_ln: u32,
+    pub float_sin: u32,
+    pub float_cos: u32,
+    pub float_tan: u32,
+    pub float_atan2: u32,
+    /// `fixed_text(value, digits, at)` gives the length.
+    pub fixed_text: u32,
+    /// `upper_text(start, length, at)` gives the length.
+    pub upper_text: u32,
+    /// `lower_text(start, length, at)` gives the length.
+    pub lower_text: u32,
 }
 
 impl Runtime {
-    /// `with_parsing` asks for the bigger one, which can read a Float.
-    pub fn load(with_parsing: bool) -> Self {
-        let file = match with_parsing {
-            true => FILE_WITH_PARSING,
+    /// `is_full` asks for the bigger one.
+    pub fn load(is_full: bool) -> Self {
+        let file = match is_full {
+            true => FULL_FILE,
             false => FILE,
         };
         let mut reader = Reader(&file[HEADER..]);
@@ -120,7 +149,23 @@ impl Runtime {
             float_text: export("float_text"),
             is_int: export("is_int"),
             parse_int: export("parse_int"),
-            parse_float: with_parsing.then(|| export("parse_float")),
+            panic_float: export("panic_float"),
+            trim_text: export("trim_text"),
+            int_abs: export("int_abs"),
+            int_pow: export("int_pow"),
+            full: is_full.then(|| Full {
+                parse_float: export("parse_float"),
+                float_pow: export("float_pow"),
+                float_exp: export("float_exp"),
+                float_ln: export("float_ln"),
+                float_sin: export("float_sin"),
+                float_cos: export("float_cos"),
+                float_tan: export("float_tan"),
+                float_atan2: export("float_atan2"),
+                fixed_text: export("fixed_text"),
+                upper_text: export("upper_text"),
+                lower_text: export("lower_text"),
+            }),
             sections,
         }
     }

@@ -31,10 +31,12 @@ pub(crate) struct Marks {
     pub rest: char,
     /// Text about the underlined code.
     pub label: char,
+    /// A Float.
+    pub float: char,
 }
 
 impl Marks {
-    fn bytes(self) -> [(char, &'static str); 7] {
+    fn bytes(self) -> [(char, &'static str); 8] {
         [
             (self.first, "\u{1}"),
             (self.second, "\u{2}"),
@@ -43,6 +45,7 @@ impl Marks {
             (self.title, "\u{6}"),
             (self.rest, "\u{7}"),
             (self.label, "\u{8}"),
+            (self.float, "\u{9}"),
         ]
     }
 }
@@ -80,6 +83,7 @@ impl<'f> Messages<'f> {
                 title: next('\u{e004}'),
                 rest: next('\u{e005}'),
                 label: next('\u{e006}'),
+                float: next('\u{e007}'),
             },
         }
     }

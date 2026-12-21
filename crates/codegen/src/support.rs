@@ -1,105 +1,32 @@
-//! Finds what can't be compiled yet.
-//!
-//! These are the methods that the interpreter doesn't have either. Everything
-//! is reported at once: one message for each method, with all the places where
-//! the program calls it.
+//! Looks through a program before it is compiled, to find out which runtime
+//! it needs.
 
-use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::Method;
 use nawia_types::tree::{Block, Expr, ExprKind, Place, Program, StepKind, Stmt, StmtKind};
 
-use crate::errors;
-
-/// Whether the compiler knows a method.
-fn is_there(method: Method) -> bool {
-    matches!(
-        method,
-        Method::ToString
-            | Method::IntToFloat
-            | Method::FloatSqrt
-            | Method::StringLength
-            | Method::StringIsEmpty
-            | Method::StringChars
-            | Method::StringSlice
-            | Method::StringContains
-            | Method::StringStartsWith
-            | Method::StringEndsWith
-            | Method::StringParseInt
-            | Method::StringParseFloat
-            | Method::StringCodePoint
-            | Method::ArrayLength
-            | Method::ArrayIsEmpty
-            | Method::ArrayGet
-            | Method::ArrayFirst
-            | Method::ArrayLast
-            | Method::ArrayMap
-            | Method::ArrayFilter
-            | Method::ArrayEach
-            | Method::ArrayFold
-            | Method::ArrayAny
-            | Method::ArrayAll
-            | Method::ArrayFind
-            | Method::ArrayContains
-            | Method::ArraySlice
-            | Method::ArrayConcat
-            | Method::ArrayJoin
-            | Method::ArrayPush
-            | Method::ArrayPop
-            | Method::ArrayInsert
-            | Method::ArrayRemove
-            | Method::ArrayClear
-            | Method::OptionIsSome
-            | Method::OptionIsNone
-            | Method::OptionUnwrapOr
-            | Method::OptionMap
-            | Method::OptionAndThen
-            | Method::OptionOkOr
-            | Method::OptionExpect
-            | Method::ResultIsOk
-            | Method::ResultIsErr
-            | Method::ResultUnwrapOr
-            | Method::ResultMap
-            | Method::ResultMapErr
-            | Method::ResultAndThen
-            | Method::ResultOk
-            | Method::ResultExpect
-    )
-}
-
-/// One message for each method in the program that can't be compiled.
-pub(crate) fn missing(program: &Program) -> Vec<Diagnostic> {
-    let mut found: Vec<(Method, Vec<(Span, String)>)> = Vec::new();
-    for (method, span) in calls(program) {
-        if is_there(method) {
-            continue;
-        }
-        let place = (span, "it is used here".to_string());
-        match found.iter_mut().find(|(other, _)| *other == method) {
-            Some((_, places)) => places.push(place),
-            None => found.push((method, vec![place])),
-        }
-    }
-    for (_, places) in &mut found {
-        places.sort_by_key(|(span, _)| span.start);
-    }
-    found.sort_by_key(|(_, places)| places[0].0.start);
-    let messages = found.iter().map(|(method, places)| {
-        errors::not_yet(
-            &format!("`{}`", method.name()),
-            places,
-            "write a function that does the same, until it is there",
+/// Whether a program calls a method that only the big runtime can do: the
+/// maths that takes many steps, and text that needs big tables.
+pub(crate) fn needs_full_runtime(program: &Program) -> bool {
+    calls(program).iter().any(|method| {
+        matches!(
+            method,
+            Method::FloatPow
+                | Method::FloatExp
+                | Method::FloatLn
+                | Method::FloatSin
+                | Method::FloatCos
+                | Method::FloatTan
+                | Method::FloatAtan2
+                | Method::FloatToFixed
+                | Method::StringParseFloat
+                | Method::StringToUpper
+                | Method::StringToLower
         )
-    });
-    messages.collect()
+    })
 }
 
-/// Whether a program calls this method somewhere.
-pub(crate) fn uses(program: &Program, method: Method) -> bool {
-    calls(program).iter().any(|(other, _)| *other == method)
-}
-
-/// All calls of methods in a program: which one, and where.
-fn calls(program: &Program) -> Vec<(Method, Span)> {
+/// All calls of methods in a program.
+fn calls(program: &Program) -> Vec<Method> {
     let mut finder = Finder { calls: Vec::new() };
     for constant in &program.constants {
         finder.expr(&constant.value);
@@ -111,7 +38,7 @@ fn calls(program: &Program) -> Vec<(Method, Span)> {
 }
 
 struct Finder {
-    calls: Vec<(Method, Span)>,
+    calls: Vec<Method>,
 }
 
 impl Finder {
@@ -186,7 +113,7 @@ impl Finder {
                 receiver,
                 args,
             } => {
-                self.calls.push((*method, expr.span));
+                self.calls.push(*method);
                 self.expr(receiver);
                 self.all(args);
             }
@@ -195,7 +122,7 @@ impl Finder {
                 place,
                 args,
             } => {
-                self.calls.push((*method, expr.span));
+                self.calls.push(*method);
                 self.place(place);
                 self.all(args);
             }

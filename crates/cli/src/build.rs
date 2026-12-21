@@ -21,17 +21,7 @@ pub fn build(args: &[OsString]) -> ExitCode {
     let Some(program) = checked.program else {
         return ExitCode::from(FAILURE);
     };
-    let module = match nawia_codegen::compile(&program, &file) {
-        Ok(module) => module,
-        Err(missing) => {
-            if !checked.diagnostics.is_empty() {
-                // Between the warnings and the errors.
-                eprintln!();
-            }
-            show(&file, &missing);
-            return ExitCode::from(FAILURE);
-        }
-    };
+    let module = nawia_codegen::compile(&program, &file);
     if is_same_file(Path::new(path), &out) {
         return fail(&format!(
             "`{}` is the program itself, and it would be lost\n\nhelp: {USAGE}",

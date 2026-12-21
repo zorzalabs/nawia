@@ -1340,34 +1340,6 @@ fn steps(move: Move) -> Int {
 }
 ```
 
-## Compiling to WebAssembly
-
-Only `nawia build` and `nawia run --wasm` give these messages. The program itself is fine.
-
-### E0501: something that can't be compiled yet
-
-`nawia build` and `nawia run --wasm` know the whole language. Only some methods of the library are still missing, and `nawia run` doesn't have them yet either: there the program stops when it gets to one. There is one message for each missing method, with the places where the program calls it.
-
-```nawia
-fn main() {
-  let distance = (3 - 8).abs()
-  print(distance)
-}
-```
-
-Do without it for now:
-
-```nawia
-fn without_sign(n: Int) -> Int {
-  if n < 0 { -n } else { n }
-}
-
-fn main() {
-  let distance = without_sign(3 - 8)
-  print(distance)
-}
-```
-
 ## Warnings
 
 A program with warnings can run. They are shown only if there are no errors.

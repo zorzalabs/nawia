@@ -7,7 +7,7 @@ Nawia is a small, statically typed, general purpose programming language with tw
 - **Error messages that teach.** The compiler shows your code, underlines the exact spot, explains the problem in plain words and suggests a fix.
 - **Everything in the browser.** The compiler itself will run as WebAssembly, so you can try the language without installing anything.
 
-> **Status: early work.** You can run programs, try things out in a REPL, and let the compiler explain what is wrong. Maps and parts of the library are still missing. Everything else runs in two ways that do the same: in an interpreter, and compiled to WebAssembly.
+> **Status: early work.** You can run programs, try things out in a REPL, and let the compiler explain what is wrong. Maps are still missing. Everything else runs in two ways that do the same: in an interpreter, and compiled to WebAssembly.
 
 ```
 struct Point { x: Float, y: Float }

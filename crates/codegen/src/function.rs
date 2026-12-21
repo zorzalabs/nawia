@@ -779,13 +779,8 @@ impl Builder<'_, '_> {
                 self.eval(receiver, Use::Peek)?;
                 self.as_text(&receiver.ty);
             }
-            (_, Method::IntToFloat) => {
-                self.eval(receiver, Use::Peek)?;
-                self.add(I::F64ConvertI64S);
-            }
-            (_, Method::FloatSqrt) => {
-                self.eval(receiver, Use::Peek)?;
-                self.add(I::F64Sqrt);
+            (Type::Int | Type::Float, _) => {
+                return self.number_method(method, receiver, args, expr.span);
             }
             // These two need only what all arrays have in common.
             (_, Method::ArrayLength) => {

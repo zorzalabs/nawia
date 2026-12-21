@@ -33,7 +33,7 @@ Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage. Maps and parts of the library are still missing.
+Nawia is at an early stage. Maps are still missing.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.

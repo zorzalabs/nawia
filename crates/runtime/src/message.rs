@@ -28,6 +28,9 @@ pub const REST: u8 = 7;
 /// only its start is shown.
 pub const LABEL: u8 = 8;
 
+/// Here goes the Float.
+pub const FLOAT: u8 = 9;
+
 /// How many characters of a label are shown. The interpreter has the same
 /// number.
 const MAX_LABEL: usize = 60;
@@ -43,6 +46,8 @@ pub trait Sink: Write {
 pub struct Values<'t> {
     /// The numbers.
     pub numbers: [i64; 3],
+    /// The Float.
+    pub float: f64,
     /// The text that the program gave to `panic` or `expect`.
     pub message: &'t str,
     /// What to say about the underlined code.
@@ -91,6 +96,7 @@ fn fill(
             SECOND => write!(out, "{second}")?,
             THIRD => write!(out, "{third}")?,
             LAST => write!(out, "{}", third - 1)?,
+            FLOAT => write!(out, "{:?}", values.float)?,
             INCLUDE => {
                 let other = [0, 1, 2, 3].map(|i| memory(address + i));
                 address += 4;

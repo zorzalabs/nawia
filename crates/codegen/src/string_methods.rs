@@ -69,7 +69,18 @@ impl Builder<'_, '_> {
                 self.message(&panics::no_character(span));
                 self.help(Helper::CodePoint);
             }
-            _ => unreachable!("`{}` is no method of String that is there", method.name()),
+            Method::StringIndexOf => self.help(Helper::IndexOf),
+            Method::StringSplit => self.help(Helper::Split),
+            Method::StringLines => self.help(Helper::Lines),
+            Method::StringTrim => self.help(Helper::Trim),
+            Method::StringReplace => self.help(Helper::Replace),
+            Method::StringRepeat => {
+                self.message(&panics::too_long(span));
+                self.help(Helper::Repeat);
+            }
+            Method::StringToUpper => self.help(Helper::Upper),
+            Method::StringToLower => self.help(Helper::Lower),
+            _ => unreachable!("`{}` is no method of String", method.name()),
         }
         Flow::Continue(())
     }
@@ -77,7 +88,7 @@ impl Builder<'_, '_> {
     /// Puts 1 on the stack if the byte at the position `index` of the String
     /// in the first parameter starts a character, and 0 if it is in the
     /// middle of one.
-    fn starts_character(&mut self, index: u32) {
+    pub fn starts_character(&mut self, index: u32) {
         let string = self.context.layout.string;
         self.add_all([I::LocalGet(0), I::LocalGet(index), I::ArrayGetU(string)]);
         self.add_all([I::I32Const(0xc0), I::I32And, I::I32Const(0x80), I::I32Ne]);
@@ -229,7 +240,7 @@ impl Builder<'_, '_> {
                 self.add(I::LocalSet(length));
                 let runtime = &self.context.runtime;
                 let (is_int, parse_int) = (runtime.is_int, runtime.parse_int);
-                let parse_float = runtime.parse_float;
+                let parse_float = runtime.full.map(|full| full.parse_float);
                 let inside = match helper {
                     Helper::ParseInt => Type::Int,
                     _ => Type::Float,
@@ -297,7 +308,7 @@ impl Builder<'_, '_> {
                 }
                 self.add(I::I64ExtendI32U);
             }
-            _ => unreachable!("{helper:?} has nothing to do with Strings"),
+            _ => self.string_piece_body(helper),
         }
     }
 

@@ -55,13 +55,7 @@ pub fn run(path: &OsString) -> ExitCode {
         // Between the warnings and what comes next.
         eprintln!();
     }
-    let compiled = match compile_with(&program, &file, Options::default()) {
-        Ok(compiled) => compiled,
-        Err(missing) => {
-            show(&file, &missing);
-            return ExitCode::from(FAILURE);
-        }
-    };
+    let compiled = compile_with(&program, &file, Options::default());
     let (output, result) = start(&compiled, Output::new());
     // All output comes before a message about the ending.
     if let Some(code) = output.finish() {

@@ -25,10 +25,7 @@ pub struct Seen {
 /// Runs a program in both ways, and checks that nobody can see a difference.
 pub fn both(source: &str) -> Seen {
     let file = SourceFile::new("test.nwa", source);
-    let module = compile(&checked(&file), &file).unwrap_or_else(|missing| {
-        let messages = missing.iter().map(|d| render(&file, d, Color::Off));
-        panic!("{}", messages.collect::<Vec<_>>().join("\n"))
-    });
+    let module = compile(&checked(&file), &file);
     let compiled = run_module(&module, Closed::Never);
     let (interpreted, _) = interpret(&file);
     assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
@@ -41,7 +38,7 @@ pub fn both(source: &str) -> Seen {
 pub fn copied(source: &str) -> (u64, u64) {
     let file = SourceFile::new("test.nwa", source);
     let options = Options { count_copies: true };
-    let module = compile_with(&checked(&file), &file, options).expect("it can be compiled");
+    let module = compile_with(&checked(&file), &file, options);
     let (compiled, count) = run_counting(&module.module, Closed::Never);
     let (interpreted, interpreted_count) = interpret(&file);
     assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
@@ -53,7 +50,7 @@ pub fn copied(source: &str) -> (u64, u64) {
 pub fn copied_compiled(source: &str) -> (Seen, u64) {
     let file = SourceFile::new("test.nwa", source);
     let options = Options { count_copies: true };
-    let module = compile_with(&checked(&file), &file, options).expect("it can be compiled");
+    let module = compile_with(&checked(&file), &file, options);
     let (seen, count) = run_counting(&module.module, Closed::Never);
     (seen, count.expect("the module counts"))
 }

@@ -90,6 +90,18 @@ extern "C" fn panic(address: u32, a: i64, b: i64) -> ! {
     )
 }
 
+/// Stops the program with a message that shows a Float.
+#[unsafe(no_mangle)]
+extern "C" fn panic_float(address: u32, value: f64) -> ! {
+    stop(
+        address,
+        &Values {
+            float: value,
+            ..Values::default()
+        },
+    )
+}
+
 /// Stops the program with a message about something that has `length` items.
 /// `table` lists three messages: for nothing, for one item, and for more.
 #[unsafe(no_mangle)]
@@ -185,12 +197,123 @@ extern "C" fn parse_int(start: *const u8, length: usize) -> i64 {
 /// number.
 ///
 /// To read a Float takes 20 KB of code and tables, as much as all the rest
-/// together. So the runtime is built twice, and only programs that use
-/// `parse_float` get the big one.
-#[cfg(parse_float)]
+/// of the small runtime together. So the runtime is built twice, and only
+/// programs that need one of the big things get the big one. See `full` below.
+#[cfg(full)]
 #[unsafe(no_mangle)]
 extern "C" fn parse_float(start: *const u8, length: usize) -> f64 {
     maths::parse_float(text(start, length)).unwrap_or(f64::NAN)
+}
+
+/// The things that only the big runtime has: maths that takes many steps,
+/// and text that needs the tables of Unicode.
+///
+/// The maths comes from the `libm` crate, which the interpreter uses too. So
+/// both give the same digits, on every machine and in every engine.
+#[cfg(full)]
+mod full {
+    use core::fmt::Write;
+
+    use super::{Cursor, text};
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_pow(a: f64, b: f64) -> f64 {
+        libm::pow(a, b)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_exp(a: f64) -> f64 {
+        libm::exp(a)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_ln(a: f64) -> f64 {
+        libm::log(a)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_sin(a: f64) -> f64 {
+        libm::sin(a)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_cos(a: f64) -> f64 {
+        libm::cos(a)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_tan(a: f64) -> f64 {
+        libm::tan(a)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn float_atan2(a: f64, b: f64) -> f64 {
+        libm::atan2(a, b)
+    }
+
+    /// Writes a Float with this many digits behind the point, and gives back
+    /// the length. The biggest Float has 309 digits before the point, and
+    /// the program asks for up to 100 behind it.
+    #[unsafe(no_mangle)]
+    extern "C" fn fixed_text(value: f64, digits: usize, at: *mut u8) -> usize {
+        let mut out = Cursor { at, length: 0 };
+        let _ = write!(out, "{value:.digits$}");
+        out.length
+    }
+
+    /// Writes a text in upper case, and gives back the length. One character
+    /// can become three, and none of those needs more bytes than it did, so
+    /// the result is at most three times as long.
+    #[unsafe(no_mangle)]
+    extern "C" fn upper_text(start: *const u8, length: usize, at: *mut u8) -> usize {
+        let mut out = Cursor { at, length: 0 };
+        for c in text(start, length).chars().flat_map(char::to_uppercase) {
+            let _ = out.write_char(c);
+        }
+        out.length
+    }
+
+    /// The same in lower case.
+    #[unsafe(no_mangle)]
+    extern "C" fn lower_text(start: *const u8, length: usize, at: *mut u8) -> usize {
+        let mut out = Cursor { at, length: 0 };
+        for c in text(start, length).chars().flat_map(char::to_lowercase) {
+            let _ = out.write_char(c);
+        }
+        out.length
+    }
+}
+
+/// Where a text starts and ends without the white space around it. The
+/// result holds the start in its upper half and the end in its lower half,
+/// both counted in bytes from the start of the text.
+#[unsafe(no_mangle)]
+extern "C" fn trim_text(start: *const u8, length: usize) -> u64 {
+    let all = text(start, length);
+    let from = length - all.trim_start().len();
+    let to = all.trim_end().len().max(from);
+    ((from as u64) << 32) | to as u64
+}
+
+/// The absolute value. Only the smallest Int has none.
+#[unsafe(no_mangle)]
+extern "C" fn int_abs(a: i64, too_big: u32) -> i64 {
+    match a.checked_abs() {
+        Some(result) => result,
+        None => panic(too_big, a, 0),
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn int_pow(a: i64, b: i64, negative: u32, too_big: u32, too_small: u32) -> i64 {
+    if b < 0 {
+        panic(negative, a, b)
+    }
+    match maths::power(a, b) {
+        Some(result) => result,
+        None if maths::is_power_positive(a, b) => panic(too_big, a, b),
+        None => panic(too_small, a, b),
+    }
 }
 
 #[unsafe(no_mangle)]

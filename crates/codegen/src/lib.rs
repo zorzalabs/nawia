@@ -8,12 +8,12 @@ mod arrays;
 mod closures;
 mod data;
 mod equality;
-mod errors;
 mod function;
 mod helpers;
 mod layout;
 mod messages;
 mod module;
+mod number_methods;
 mod operators;
 mod options;
 mod patterns;
@@ -21,17 +21,17 @@ mod places;
 mod reach;
 mod runtime;
 mod string_methods;
+mod string_pieces;
 mod strings;
 mod support;
 mod text;
 
 use std::collections::HashMap;
 
-use nawia_diagnostics::{Diagnostic, SourceFile, Span};
+use nawia_diagnostics::{SourceFile, Span};
 use nawia_types::tree::Program;
-use nawia_types::{FunctionId, Method, Type};
+use nawia_types::{FunctionId, Type};
 
-pub use errors::CODEGEN_CODES;
 use function::Builder;
 use helpers::Helper;
 use layout::Layout;
@@ -44,8 +44,8 @@ use runtime::Runtime;
 ///
 /// Not everything can be compiled yet. If the program uses something that
 /// can't, the result is one message for each kind of thing.
-pub fn compile(program: &Program, file: &SourceFile) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    compile_with(program, file, Options::default()).map(|compiled| compiled.module)
+pub fn compile(program: &Program, file: &SourceFile) -> Vec<u8> {
+    compile_with(program, file, Options::default()).module
 }
 
 /// A program as WebAssembly, with what is known about it.
@@ -79,16 +79,8 @@ pub struct Options {
 }
 
 /// Like [`compile`], with extras.
-pub fn compile_with(
-    program: &Program,
-    file: &SourceFile,
-    options: Options,
-) -> Result<Compiled, Vec<Diagnostic>> {
-    let missing = support::missing(program);
-    if !missing.is_empty() {
-        return Err(missing);
-    }
-    let runtime = Runtime::load(support::uses(program, Method::StringParseFloat));
+pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> Compiled {
+    let runtime = Runtime::load(support::needs_full_runtime(program));
     let mut module = Module::new(&runtime);
     let copied = options.count_copies.then(|| {
         let global = module.global(wasm_encoder::ValType::I64);
@@ -109,10 +101,10 @@ pub fn compile_with(
         places: Vec::new(),
         runtime,
     };
-    Ok(Compiled {
+    Compiled {
         module: context.program(),
         places: context.places.into_iter().collect(),
-    })
+    }
 }
 
 /// What all functions of a program share while they are compiled.

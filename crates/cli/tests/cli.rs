@@ -255,13 +255,19 @@ fn run_as_webassembly_names_a_closure() {
     assert!(err.starts_with(&wanted), "{err}");
 }
 
+/// The whole library works in a compiled program too.
 #[test]
-fn run_as_webassembly_says_what_is_missing() {
-    let path = file("wasm_missing", b"fn main() { print((-5).abs()) }\n");
+fn run_as_webassembly_knows_the_library() {
+    let path = file(
+        "wasm_library",
+        b"fn main() { print([(-5).abs().to_float().sin().to_fixed(3), \"a b\".to_upper()]) }\n",
+    );
     let out = nawia(&["run", "--wasm", &path]);
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0501]"));
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "[\"-0.959\", \"A B\"]\n"
+    );
 }
 
 #[test]
@@ -304,17 +310,6 @@ fn build_writes_a_module() {
         Some(0)
     );
     assert_eq!(std::fs::read(&other).expect("the other file"), module);
-}
-
-#[test]
-fn build_says_what_is_missing() {
-    let path = file("build_missing", b"fn main() { print((-5).abs()) }\n");
-    // An older run of this test may have left one.
-    let _ = std::fs::remove_file(path.replace(".nwa", ".wasm"));
-    let out = nawia(&["build", &path]);
-    assert_eq!(out.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E0501]"));
-    assert!(!std::path::Path::new(&path.replace(".nwa", ".wasm")).exists());
 }
 
 #[test]

@@ -38,6 +38,20 @@ pub(crate) enum Helper {
     ParseInt,
     ParseFloat,
     CodePoint,
+    Room,
+    Piece,
+    Trim,
+    Upper,
+    Lower,
+    IndexOf,
+    Repeat,
+    Split,
+    Lines,
+    Replace,
+    // The methods of numbers, in `number_methods.rs`.
+    Round,
+    ToInt,
+    ToFixed,
     // Values as text, in `text.rs`.
     Write(Type),
     Text(Type),
@@ -120,6 +134,7 @@ impl Builder<'_, '_> {
             Helper::Unique(ty) => self.unique_shape(ty),
             Helper::Equal(ty) => self.equal_shape(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_shape(*callee, ty),
+            Helper::Round | Helper::ToInt | Helper::ToFixed => self.number_shape(helper),
             _ => self.string_shape(helper),
         }
     }
@@ -138,6 +153,7 @@ impl Builder<'_, '_> {
             Helper::Unique(ty) => self.unique_body(ty),
             Helper::Equal(ty) => self.equal_body(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_body(*callee, ty),
+            Helper::Round | Helper::ToInt | Helper::ToFixed => self.number_body(helper),
             _ => self.string_body(helper),
         }
     }

@@ -11,7 +11,7 @@ repository.workspace = true
 [lints.rust]
 missing_docs = "warn"
 # `build.sh` sets it for the bigger one of the two files.
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(parse_float)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(full)"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

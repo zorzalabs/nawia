@@ -8,7 +8,7 @@ use crate::engine::{Closed, checked, run_module};
 
 fn module(source: &str) -> Vec<u8> {
     let file = SourceFile::new("test.nwa", source);
-    compile(&checked(&file), &file).expect("it can be compiled")
+    compile(&checked(&file), &file)
 }
 
 #[test]

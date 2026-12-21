@@ -36,7 +36,7 @@ fn in_node(name: &str, source: &str) -> Option<Seen> {
     }
     let host = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/run/host.mjs");
     let source = SourceFile::new("test.nwa", source);
-    let compiled = compile(&checked(&source), &source).expect("it can be compiled");
+    let compiled = compile(&checked(&source), &source);
     let module = format!("{}/node_{name}.wasm", env!("CARGO_TARGET_TMPDIR"));
     std::fs::write(&module, &compiled).expect("a place for the module");
     let out = Command::new("node").args([host, &module]).output();

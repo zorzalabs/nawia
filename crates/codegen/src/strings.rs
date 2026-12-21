@@ -257,7 +257,7 @@ impl Builder<'_, '_> {
                 ("String.parse_float", vec![string], self.value_type(&option))
             }
             Helper::CodePoint => ("String.code_point", vec![string, int], Some(ValType::I64)),
-            _ => unreachable!("{helper:?} has nothing to do with Strings"),
+            _ => return self.string_piece_shape(helper),
         };
         Shape::new(name, params, result)
     }
