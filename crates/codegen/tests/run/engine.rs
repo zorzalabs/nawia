@@ -42,12 +42,33 @@ pub struct Seen {
 
 /// Runs a program in both ways, and checks that nobody can see a difference.
 pub fn both(source: &str) -> Seen {
+    try_both(source).unwrap_or_else(|TooBig| panic!("{}\n{source}", TooBig.message()))
+}
+
+/// The same, but a program that needs more memory than the test engine has
+/// gives `TooBig`, and the interpreter doesn't run. For random programs,
+/// which can grow without a limit.
+pub fn try_both(source: &str) -> Result<Seen, TooBig> {
     let file = SourceFile::new("test.nwa", source);
     let module = compile(&checked(&file), &file);
-    let compiled = run_module(&module, Closed::Never);
+    let compiled = try_run(&module, Closed::Never)?.seen;
     let (interpreted, _) = interpret(&file);
     assert_eq!(compiled, interpreted, "compiled, interpreted\n{source}");
-    compiled
+    Ok(compiled)
+}
+
+/// A compiled program needed more than `HEAP_LIMIT` bytes at one time. The
+/// interpreter has no such limit, so there is nothing to compare.
+#[derive(Debug)]
+pub struct TooBig;
+
+impl TooBig {
+    pub fn message(&self) -> String {
+        format!(
+            "the program needs more than the {} MB of memory that the test engine gives it",
+            HEAP_LIMIT >> 20
+        )
+    }
 }
 
 /// How many items a program copied because one side of a shared value
@@ -186,6 +207,17 @@ pub fn run_module(module: &[u8], closed: Closed) -> Seen {
 
 /// Also reads the counter of copied items, if the module has one.
 pub fn run_counting(module: &[u8], closed: Closed) -> (Seen, Option<u64>) {
+    let ran = try_run(module, closed).unwrap_or_else(|TooBig| panic!("{}", TooBig.message()));
+    (ran.seen, ran.copied)
+}
+
+/// What a compiled program did, and what it measured if it was asked to.
+pub struct Ran {
+    pub seen: Seen,
+    pub copied: Option<u64>,
+}
+
+pub fn try_run(module: &[u8], closed: Closed) -> Result<Ran, TooBig> {
     wasmparser::validate(module).expect("the module should be valid");
     let module = Module::new(&ENGINE, module).expect("the module should load");
     let mut linker = Linker::new(&ENGINE);
@@ -218,14 +250,17 @@ pub fn run_counting(module: &[u8], closed: Closed) -> (Seen, Option<u64>) {
     let instance = linker.instantiate(&mut store, &module).expect("it starts");
     let start = instance.get_typed_func::<(), ()>(&mut store, "_start");
     let result = start.expect("a start").call(&mut store, ());
-    if let Err(error) = result
-        && !error.is::<Exit>()
-    {
-        panic!("the engine stopped the program: {error:?}");
+    match result {
+        Err(error) if error.is::<wasmtime::GcHeapOutOfMemory<()>>() => return Err(TooBig),
+        Err(error) if !error.is::<Exit>() => panic!("the engine stopped the program: {error:?}"),
+        _ => {}
     }
     let copied = instance.get_global(&mut store, "copied");
     let copied = copied.and_then(|global| global.get(&mut store).i64());
-    (store.into_data().seen, copied.map(|count| count as u64))
+    Ok(Ran {
+        seen: store.into_data().seen,
+        copied: copied.map(|count| count as u64),
+    })
 }
 
 fn fd_write(mut caller: Caller<World>, file: i32, pieces: i32, count: i32, written: i32) -> i32 {

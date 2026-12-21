@@ -11,7 +11,7 @@
 
 use proptest::prelude::*;
 
-use crate::engine::both;
+use crate::engine::{TooBig, try_both};
 
 const START: &str = "
 struct Pair { items: Array<Int>, rows: Array<Array<Int>>, n: Int }
@@ -328,6 +328,13 @@ proptest! {
 
     #[test]
     fn changes_stay_where_they_are_made(code in statements()) {
-        both(&format!("{START}{code}{END}"));
+        // Some programs double their arrays in loops and need more memory
+        // than the test engine has. Such a case is skipped, and proptest
+        // counts it as a rejected case: too many of them fail the test.
+        let ran = try_both(&format!("{START}{code}{END}"));
+        if ran.is_err() {
+            eprintln!("skipped: {}", TooBig.message());
+        }
+        prop_assume!(ran.is_ok(), "{}", TooBig.message());
     }
 }

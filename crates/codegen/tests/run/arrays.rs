@@ -281,6 +281,18 @@ fn garbage() {
     assert_eq!(output(source), "4498500\n3\n");
 }
 
+/// A program that holds more than the test engine has room for is reported
+/// as too big, not as a failure of the backend.
+#[test]
+fn too_big_for_the_test_engine() {
+    let source = body!(
+        "  var big: Array<Int> = []
+  for i in 0..6000000 { big.push(i) }
+  print(big.length())"
+    );
+    assert!(crate::engine::try_both(source).is_err());
+}
+
 /// The methods that only look at their array.
 #[test]
 fn methods_that_read() {

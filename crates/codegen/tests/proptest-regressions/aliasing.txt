@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0825d684d0022702f3d74ebf09678ce69f2b813ed6572b459ee4e0e4c3390362 # shrinks to code = "for x in xs {\nxs.push(x)\nfor x in ys {\nxs.push(x)\nif true {\nvar fresh = [[0, 2], put_away(ys), [3], [4, 5, 6]]\nvar taken = fresh.slice(0, min(fresh.length(), 0))\nif fresh.length() > 0 { fresh[0].push(0) }\nprint(fresh)\nprint(taken)\nother = taken\n}\nys = grid.fold(ys, fn(all, row) { all.concat(row.slice(0, min(row.length(), 1))) })\n}\n}\n"
