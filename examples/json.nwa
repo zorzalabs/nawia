@@ -1,15 +1,13 @@
 // A small JSON parser. Every function takes the place where it starts to read,
 // and gives back what it read together with the place behind it.
 
-struct Field { key: String, value: Json }
-
 enum Json {
   Null,
   Boolean(Bool),
   Number(Float),
   Text(String),
   List(Array<Json>),
-  Object(Array<Field>),
+  Object(Map<String, Json>),
 }
 
 struct Problem { message: String, at: Int }
@@ -24,8 +22,6 @@ fn to_string(problem: Problem) -> String {
 
 // Printing it as JSON again.
 
-fn to_string(field: Field) -> String { "{quoted(field.key)}: {field.value}" }
-
 fn to_string(json: Json) -> String {
   match json {
     Null => "null",
@@ -34,7 +30,10 @@ fn to_string(json: Json) -> String {
     Text(text) => quoted(text),
     List(items) => "{items}",
     Object(fields) => {
-      let parts = fields.map(to_string)
+      var parts: Array<String> = []
+      for (key, value) in fields.entries() {
+        parts.push("{quoted(key)}: {value}")
+      }
       "\{{parts.join(", ")}\}"
     }
   }
@@ -150,7 +149,7 @@ fn parse_list(chars: Array<String>, start: Int) -> Result<Step, Problem> {
 }
 
 fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
-  var fields: Array<Field> = []
+  var fields: Map<String, Json> = [:]
   var at = skip_space(chars, start)
   if char_at(chars, at) == "}" { return Ok(Step { value: Object(fields), next: at + 1 }) }
   while true {
@@ -160,7 +159,9 @@ fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
     at = skip_space(chars, key.next)
     if char_at(chars, at) != ":" { return Err(fail("a `:` is missing", at)) }
     let value = parse_value(chars, at + 1)?
-    fields.push(Field { key: key.text, value: value.value })
+    // As in most parsers, a key that comes again replaces the first value,
+    // and keeps its place.
+    fields[key.text] = value.value
     at = skip_space(chars, value.next)
     match char_at(chars, at) {
       "," => { at += 1 }
@@ -173,8 +174,17 @@ fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
 /// The value of a field. `None` if this is no object, or has no such field.
 fn field(json: Json, key: String) -> Option<Json> {
   match json {
-    Object(fields) => fields.find(fn(f) { f.key == key }).map(fn(f) { f.value }),
+    Object(fields) => fields.get(key),
     _ => None,
+  }
+}
+
+/// How many values there are, counting those inside of lists and objects.
+fn size(json: Json) -> Int {
+  match json {
+    List(items) => items.fold(1, fn(sum, item) { sum + size(item) }),
+    Object(fields) => fields.values().fold(1, fn(sum, value) { sum + size(value) }),
+    _ => 1,
   }
 }
 
@@ -186,6 +196,11 @@ fn main() {
       print("name: {json.field("name")}")
       print("deep: {json.field("nested").and_then(fn(nested) { nested.field("deep") })}")
       print("color: {json.field("color")}")
+      print("values: {size(json)}")
+      let same = parse("\{\"age\": 0.5, \"name\": \"Nawia\"\}")
+      let other = parse("\{\"name\": \"Nawia\", \"age\": 0.5\}")
+      print("same in another order: {same == other}")
+      print(parse("\{\"a\": 1, \"b\": 2, \"a\": 3\}"))
     }
     Err(problem) => print(problem),
   }

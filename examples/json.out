@@ -2,6 +2,9 @@
 name: Some("Nawia")
 deep: Some([[], [true, -1500.0]])
 color: None
+values: 14
+same in another order: true
+Ok({"a": 3.0, "b": 2.0})
   <- a value is missing at position 0
 [1, 2  <- a `,` or `]` is missing at position 5
 [1 2]  <- a `,` or `]` is missing at position 3
