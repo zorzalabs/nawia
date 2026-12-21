@@ -4,7 +4,7 @@ Every program has these functions and methods. The rules are in [the specificati
 
 This page is written by a test from the table that the compiler uses, so it is always right. Don't change it by hand.
 
-In the types, `T` and `E` are the types inside the value before the dot: the items of an `Array<T>`, the value of an `Option<T>`, the value and the error of a `Result<T, E>`. `U` and `F` can be any type. A star marks the methods that change the array in place, so they need a `var`.
+In the types, `T` and `E` are the types inside the value before the dot: the items of an `Array<T>`, the value of an `Option<T>`, the value and the error of a `Result<T, E>`. `K` and `V` are the keys and the values of a `Map<K, V>`. `U` and `F` can be any type. A star marks the methods that change the array or the map in place, so they need a `var`.
 
 ## Functions and constants
 
@@ -103,6 +103,21 @@ In the types, `T` and `E` are the types inside the value before the dot: the ite
 | `sorted` | `fn() -> Array<T>` | A new array with the items from small to big. Equal items stay in their order. |
 | `sorted_by` | `fn(fn(T, T) -> Bool) -> Array<T>` | A new array in the order of the function, which says whether its first item has to come before its second one. |
 | `join` | `fn(String) -> String` | All the texts in a row, with this text between them. |
+
+## Map<K, V>
+
+| Method | Type | What it does |
+|---|---|---|
+| `length` | `fn() -> Int` | How many keys the map has. |
+| `is_empty` | `fn() -> Bool` | Whether the map has no keys. |
+| `get` | `fn(K) -> Option<V>` | The value of this key, or `None` if the map doesn't have the key. |
+| `contains_key` | `fn(K) -> Bool` | Whether the map has this key. |
+| `remove`* | `fn(K)` | Takes the key and its value out. Does nothing if the map doesn't have the key. |
+| `clear`* | `fn()` | Takes all keys out. |
+| `keys` | `fn() -> Array<K>` | The keys, in the order in which they were added. |
+| `values` | `fn() -> Array<V>` | The values, in the order in which their keys were added. |
+| `entries` | `fn() -> Array<MapEntry<K, V>>` | Each key with its value, in the order in which they were added. `for (key, value) in map.entries()` walks through them. |
+| `each` | `fn(fn(K, V))` | Calls the function with each key and its value, in the order in which they were added. |
 
 ## Option<T>
 

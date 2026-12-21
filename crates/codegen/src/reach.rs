@@ -174,7 +174,7 @@ impl Search {
     /// The code in the `[ ]` of a place.
     fn place(&mut self, place: &Place) {
         for step in &place.steps {
-            if let StepKind::Index(index) = &step.kind {
+            if let StepKind::Index(index) | StepKind::Key(index) = &step.kind {
                 self.expr(index);
             }
         }
@@ -201,6 +201,12 @@ impl Search {
             }
             ExprKind::Struct(fields) => {
                 for (_, value) in fields {
+                    self.expr(value);
+                }
+            }
+            ExprKind::Map(entries) => {
+                for (key, value) in entries {
+                    self.expr(key);
                     self.expr(value);
                 }
             }

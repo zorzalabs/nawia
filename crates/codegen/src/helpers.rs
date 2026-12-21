@@ -8,6 +8,7 @@ use crate::Context;
 use crate::array_methods::ArrayMethod;
 use crate::closures::Callee;
 use crate::function::Builder;
+use crate::maps::MapMethod;
 
 /// A function that the compiler writes itself.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -64,7 +65,19 @@ pub(crate) enum Helper {
     Remove(Type),
     /// A method that only looks at its array, in `array_methods.rs`.
     ArrayMethod(ArrayMethod),
-    /// An array or a struct that nobody else holds.
+    // Maps, in `maps.rs`. The type is that of the map.
+    HashString,
+    MapSlotOf(Type),
+    MapFind(Type),
+    MapAdd(Type),
+    MapAt(Type),
+    MapValueAt(Type),
+    MapSlot(Type),
+    MapRebuild(Type),
+    MapRemove(Type),
+    /// A method that only looks at its map.
+    MapMethod(MapMethod),
+    /// An array, a map or a struct that nobody else holds.
     Unique(Type),
     /// `==` on two values with parts, in `equality.rs`.
     Equal(Type),
@@ -131,6 +144,16 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_shape(helper),
             Helper::ArrayMethod(call) => self.array_method_shape(call),
+            Helper::HashString
+            | Helper::MapSlotOf(_)
+            | Helper::MapFind(_)
+            | Helper::MapAdd(_)
+            | Helper::MapAt(_)
+            | Helper::MapValueAt(_)
+            | Helper::MapSlot(_)
+            | Helper::MapRebuild(_)
+            | Helper::MapRemove(_)
+            | Helper::MapMethod(_) => self.map_shape(helper),
             Helper::Unique(ty) => self.unique_shape(ty),
             Helper::Equal(ty) => self.equal_shape(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_shape(*callee, ty),
@@ -150,6 +173,16 @@ impl Builder<'_, '_> {
             | Helper::Insert(_)
             | Helper::Remove(_) => self.array_body(helper),
             Helper::ArrayMethod(call) => self.array_method_body(call),
+            Helper::HashString
+            | Helper::MapSlotOf(_)
+            | Helper::MapFind(_)
+            | Helper::MapAdd(_)
+            | Helper::MapAt(_)
+            | Helper::MapValueAt(_)
+            | Helper::MapSlot(_)
+            | Helper::MapRebuild(_)
+            | Helper::MapRemove(_)
+            | Helper::MapMethod(_) => self.map_body(helper),
             Helper::Unique(ty) => self.unique_body(ty),
             Helper::Equal(ty) => self.equal_body(ty),
             Helper::Wrapper(callee, ty) => self.wrapper_body(*callee, ty),

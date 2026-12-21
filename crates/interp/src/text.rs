@@ -6,6 +6,7 @@ use nawia_diagnostics::Span;
 use nawia_types::tree::Program;
 
 use crate::machine::{Machine, Run};
+use crate::map::Key;
 use crate::value::{Owner, Value};
 
 /// What is still to be written.
@@ -65,6 +66,24 @@ impl Machine<'_> {
                     todo.push(Todo::Text("]".into()));
                     list(items, &mut todo);
                 }
+                Value::Map(table) if table.is_empty() => out.push_str("[:]"),
+                Value::Map(table) => {
+                    out.push('[');
+                    todo.push(Todo::Text("]".into()));
+                    let entries: Vec<(&Key, &Value)> = table.entries().collect();
+                    for (i, (key, value)) in entries.into_iter().enumerate().rev() {
+                        todo.push(Todo::Value(value));
+                        let comma = if i == 0 { "" } else { ", " };
+                        todo.push(Todo::Text(format!("{comma}{}: ", key_text(key)).into()));
+                    }
+                }
+                Value::Entry(parts) => {
+                    out.push_str("MapEntry { key: ");
+                    todo.push(Todo::Text(" }".into()));
+                    todo.push(Todo::Value(&parts[1]));
+                    todo.push(Todo::Text(", value: ".into()));
+                    todo.push(Todo::Value(&parts[0]));
+                }
                 Value::Struct(id, fields) => {
                     let declared = &program.structs[id.0];
                     out.push_str(&declared.name);
@@ -111,6 +130,19 @@ fn variant_name(program: &Program, owner: Owner, index: u32) -> &str {
         (Owner::Result, 0) => "Ok",
         (Owner::Result, _) => "Err",
         (Owner::Enum(id), _) => &program.enums[id as usize].variants[index as usize].name,
+    }
+}
+
+/// A key of a map as text, the way it looks inside of a value.
+pub(crate) fn key_text(key: &Key) -> String {
+    match key {
+        Key::Int(value) => value.to_string(),
+        Key::Bool(value) => value.to_string(),
+        Key::String(text) => {
+            let mut out = String::new();
+            quote(text, &mut out);
+            out
+        }
     }
 }
 

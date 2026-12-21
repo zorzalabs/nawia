@@ -1,0 +1,74 @@
+---
+source: crates/types/tests/messages/maps.rs
+expression: "crate ::\nshow(&\n[body!(\"  let ages = [\\\"Ada\\\": 36]\\n  for age in ages { print(age) }\"),\nbody!(\"  let ages = [\\\"Ada\\\": 36]\\n  for (name, age) in ages { print(name) }\"),\nbody!(\"  for (a, b) in 0..10 { print(a) }\"),\nbody!(\"  for (a, b) in [\\\"x\\\", \\\"y\\\"] { print(a) }\"),\nbody!(\"  let ages = [\\\"Ada\\\": 36]\\n  for (x, x) in ages.entries() { print(x) }\"),])"
+---
+error[E0315]: a `for` loop can't walk through this
+
+  test.nwa:3:14
+
+  3 |   for age in ages { print(age) }
+    |              ^^^^ this is a Map<String, Int>
+
+  A `for` loop walks through an array or a range such as `0..10`.
+
+  help: `entries` gives each key with its value: `for (key, value) in`. `keys`
+  and `values` give only those
+
+  3 |   for age in ages.entries() { print(age) }
+    |                  ~~~~~~~~~~
+
+----------
+
+error[E0323]: `for (key, value)` works only on the entries of a map
+
+  test.nwa:3:8
+
+  3 |   for (name, age) in ages { print(name) }
+    |        ^^^^^^^^^     ---- this is a Map<String, Int>
+    |        |
+    |        these two names stand for a key and its value
+
+  help: `entries` gives each key of a map with its value
+
+  3 |   for (name, age) in ages.entries() { print(name) }
+    |                          ~~~~~~~~~~
+
+----------
+
+error[E0323]: `for (key, value)` works only on the entries of a map
+
+  test.nwa:2:8
+
+  2 |   for (a, b) in 0..10 { print(a) }
+    |        ^^^^     ----- this is a range of numbers
+    |        |
+    |        these two names stand for a key and its value
+
+  help: a range gives one number in each round, so write one name: `for i in`
+
+----------
+
+error[E0323]: `for (key, value)` works only on the entries of a map
+
+  test.nwa:2:8
+
+  2 |   for (a, b) in ["x", "y"] { print(a) }
+    |        ^^^^     ---------- this is an Array<String>
+    |        |
+    |        these two names stand for a key and its value
+
+  help: an array gives one item in each round, so write one name: `for item
+  in`
+
+----------
+
+error[E0204]: there are two variables called `x`
+
+  test.nwa:3:11
+
+  3 |   for (x, x) in ages.entries() { print(x) }
+    |        -  ^ this name is already taken
+    |        |
+    |        the first one is here
+
+  help: give one of them another name

@@ -5,12 +5,10 @@ use nawia_types::Method;
 use nawia_types::tree::{Expr, Place};
 
 use crate::machine::{Machine, Run};
+use crate::map::{self, Key, Table};
 use crate::panics::{self, Length, Size};
 use crate::places::position;
 use crate::value::{Items, Owner, Value};
-
-/// How much of an error value a failed `expect` shows.
-const MAX_SHOWN: usize = 60;
 
 impl Machine<'_> {
     /// Calls a method that only looks at its value. `span` is the whole call.
@@ -29,6 +27,7 @@ impl Machine<'_> {
             Value::Float(value) => float(method, *value, &args, span),
             Value::String(text) => string(method, text, &args, span),
             Value::Array(items) => self.array_method(method, items, &args, span),
+            Value::Map(table) => self.map_method(method, table, &args, span),
             Value::Variant(Owner::Option, index, values) => {
                 let inside = (*index == 0).then(|| &values[0]);
                 self.option_method(method, inside, &args, span)
@@ -42,6 +41,36 @@ impl Machine<'_> {
             }
             _ => unreachable!("the other types have only `to_string`"),
         }
+    }
+
+    fn map_method(
+        &mut self,
+        method: Method,
+        table: &Table,
+        args: &[Value],
+        span: Span,
+    ) -> Run<Value> {
+        let entries = || table.entries();
+        Ok(match method {
+            Method::MapLength => count(table.len()),
+            Method::MapIsEmpty => Value::Bool(table.is_empty()),
+            Method::MapGet => Value::option(table.get(&Key::of(&args[0])).cloned()),
+            Method::MapContainsKey => Value::Bool(table.get(&Key::of(&args[0])).is_some()),
+            Method::MapKeys => Value::array(entries().map(|(key, _)| key.value()).collect()),
+            Method::MapValues => Value::array(entries().map(|(_, value)| value.clone()).collect()),
+            Method::MapEntries => Value::array(
+                entries()
+                    .map(|(key, value)| Value::Entry(Items::new(vec![key.value(), value.clone()])))
+                    .collect(),
+            ),
+            Method::MapEach => {
+                for (key, value) in entries() {
+                    self.call_value(&args[0], vec![key.value(), value.clone()], span)?;
+                }
+                Value::Unit
+            }
+            _ => unreachable!("`{}` is no method of a map", method.name()),
+        })
     }
 
     fn array_method(
@@ -187,11 +216,7 @@ impl Machine<'_> {
             (Method::ResultAndThen, Ok(value)) => return call(value),
             (Method::ResultExpect, Ok(value)) => value.clone(),
             (Method::ResultExpect, Err(value)) => {
-                let mut found = format!("Err({})", self.text_inside(value, span)?);
-                if let Some((end, _)) = found.char_indices().nth(MAX_SHOWN) {
-                    found.truncate(end);
-                    found.push_str("...");
-                }
+                let found = panics::shown(format!("Err({})", self.text_inside(value, span)?));
                 return Err(panics::nothing_there(text(&args[0]), &found, span).into());
             }
             _ => unreachable!("`{}` is no method of this type", method.name()),
@@ -209,8 +234,19 @@ impl Machine<'_> {
         let indexes = self.indexes(place)?;
         let mut args = self.values(args)?;
         self.change(place, &indexes, |value, copied| {
-            let Value::Array(items) = value else {
-                unreachable!("only arrays have methods that change them");
+            let items = match value {
+                Value::Array(items) => items,
+                Value::Map(table) => {
+                    match method {
+                        Method::MapRemove => map::change(table, copied).remove(&Key::of(&args[0])),
+                        // Others may still see the old contents, but there is
+                        // no need to copy them first.
+                        Method::MapClear => *table = Default::default(),
+                        _ => unreachable!("`{}` changes no map", method.name()),
+                    }
+                    return Ok(Value::Unit);
+                }
+                _ => unreachable!("only arrays and maps have methods that change them"),
             };
             let length = items.len();
             Ok(match method {

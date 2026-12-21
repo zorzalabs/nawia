@@ -25,6 +25,8 @@ const MAX_SIZE: usize = 500;
 pub(crate) enum Origin {
     /// The items of `[]`.
     Items,
+    /// The keys or the values of `[:]`.
+    Entries,
     /// The value in a `None`.
     Value,
     /// The error type of an `Ok`.
@@ -110,6 +112,8 @@ impl Unknowns {
             Type::Array(item) => Type::Array(part(&item)?),
             Type::Option(value) => Type::Option(part(&value)?),
             Type::Result(value, error) => Type::Result(part(&value)?, part(&error)?),
+            Type::Map(key, value) => Type::Map(part(&key)?, part(&value)?),
+            Type::MapEntry(key, value) => Type::MapEntry(part(&key)?, part(&value)?),
             Type::Function(params, result) => {
                 let params: Option<Vec<Type>> =
                     params.iter().map(|param| Some(*part(param)?)).collect();
@@ -157,7 +161,9 @@ impl Unknowns {
             (Type::Array(a), Type::Array(b)) | (Type::Option(a), Type::Option(b)) => {
                 self.unify_some(a, b, at, left)
             }
-            (Type::Result(value_a, error_a), Type::Result(value_b, error_b)) => {
+            (Type::Result(value_a, error_a), Type::Result(value_b, error_b))
+            | (Type::Map(value_a, error_a), Type::Map(value_b, error_b))
+            | (Type::MapEntry(value_a, error_a), Type::MapEntry(value_b, error_b)) => {
                 self.unify_some(value_a, value_b, at, left)?;
                 self.unify_some(error_a, error_b, at, left)
             }

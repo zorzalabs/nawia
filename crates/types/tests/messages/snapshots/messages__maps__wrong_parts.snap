@@ -1,0 +1,85 @@
+---
+source: crates/types/tests/messages/maps.rs
+expression: "crate ::\nshow(&\n[body!(\"  let ages = [\\\"Ada\\\": 36]\\n  print(ages[36])\"),\nbody!(\"  let ages = [\\\"Ada\\\": 36]\\n  print(ages.get(36))\"),\nbody!(\"  var ages = [\\\"Ada\\\": 36]\\n  ages[\\\"Alan\\\"] = \\\"41\\\"\"),\nbody!(\"  let ages = [\\\"Ada\\\": 36]\\n  ages.remove(\\\"Ada\\\")\"),\nbody!(\"  let nothing = [:]\"),])"
+---
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:3:14
+
+  2 |   let ages = ["Ada": 36]
+    |               ----- this is why it should be a String
+  3 |   print(ages[36])
+    |              ^^ this is an Int
+
+  What stands in the `[ ]` of a map is one of its keys.
+
+  help: turn it into text
+
+  3 |   print(ages[36.to_string()])
+    |                ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:3:18
+
+  2 |   let ages = ["Ada": 36]
+    |               ----- this is why it should be a String
+  3 |   print(ages.get(36))
+    |                  ^^ this is an Int
+
+  `get` on Map<String, Int> takes a String.
+
+  help: turn it into text
+
+  3 |   print(ages.get(36.to_string()))
+    |                    ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be an Int, but it is a String
+
+  test.nwa:3:18
+
+  2 |   var ages = ["Ada": 36]
+    |       ----           -- this is why it should be an Int
+    |       |
+    |       `ages["Alan"]` is an Int
+  3 |   ages["Alan"] = "41"
+    |                  ^^^^ this is a String
+
+  help: a number has no quotes
+
+  3 |   ages["Alan"] = 41
+    |                  ~~
+
+----------
+
+error[E0207]: `ages` can't change, because it was made with `let`
+
+  test.nwa:3:3
+
+  2 |   let ages = ["Ada": 36]
+    |       ---- it is declared here
+  3 |   ages.remove("Ada")
+    |   ^^^^ this would change it
+
+  help: to let it change, write `var`
+
+  2 |   var ages = ["Ada": 36]
+    |   ~~~
+
+----------
+
+error[E0302]: what does this map hold?
+
+  test.nwa:2:17
+
+  2 |   let nothing = [:]
+    |                 ^^^ the types of its keys and values are not clear
+
+  Nothing in the code around it decides that.
+
+  help: write the type, for example like this: `let ages: Map<String, Int> =
+  [:]`

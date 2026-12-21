@@ -120,9 +120,8 @@ fn look_into(globals: &Globals, value: &ast::Expr, found: &mut Found, reports: &
         {
             parts.extend(args);
         }
-        ast::ExprKind::Map(_) => {
-            found.is_broken = true;
-            reports.join("map", errors::no_maps(value.span));
+        ast::ExprKind::Map(entries) => {
+            parts.extend(entries.iter().flat_map(|(key, value)| [key, value]));
         }
         ast::ExprKind::Call { .. } => not_allowed("a call", value.span),
         ast::ExprKind::Closure { .. } => not_allowed("a function", value.span),
@@ -177,6 +176,13 @@ impl Numbers {
             ExprKind::Struct(fields) => {
                 for (_, part) in fields {
                     self.work_out(part, reports);
+                }
+                return None;
+            }
+            ExprKind::Map(entries) => {
+                for (key, value) in entries {
+                    self.work_out(key, reports);
+                    self.work_out(value, reports);
                 }
                 return None;
             }

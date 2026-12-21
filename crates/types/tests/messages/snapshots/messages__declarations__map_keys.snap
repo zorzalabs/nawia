@@ -1,0 +1,58 @@
+---
+source: crates/types/tests/messages/declarations.rs
+expression: "crate ::\nshow(&\n[\"struct A { x: Map<Float, Int>, y: Map<A, Int>, z: Map<fn(), Int> }\\n\",\n\"struct A { x: Map<String> }\\n\",])"
+---
+error[E0317]: a map can't have keys of this type
+
+  test.nwa:1:19
+
+  1 | struct A { x: Map<Float, Int>, y: Map<A, Int>, z: Map<fn(), Int> }
+    |                   ^^^^^ the keys would be a Float
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
+
+----------
+
+error[E0317]: a map can't have keys of this type
+
+  test.nwa:1:39
+
+  1 | struct A { x: Map<Float, Int>, y: Map<A, Int>, z: Map<fn(), Int> }
+    |                                       ^ the keys would be an A
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
+
+----------
+
+error[E0317]: a map can't have keys of this type
+
+  test.nwa:1:55
+
+  1 | struct A { x: Map<Float, Int>, y: Map<A, Int>, z: Map<fn(), Int> }
+    |                                                       ^^^^ the keys would be a function `fn()`
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
+
+----------
+
+error[E0308]: Map takes 2 types in `< >`, but this has 1
+
+  test.nwa:1:15
+
+  1 | struct A { x: Map<String> }
+    |               ^^^^^^^^^^^ something is missing here
+
+  help: write the type of the keys and the type of the values: `Map<String,
+  Int>`

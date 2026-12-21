@@ -34,11 +34,14 @@ pub const CHECKER_CODES: &[&str] = &[
     COMPARE_FUNCTIONS,
     BAD_LOOP,
     NO_INDEX,
-    NO_MAPS,
+    BAD_KEY,
     ENDLESS,
     WRONG_ITEMS,
     NO_WAY_OUT,
     OTHER_ERROR,
+    KEY_TWICE,
+    NOT_ENTRIES,
+    ENTRY_LITERAL,
     MISSING_CASES,
     PATTERN_TYPE,
     PATTERN_COUNT,
@@ -79,11 +82,14 @@ const PRINT_FUNCTION: &str = "E0313";
 const COMPARE_FUNCTIONS: &str = "E0314";
 const BAD_LOOP: &str = "E0315";
 const NO_INDEX: &str = "E0316";
-const NO_MAPS: &str = "E0317";
+const BAD_KEY: &str = "E0317";
 const ENDLESS: &str = "E0318";
 const WRONG_ITEMS: &str = "E0319";
 const NO_WAY_OUT: &str = "E0320";
 const OTHER_ERROR: &str = "E0321";
+const KEY_TWICE: &str = "E0322";
+const NOT_ENTRIES: &str = "E0323";
+const ENTRY_LITERAL: &str = "E0324";
 const MISSING_CASES: &str = "E0401";
 const PATTERN_TYPE: &str = "E0402";
 const PATTERN_COUNT: &str = "E0403";
@@ -208,16 +214,81 @@ pub(crate) fn type_arguments(
         ("Result", _) => error.with_help(
             "write the type of the value and the type of the error: `Result<Int, String>`",
         ),
+        ("Map", _) => error
+            .with_help("write the type of the keys and the type of the values: `Map<String, Int>`"),
+        ("MapEntry", _) => error.with_help(
+            "write the type of the key and the type of the value: `MapEntry<String, Int>`",
+        ),
         _ => error.with_help(format!("write it like this: `{name}<Int>`")),
     }
 }
 
-pub(crate) fn no_maps(span: Span) -> Diagnostic {
-    Diagnostic::error(NO_MAPS, "maps don't work yet", span, "this needs a map")
-        .with_explanation(
-            "They are part of the language, but this version of the compiler can't build them.",
-        )
-        .with_help("until then, an array of structs with a key and a value can do the job")
+/// `one` is the type that the keys would have: `a Float`.
+pub(crate) fn bad_key(span: Span, one: &str) -> Diagnostic {
+    Diagnostic::error(
+        BAD_KEY,
+        "a map can't have keys of this type",
+        span,
+        format!("the keys would be {one}"),
+    )
+    .with_explanation(
+        "The keys of a map are Strings, Ints or Bools. A map finds a key by comparing it \
+         with the ones it has, and for these three types it is always clear when two are \
+         the same.",
+    )
+    .with_help("a String works as a key for anything: `value.to_string()`")
+}
+
+/// `key` is the key as the program writes it.
+pub(crate) fn key_twice(key: &str, span: Span, first: Span) -> Diagnostic {
+    Diagnostic::error(
+        KEY_TWICE,
+        format!("the key `{key}` is in this map twice"),
+        span,
+        "this is the second one",
+    )
+    .with_label(first, "the first one is here")
+    .with_explanation("A map has one value for each key, so the first value would be lost.")
+    .with_help("leave one of them out")
+}
+
+/// `for (key, value) in` something that isn't the entries of a map. `span`
+/// is the two names, and `what` says what the loop walks through.
+pub(crate) fn not_entries(span: Span, value: Span, what: &str) -> Diagnostic {
+    Diagnostic::error(
+        NOT_ENTRIES,
+        "`for (key, value)` works only on the entries of a map",
+        span,
+        "these two names stand for a key and its value",
+    )
+    .with_label(value, format!("this is {what}"))
+}
+
+/// `entry.key = ...` or `entry.value.push(...)`. `span` is the part that
+/// would change.
+pub(crate) fn entry_change(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        ENTRY_LITERAL,
+        "the parts of a `MapEntry` can't change",
+        span,
+        "this would change it",
+    )
+    .with_explanation(
+        "A MapEntry is a copy of one key of a map with its value. Changing it would not \
+         change the map.",
+    )
+    .with_help("change the map itself: `map[key] = value`")
+}
+
+pub(crate) fn entry_literal(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        ENTRY_LITERAL,
+        "a `MapEntry` can't be written out",
+        span,
+        "only `entries()` makes one",
+    )
+    .with_explanation("A MapEntry is one key of a map with its value.")
+    .with_help("write a map and take its entries: `[key: value].entries()`")
 }
 
 // Names.
@@ -301,6 +372,16 @@ pub(crate) fn unknown_items(span: Span) -> Diagnostic {
         "what does this array hold?",
         "the type of its items is not clear",
         "let names: Array<String> = []",
+    )
+}
+
+/// `[:]`
+pub(crate) fn unknown_entries(span: Span) -> Diagnostic {
+    unknown_part(
+        span,
+        "what does this map hold?",
+        "the types of its keys and values are not clear",
+        "let ages: Map<String, Int> = [:]",
     )
 }
 

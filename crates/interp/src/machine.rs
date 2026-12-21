@@ -7,8 +7,9 @@ use nawia_diagnostics::{Diagnostic, Span};
 use nawia_types::tree::{BinaryOp, Block, Expr, ExprKind, Program, Stmt, StmtKind};
 use nawia_types::{BuiltIn, FunctionId, LocalId, Type};
 
+use crate::map::{Key, Table};
 use crate::panics::Length;
-use crate::places::position;
+use crate::places::{missing_key, position};
 use crate::value::{Function, Items, Owner, Shared, Value};
 use crate::{Host, panics};
 
@@ -305,9 +306,26 @@ impl<'h> Machine<'h> {
                 let values = self.values(values)?;
                 Value::variant(owner(&expr.ty), *index, values)
             }
+            ExprKind::Map(entries) => {
+                let mut table = Table::default();
+                for (key, value) in entries {
+                    let key = Key::of(&self.eval(key)?);
+                    // If two keys are the same, the later value wins.
+                    table.insert(key, self.eval(value)?);
+                }
+                Value::Map(Rc::new(table))
+            }
             ExprKind::Index { base, index } => {
-                let Value::Array(items) = self.eval(base)? else {
-                    unreachable!("the checker allows only arrays here");
+                let items = match self.eval(base)? {
+                    Value::Array(items) => items,
+                    Value::Map(table) => {
+                        let key = self.eval(index)?;
+                        return match table.get(&Key::of(&key)) {
+                            Some(value) => Ok(value.clone()),
+                            None => Err(missing_key(&Key::of(&key), span).into()),
+                        };
+                    }
+                    _ => unreachable!("the checker allows only arrays and maps here"),
                 };
                 let index = self.int(index)?;
                 match position(index, items.len()) {
@@ -320,8 +338,8 @@ impl<'h> Machine<'h> {
                 }
             }
             ExprKind::Field { base, index } => match self.eval(base)? {
-                Value::Struct(_, fields) => fields[*index].clone(),
-                _ => unreachable!("only structs have fields"),
+                Value::Struct(_, fields) | Value::Entry(fields) => fields[*index].clone(),
+                _ => unreachable!("only structs and map entries have fields"),
             },
             ExprKind::Try(value) => match self.eval(value)? {
                 Value::Variant(_, 0, values) => values[0].clone(),

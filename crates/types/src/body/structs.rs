@@ -18,7 +18,15 @@ impl Body<'_> {
         fields: &[(Name, ast::Expr)],
         span: Span,
     ) -> Expr {
-        let Some(id) = self.struct_called(name) else {
+        let is_entry = name.text == "MapEntry" && self.globals.type_called(&name.text).is_none();
+        let id = match is_entry {
+            true => {
+                self.reports.add(errors::entry_literal(name.span));
+                None
+            }
+            false => self.struct_called(name),
+        };
+        let Some(id) = id else {
             for (_, value) in fields {
                 self.expr(value, None);
             }
@@ -139,6 +147,13 @@ impl Body<'_> {
             }
             names.extend(fields.iter().map(|field| field.name.as_str()));
         }
+        if let Type::MapEntry(key, value) = &base {
+            match name.text.as_str() {
+                "key" => return Some((0, (**key).clone())),
+                "value" => return Some((1, (**value).clone())),
+                _ => names.extend(["key", "value"]),
+            }
+        }
         self.report_unknown_field(name, base, names);
         None
     }
@@ -164,7 +179,7 @@ impl Body<'_> {
         self.reports.join(mistake, error);
     }
 
-    /// `base[index]` on an array.
+    /// `base[index]` on an array or a map.
     pub(super) fn index(&mut self, base: &ast::Expr, index: &ast::Expr, span: Span) -> Expr {
         let base = self.expr(base, None);
         let Some((index, ty)) = self.item(&base.ty, base.span, index) else {
@@ -194,6 +209,13 @@ impl Body<'_> {
                 why: Why::general("An index is an Int. The first item has the index 0."),
             };
             return Some((self.expr(index, Some(&want)), *item));
+        }
+        if let Type::Map(key, value) = ty {
+            let want = Want {
+                ty: *key,
+                why: Why::general("What stands in the `[ ]` of a map is one of its keys."),
+            };
+            return Some((self.expr(index, Some(&want)), *value));
         }
         self.expr(index, None);
         if matches!(ty, Type::Unknown(_)) {

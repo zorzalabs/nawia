@@ -82,6 +82,10 @@ impl Body<'_> {
             }
             ast::ExprKind::Field { base, name } => {
                 let mut place = self.place(base)?;
+                if let Type::MapEntry(..) = self.look(&place.ty) {
+                    self.reports.add(errors::entry_change(span));
+                    return None;
+                }
                 let (kind, ty) = self.field_step(&place.ty, name)?;
                 place.add(kind, ty, span);
                 Some(place)
@@ -91,8 +95,13 @@ impl Body<'_> {
                     self.expr(index, None);
                     return None;
                 };
+                let is_map = matches!(self.look(&place.ty), Type::Map(..));
                 let (index, ty) = self.item(&place.ty, place.span, index)?;
-                place.add(StepKind::Index(index), ty, span);
+                let kind = match is_map {
+                    true => StepKind::Key(index),
+                    false => StepKind::Index(index),
+                };
+                place.add(kind, ty, span);
                 Some(place)
             }
             _ => {

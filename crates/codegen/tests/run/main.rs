@@ -17,6 +17,7 @@ mod data;
 mod engine;
 mod examples;
 mod library;
+mod maps;
 mod module;
 mod numbers;
 mod options;

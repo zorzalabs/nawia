@@ -1,0 +1,53 @@
+---
+source: crates/types/tests/messages/maps.rs
+expression: "crate ::\nshow(&\n[body!(\"  let entry = MapEntry { key: \\\"Ada\\\", value: 36 }\"),\nbody!(\"  var entries = [\\\"Ada\\\": 36].entries()\\n  entries[0].value = 37\"),\nbody!(\"  let entries = [\\\"Ada\\\": [36]].entries()\\n  var first = entries[0]\\n  first.value.push(1)\"),\nbody!(\"  let entries = [\\\"Ada\\\": 36].entries()\\n  print(entries[0].name)\"),])"
+---
+error[E0324]: a `MapEntry` can't be written out
+
+  test.nwa:2:15
+
+  2 |   let entry = MapEntry { key: "Ada", value: 36 }
+    |               ^^^^^^^^ only `entries()` makes one
+
+  A MapEntry is one key of a map with its value.
+
+  help: write a map and take its entries: `[key: value].entries()`
+
+----------
+
+error[E0324]: the parts of a `MapEntry` can't change
+
+  test.nwa:3:3
+
+  3 |   entries[0].value = 37
+    |   ^^^^^^^^^^^^^^^^ this would change it
+
+  A MapEntry is a copy of one key of a map with its value. Changing it would
+  not change the map.
+
+  help: change the map itself: `map[key] = value`
+
+----------
+
+error[E0324]: the parts of a `MapEntry` can't change
+
+  test.nwa:4:3
+
+  4 |   first.value.push(1)
+    |   ^^^^^^^^^^^ this would change it
+
+  A MapEntry is a copy of one key of a map with its value. Changing it would
+  not change the map.
+
+  help: change the map itself: `map[key] = value`
+
+----------
+
+error[E0305]: MapEntry<String, Int> has no field called `name`
+
+  test.nwa:3:20
+
+  3 |   print(entries[0].name)
+    |                    ^^^^ not a field of MapEntry<String, Int>
+
+  help: it has `key` and `value`

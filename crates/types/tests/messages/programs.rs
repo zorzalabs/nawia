@@ -14,11 +14,9 @@ use crate::{all_codes, codes, diagnostics};
 const SPEC: &str = include_str!("../../../../docs/SPEC.md");
 const README: &str = include_str!("../../../../README.md");
 
-/// The examples from the spec that don't need maps, as one program.
+/// The examples from the spec, as one program.
 fn spec_program() -> String {
-    let blocks: Vec<&str> = (nawia_blocks(SPEC))
-        .filter(|block| !block.contains("Map<") && !block.contains("[:]"))
-        .collect();
+    let blocks: Vec<&str> = nawia_blocks(SPEC).collect();
     assert!(blocks.len() > 10);
     blocks.join("\n")
 }
@@ -40,15 +38,6 @@ fn program(source: &str) -> Program {
 #[test]
 fn spec_examples_are_correct() {
     assert_eq!(all_codes(&spec_program()), [""; 0]);
-}
-
-/// The examples with maps have no other mistakes.
-#[test]
-fn spec_examples_with_maps() {
-    let blocks = nawia_blocks(SPEC).filter(|block| block.contains("Map<"));
-    for block in blocks {
-        assert_eq!(codes(block), ["E0317"], "{block}");
-    }
 }
 
 #[test]
@@ -73,7 +62,12 @@ fn spec_rules() {
         ("fn f(a: Int) -> Bool { 1 < a < 3 }", "E0112"),
         ("fn f(a: Int) { if a = 5 { } }", "E0111"),
         ("fn f(a: Int) { if a { } }", "E0301"),
-        ("fn f() { for (a, b) in [1] { print(a + b) } }", "E0317"),
+        ("fn f() { for (a, b) in [1] { print(a + b) } }", "E0323"),
+        ("fn f(m: Map<Float, Int>) { }", "E0317"),
+        ("fn f() { let m = [1.5: 1] }", "E0317"),
+        ("fn f() { let m = [\"a\": 1, \"a\": 2] }", "E0322"),
+        ("fn f(m: Map<Int, Int>) { for x in m { } }", "E0315"),
+        ("fn f() { let e = MapEntry { key: 1, value: 2 } }", "E0324"),
         ("fn f(a: Bool) -> Int { match a { true => 1 } }", "E0401"),
         (
             "fn f(a: Float) -> Int { match a { 1 => 1, _ => 2 } }",

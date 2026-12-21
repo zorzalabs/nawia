@@ -39,6 +39,11 @@ pub enum Type {
     Unit,
     /// `Array<T>`
     Array(Box<Type>),
+    /// `Map<K, V>`
+    Map(Box<Type>, Box<Type>),
+    /// `MapEntry<K, V>`: one key of a map with its value. It acts like a
+    /// struct with the fields `key` and `value`.
+    MapEntry(Box<Type>, Box<Type>),
     /// `Option<T>`
     Option(Box<Type>),
     /// `Result<T, E>`
@@ -65,9 +70,15 @@ impl Type {
         match self {
             Type::Array(item) | Type::Option(item) => vec![item],
             Type::Result(value, error) => vec![value, error],
+            Type::Map(key, value) | Type::MapEntry(key, value) => vec![key, value],
             Type::Function(params, result) => params.iter().chain([&**result]).collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// Whether values of this type can be the keys of a map.
+    pub fn is_key(&self) -> bool {
+        matches!(self, Type::String | Type::Int | Type::Bool)
     }
 
     /// Whether an error was already reported, or no value ever arrives. Then

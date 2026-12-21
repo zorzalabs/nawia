@@ -318,13 +318,22 @@ impl Body<'_> {
                 })
             }
             ExprKind::Field { base, index } => {
+                if let Type::MapEntry(..) = self.look(&base.ty) {
+                    self.reports.add(errors::entry_change(span));
+                    return None;
+                }
                 let mut place = self.changed_place(*base, method)?;
                 place.add(StepKind::Field(index), ty, span);
                 Some(place)
             }
             ExprKind::Index { base, index } => {
+                let is_map = matches!(self.look(&base.ty), Type::Map(..));
                 let mut place = self.changed_place(*base, method)?;
-                place.add(StepKind::Index(*index), ty, span);
+                let kind = match is_map {
+                    true => StepKind::Key(*index),
+                    false => StepKind::Index(*index),
+                };
+                place.add(kind, ty, span);
                 Some(place)
             }
             _ if ty == Type::Error => None,
@@ -439,7 +448,7 @@ impl Body<'_> {
                     );
                 }
             }
-            Needs::Printing | Needs::Equality | Needs::Order | Needs::Numbers => {
+            Needs::Printing | Needs::Equality | Needs::Order | Needs::Numbers | Needs::Keys => {
                 self.later.push(Later::Needs {
                     needs,
                     span,
@@ -488,6 +497,12 @@ impl Body<'_> {
                                  `sorted_by(fn(a, b) { a.name < b.name })`",
                             ),
                     );
+                }
+            }
+            Needs::Keys => {
+                if !ty.is_key() {
+                    self.reports
+                        .join(format!("key {one}"), errors::bad_key(span, &one));
                 }
             }
             Needs::Numbers => {

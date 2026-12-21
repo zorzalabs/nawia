@@ -1,0 +1,31 @@
+---
+source: crates/types/tests/messages/maps.rs
+expression: "crate ::\nshow(&\n[body!(\"  let ages = [\\\"Ada\\\": 36, \\\"Alan\\\": 41, \\\"Ada\\\": 37]\"),\nbody!(\"  let signs = [-1: \\\"minus\\\", 1: \\\"plus\\\", -1: \\\"minus again\\\"]\"),])"
+---
+error[E0322]: the key `"Ada"` is in this map twice
+
+  test.nwa:2:38
+
+  2 |   let ages = ["Ada": 36, "Alan": 41, "Ada": 37]
+    |               -----                  ^^^^^ this is the second one
+    |               |
+    |               the first one is here
+
+  A map has one value for each key, so the first value would be lost.
+
+  help: leave one of them out
+
+----------
+
+error[E0322]: the key `-1` is in this map twice
+
+  test.nwa:2:40
+
+  2 |   let signs = [-1: "minus", 1: "plus", -1: "minus again"]
+    |                --                      ^^ this is the second one
+    |                |
+    |                the first one is here
+
+  A map has one value for each key, so the first value would be lost.
+
+  help: leave one of them out

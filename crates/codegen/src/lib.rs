@@ -11,6 +11,7 @@ mod equality;
 mod function;
 mod helpers;
 mod layout;
+mod maps;
 mod messages;
 mod module;
 mod number_methods;
@@ -255,6 +256,16 @@ impl<'p> Context<'p> {
             Type::Unit => "Unit".to_string(),
             Type::Array(item) => format!("Array<{}>", self.type_name(item)),
             Type::Option(value) => format!("Option<{}>", self.type_name(value)),
+            Type::Map(key, value) => {
+                format!("Map<{}, {}>", self.type_name(key), self.type_name(value))
+            }
+            Type::MapEntry(key, value) => {
+                format!(
+                    "MapEntry<{}, {}>",
+                    self.type_name(key),
+                    self.type_name(value)
+                )
+            }
             Type::Result(value, error) => {
                 format!(
                     "Result<{}, {}>",

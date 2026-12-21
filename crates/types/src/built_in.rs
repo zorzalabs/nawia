@@ -1,7 +1,8 @@
 //! The functions and methods that every program has.
 //!
 //! Each one has its type written down the way Nawia writes it. `T` and `E` are
-//! the types inside the receiver, as in `Array<T>`. `U` and `F` can be any type.
+//! the types inside the receiver, as in `Array<T>`, and `K` and `V` those of a
+//! `Map<K, V>`. `U` and `F` can be any type.
 
 use std::collections::HashMap;
 
@@ -24,6 +25,8 @@ pub(crate) enum Needs {
     Numbers,
     /// The values are `String`s.
     Text,
+    /// The values are the keys of a map.
+    Keys,
 }
 
 /// Facts about a method. Everything that is said about the library, in the
@@ -38,7 +41,8 @@ pub struct MethodInfo {
     /// Its name in a program.
     pub name: &'static str,
     /// Its type, written the way Nawia writes it. `T` and `E` are the types
-    /// inside the receiver, `U` and `F` can be any type.
+    /// inside the receiver (`K` and `V` for a map), `U` and `F` can be any
+    /// type.
     pub signature: &'static str,
     /// What it does, in a sentence or two.
     pub doc: &'static str,
@@ -215,6 +219,27 @@ methods! {
     ArrayJoin "Array" "join" "fn(String) -> String"
         "All the texts in a row, with this text between them." needs Text;
 
+    MapLength "Map" "length" "fn() -> Int"
+        "How many keys the map has.";
+    MapIsEmpty "Map" "is_empty" "fn() -> Bool"
+        "Whether the map has no keys.";
+    MapGet "Map" "get" "fn(K) -> Option<V>"
+        "The value of this key, or `None` if the map doesn't have the key.";
+    MapContainsKey "Map" "contains_key" "fn(K) -> Bool"
+        "Whether the map has this key.";
+    MapRemove "Map" "remove" "fn(K)"
+        "Takes the key and its value out. Does nothing if the map doesn't have the key." changes true;
+    MapClear "Map" "clear" "fn()"
+        "Takes all keys out." changes true;
+    MapKeys "Map" "keys" "fn() -> Array<K>"
+        "The keys, in the order in which they were added.";
+    MapValues "Map" "values" "fn() -> Array<V>"
+        "The values, in the order in which their keys were added.";
+    MapEntries "Map" "entries" "fn() -> Array<MapEntry<K, V>>"
+        "Each key with its value, in the order in which they were added. `for (key, value) in map.entries()` walks through them.";
+    MapEach "Map" "each" "fn(fn(K, V))"
+        "Calls the function with each key and its value, in the order in which they were added.";
+
     OptionIsSome "Option" "is_some" "fn() -> Bool"
         "Whether there is a value.";
     OptionIsNone "Option" "is_none" "fn() -> Bool"
@@ -351,6 +376,7 @@ fn receiver(ty: &Type) -> &'static str {
         Type::Float => "Float",
         Type::String => "String",
         Type::Array(_) => "Array",
+        Type::Map(..) => "Map",
         Type::Option(_) => "Option",
         Type::Result(..) => "Result",
         // These have only the methods that every type has.
@@ -369,7 +395,11 @@ impl MethodInfo {
     /// `ty`. `fresh` makes a new unknown type.
     pub(crate) fn types(&self, ty: &Type, fresh: impl FnMut() -> Type) -> (Vec<Type>, Type) {
         let mut letters = HashMap::new();
-        for (name, part) in ["T", "E"].into_iter().zip(ty.parts()) {
+        let names = match ty {
+            Type::Map(..) => ["K", "V"],
+            _ => ["T", "E"],
+        };
+        for (name, part) in names.into_iter().zip(ty.parts()) {
             letters.insert(name.to_string(), part.clone());
         }
         let mut reader = Reader { letters, fresh };
@@ -414,6 +444,8 @@ impl<F: FnMut() -> Type> Reader<F> {
             "Array" => Type::Array(part(0)),
             "Option" => Type::Option(part(0)),
             "Result" => Type::Result(part(0), part(1)),
+            "Map" => Type::Map(part(0), part(1)),
+            "MapEntry" => Type::MapEntry(part(0), part(1)),
             letter => {
                 let fresh = &mut self.fresh;
                 (self.letters.entry(letter.to_string()).or_insert_with(fresh)).clone()
@@ -438,6 +470,7 @@ mod tests {
                 "Array" => Type::Array(inside),
                 "Option" => Type::Option(inside),
                 "Result" => Type::Result(inside, Box::new(Type::Unit)),
+                "Map" => Type::Map(inside, Box::new(Type::Unit)),
                 _ => Type::Int,
             };
             info.types(&receiver, || Type::Never);
@@ -478,8 +511,9 @@ mod tests {
              so it is always right. Don't change it by hand.\n\n\
              In the types, `T` and `E` are the types inside the value before the dot: \
              the items of an `Array<T>`, the value of an `Option<T>`, the value and the \
-             error of a `Result<T, E>`. `U` and `F` can be any type. A star marks the \
-             methods that change the array in place, so they need a `var`.\n\n\
+             error of a `Result<T, E>`. `K` and `V` are the keys and the values of a \
+             `Map<K, V>`. `U` and `F` can be any type. A star marks the methods that \
+             change the array or the map in place, so they need a `var`.\n\n\
              ## Functions and constants\n\n| Name | Type | What it does |\n|---|---|---|\n",
         );
         for info in NAMES {
@@ -496,6 +530,7 @@ mod tests {
                     "" => "\n## Every type\n".to_string(),
                     "Int" | "Float" | "String" => format!("\n## {receiver}\n"),
                     "Array" | "Option" => format!("\n## {receiver}<T>\n"),
+                    "Map" => "\n## Map<K, V>\n".to_string(),
                     _ => format!("\n## {receiver}<T, E>\n"),
                 };
                 page += "\n| Method | Type | What it does |\n|---|---|---|\n";

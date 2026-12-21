@@ -1143,23 +1143,21 @@ fn start(number: Int) -> Int { number[0] }
 fn start(numbers: Array<Int>) -> Int { numbers[0] }
 ```
 
-### E0317: maps don't work yet
+### E0317: a map key of the wrong type
 
-Maps are part of the language, but this version of the compiler can't build them.
+The keys of a map are Strings, Ints or Bools. For these, it is always clear when two keys are the same. A Float can be NaN, which is not even equal to itself, and structs can hold anything.
 
 ```nawia
-struct Game {
-  scores: Map<String, Int>,
+fn heights() -> Map<Float, String> {
+  [1.5: "short", 2.0: "tall"]
 }
 ```
 
-Until then, use an array of structs with a key and a value.
+Any value can become a String key with `to_string`.
 
 ```nawia
-struct Score { player: String, points: Int }
-
-struct Game {
-  scores: Array<Score>,
+fn heights() -> Map<String, String> {
+  [1.5.to_string(): "short", 2.0.to_string(): "tall"]
 }
 ```
 
@@ -1235,6 +1233,63 @@ fn read() -> Result<Int, String> { Err("no file") }
 fn start() -> Result<Int, Problem> {
   let number = read().map_err(Broken)?
   Ok(number)
+}
+```
+
+### E0322: the same key twice in a map
+
+A map has one value for each key, so the first value would be lost.
+
+```nawia
+fn ages() -> Map<String, Int> {
+  ["Ada": 36, "Alan": 41, "Ada": 37]
+}
+```
+
+```nawia
+fn ages() -> Map<String, Int> {
+  ["Ada": 36, "Alan": 41]
+}
+```
+
+### E0323: `for (key, value)` over something else
+
+The two names stand for a key and its value, so this kind of `for` works only on the entries of a map. A map gives them with `entries()`.
+
+```nawia
+fn show(ages: Map<String, Int>) {
+  for (name, age) in ages {
+    print("{name} is {age}")
+  }
+}
+```
+
+```nawia
+fn show(ages: Map<String, Int>) {
+  for (name, age) in ages.entries() {
+    print("{name} is {age}")
+  }
+}
+```
+
+### E0324: a `MapEntry` made or changed by hand
+
+Only `entries()` makes a `MapEntry`, and its parts can't change: it is a copy of one key of a map with its value, and changing it would not change the map. Change the map itself.
+
+```nawia
+fn birthday(ages: Map<String, Int>) {
+  var entries = ages.entries()
+  entries[0].value += 1
+}
+```
+
+```nawia
+fn birthday(ages: Map<String, Int>) -> Map<String, Int> {
+  var older = ages
+  for (name, age) in ages.entries() {
+    older[name] = age + 1
+  }
+  older
 }
 ```
 
@@ -1448,6 +1503,7 @@ A panic stops a running program, so it has no code. It means that the program ha
 |---|---|
 | this addition is too big for an Int | An `Int` holds whole numbers from -9223372036854775808 to 9223372036854775807. Check the size first, or use a `Float`. There are messages like this for all maths on `Int`s, and for numbers that are too small. |
 | an Int can't be divided by zero | Check with `if` whether the number is 0. |
+| the map doesn't have this key | If a key can be missing, use `get`, which returns an `Option`, or check with `contains_key`. `map[key] = value` adds a key, but `map[key] += 1` needs it to be there. |
 | there is no item at index 3 | The first item is at index 0, so the last one is at the length minus 1. If an item can be missing, use `get`, which returns an `Option`. |
 | a new item can't go to index 5 | `insert` takes an index from 0 to the length, which is the end. |
 | there is no slice from 2 to 9 | Both numbers of `slice` can be from 0 to the length, and the first one can't be the bigger one. |

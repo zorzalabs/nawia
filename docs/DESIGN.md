@@ -228,12 +228,22 @@ A parameter can't be changed in place (SPEC §4), so the function itself never c
 | `push` 100,000 times to one array nobody else sees | 0 (growing the backing array is counted apart) |
 | share an array of 100,000 items, then change one side 1,000 times | 100,000: one copy, not 1,000 |
 | change one row of a shared 1,000 × 1,000 grid | 2,000: the outer array and that row |
+| add and remove keys of a map with 100,000 keys that nobody else sees | 0 |
+| share a map with 100,000 keys, then change one side 1,000 times | 100,000: one copy |
+| change one value of a shared map of 300 maps with 300 keys each | 600: the outer map and that inner map |
+| walk a map (`entries`, `values`, `each`), pass it to a function, then add a key, 100 times | 0 |
 
 Because the flag never resets, WebAssembly may copy more than the interpreter in other programs, so only these counts are compared exactly. Random programs that copy and change nested values check that the results are the same.
 
 ### Maps
 
 A map keeps its entries in an array, in the order they were added, plus a hash index that points into it. Order is part of the language, so the hash function can't be seen from a program and both backends may use their own. Keys are only `String`, `Int` and `Bool`, so hashing and comparing them needs no user code.
+
+**Removing.** Taking a key out leaves a hole in the rows, so nothing has to move and `remove` takes the same time however big the map is. Walks over the map skip the holes. The interpreter cleans them up when there are more holes than keys. WebAssembly does it when the rows are full and get rebuilt anyway.
+
+**In WebAssembly** a map is a struct: the shared flag and the length, like an array, so `length` and `is_empty` are the ones of arrays. Then a row of keys and a row of values, a table of slots, a row of bytes that marks the holes, and the end of the rows. A slot holds the position of a key plus one, 0 when it is empty, or -1 when its key is gone. A search starts at the slot that the hash points to and goes on to the next slot until it finds the key or an empty slot (linear probing). There are always more than twice as many slots as positions up to the end, so a search soon ends. The hashes: an `Int` times a large odd number, the high 32 bits of that; a `Bool` as it is; a `String` with FNV-1a over its bytes.
+
+`MapEntry` is a struct with `key` and `value` and no flag, because its parts can't change. A value that goes into an entry, into `values()` or into the function of `each` gets the flag, because the map still holds it. So does a value that `get` puts into an `Option`, as for `get`, `first` and `last` on arrays.
 
 ### Printing floats, and the runtime
 

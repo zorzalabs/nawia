@@ -27,6 +27,7 @@ mod declarations;
 mod docs;
 mod entry;
 mod exhaustive;
+mod maps;
 mod matches;
 mod methods;
 mod operators;

@@ -163,7 +163,8 @@ fn ages() {
 - Two maps are equal if they hold the same keys with equal values, in any order.
 - Writing the same literal key twice in a map literal is an error. If two computed keys turn out equal, the later value wins.
 - `for` doesn't walk a map directly. The error suggests `entries()`, `keys()` or `values()`.
-- `map.entries()` gives an `Array<MapEntry<K, V>>` in the map's order. A `MapEntry` behaves like a struct with the fields `key` and `value`, but only `entries()` makes one: it can't be written as a literal. `for (k, v) in` takes entries apart (§5).
+- `map.entries()` gives an `Array<MapEntry<K, V>>` in the map's order. A `MapEntry` behaves like a struct with the fields `key` and `value`, but only `entries()` makes one: it can't be written as a literal. Its fields can't change either, because changing a copy would not change the map. `for (k, v) in` takes entries apart (§5).
+- `entries()`, `keys()`, `values()` and `each` see the map as it was when they started. Changing the map inside the loop changes nothing that the loop sees.
 
 ## 4. Declarations
 
@@ -440,7 +441,7 @@ Functions:
 | `panic(message)` | stops the program (§9) |
 | `min(a, b)` `max(a, b)` | on two `Int`s or two `Float`s; if one is NaN, so is the result |
 
-Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`, `["a": 1]`. Between these quotes, `"`, `\`, newlines, tabs, carriage returns and the character 0 are written as escapes. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
+Printing, interpolation and `to_string()` agree. They work on every type that contains no function. Text prints as it is, but has quotes inside another value: `["a", "b"]`, `Point { x: 1.0, y: 2.0 }`, `Circle(Point { x: 0.0, y: 0.0 }, 2.0)`, `["a": 1]`, `[:]`, `MapEntry { key: "a", value: 1 }`. Between these quotes, `"`, `\`, newlines, tabs, carriage returns and the character 0 are written as escapes. A `Float` prints with the fewest digits that read back as the same number, and always looks like a `Float`: `1.0`, `0.1`, `1e16`, `NaN`, `inf`.
 
 Methods. A star marks the ones that change the array or map in place, so they need a `var`:
 

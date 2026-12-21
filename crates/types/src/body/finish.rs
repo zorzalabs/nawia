@@ -61,6 +61,7 @@ impl Body<'_> {
         let (origin, span) = self.unknowns.origin(id);
         self.reports.add(match origin {
             Origin::Items => errors::unknown_items(span),
+            Origin::Entries => errors::unknown_entries(span),
             Origin::Value => errors::unknown_value(span),
             Origin::ErrorOfOk => errors::unknown_error(span),
             Origin::ValueOfErr => errors::unknown_ok(span),
@@ -109,7 +110,7 @@ impl Body<'_> {
         self.finish_type(&mut place.ty, place.span);
         for step in &mut place.steps {
             self.finish_type(&mut step.ty, step.span);
-            if let StepKind::Index(index) = &mut step.kind {
+            if let StepKind::Index(index) | StepKind::Key(index) = &mut step.kind {
                 self.finish_expr(index);
             }
         }
@@ -142,6 +143,12 @@ impl Body<'_> {
             }
             ExprKind::Struct(fields) => {
                 for (_, value) in fields {
+                    self.finish_expr(value);
+                }
+            }
+            ExprKind::Map(entries) => {
+                for (key, value) in entries {
+                    self.finish_expr(key);
                     self.finish_expr(value);
                 }
             }

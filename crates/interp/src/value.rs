@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 use nawia_types::{BuiltIn, EnumId, FunctionId, LocalId, StructId, tree};
 
+use crate::map::Table;
+
 /// A value.
 #[derive(Debug, Clone)]
 pub enum Value {
@@ -26,6 +28,10 @@ pub enum Value {
     String(Rc<str>),
     /// An array.
     Array(Items),
+    /// A map.
+    Map(Rc<Table>),
+    /// One key of a map with its value, in this order.
+    Entry(Items),
     /// A struct with its fields, in the order of the declaration.
     Struct(StructId, Items),
     /// A variant: what it belongs to, its number there, and the values in it.
@@ -120,6 +126,20 @@ impl Value {
                 (Value::String(a), Value::String(b)) if a == b => continue,
                 (Value::Array(a), Value::Array(b)) => (a, b),
                 (Value::Struct(_, a), Value::Struct(_, b)) => (a, b),
+                (Value::Entry(a), Value::Entry(b)) => (a, b),
+                // The order of the keys doesn't count.
+                (Value::Map(a), Value::Map(b)) => {
+                    if a.len() != b.len() {
+                        return false;
+                    }
+                    for (key, value) in a.entries() {
+                        match b.get(key) {
+                            Some(other) => todo.push((value, other)),
+                            None => return false,
+                        }
+                    }
+                    continue;
+                }
                 (Value::Variant(_, i, a), Value::Variant(_, j, b)) if i == j => (a, b),
                 _ => return false,
             };
@@ -218,11 +238,19 @@ impl Closure {
 }
 
 /// Frees values, however deep they are.
-fn free(mut todo: Vec<Value>) {
+pub(crate) fn free(mut todo: Vec<Value>) {
     while let Some(mut value) = todo.pop() {
         match &mut value {
-            Value::Array(items) | Value::Struct(_, items) | Value::Variant(_, _, items) => {
+            Value::Array(items)
+            | Value::Struct(_, items)
+            | Value::Entry(items)
+            | Value::Variant(_, _, items) => {
                 todo.append(&mut items.take());
+            }
+            Value::Map(table) => {
+                if let Some(table) = Rc::get_mut(table) {
+                    todo.append(&mut table.take());
+                }
             }
             Value::Function(function) => {
                 if let Some(Function::Closure(closure)) = Rc::get_mut(function) {

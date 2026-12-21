@@ -1,0 +1,63 @@
+---
+source: crates/types/tests/messages/maps.rs
+expression: "crate ::\nshow(&\n[body!(\"  let points = [1.5: \\\"a\\\", 2.5: \\\"b\\\"]\"),\n\"struct P { x: Int }\\nfn f(p: P) -> Map<P, Int> { [p: 1] }\\n\",\nbody!(\"  let scores: Map<String, Int> = [1: 2]\"),\nbody!(\"  let mixed = [\\\"a\\\": 1, 2: 3]\"),])"
+---
+error[E0317]: a map can't have keys of this type
+
+  test.nwa:2:17
+
+  2 |   let points = [1.5: "a", 2.5: "b"]
+    |                 ^^^ the keys would be a Float
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
+
+----------
+
+error[E0317]: a map can't have keys of this type
+
+  test.nwa:2:19
+
+  2 | fn f(p: P) -> Map<P, Int> { [p: 1] }
+    |                   ^          - the keys would be a P
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:35
+
+  2 |   let scores: Map<String, Int> = [1: 2]
+    |               ----------------    ^ this is an Int
+    |               |
+    |               the type Map<String, Int> is written here
+
+  help: turn it into text
+
+  2 |   let scores: Map<String, Int> = [1.to_string(): 2]
+    |                                    ~~~~~~~~~~~~
+
+----------
+
+error[E0301]: this should be a String, but it is an Int
+
+  test.nwa:2:24
+
+  2 |   let mixed = ["a": 1, 2: 3]
+    |                ---     ^ this is an Int
+    |                |
+    |                the first key is a String
+
+  help: turn it into text
+
+  2 |   let mixed = ["a": 1, 2.to_string(): 3]
+    |                         ~~~~~~~~~~~~

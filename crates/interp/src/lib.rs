@@ -7,6 +7,7 @@
 mod closures;
 mod interactive;
 mod machine;
+mod map;
 mod methods;
 mod operators;
 pub mod panics;

@@ -68,10 +68,9 @@ fn built_in_types_keep_theirs() {
     let several =
         "fn to_string(v: Int) -> String { \"\" }\nfn to_string(v: Bool) -> String { \"\" }\n";
     assert_eq!(codes(several), ["E0206", "E0206"]);
-    // Maps don't work yet, but this is no second mistake.
     assert_eq!(
         codes("fn to_string(m: Map<String, Int>) -> String { \"\" }\n"),
-        ["E0317"]
+        ["E0206"]
     );
 }
 

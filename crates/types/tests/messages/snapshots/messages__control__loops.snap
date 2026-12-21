@@ -63,17 +63,17 @@ error[E0207]: `i` can't change, because the loop gives it its value
 
 ----------
 
-error[E0317]: maps don't work yet
+error[E0323]: `for (key, value)` works only on the entries of a map
 
   test.nwa:2:8
 
   2 |   for (k, v) in [1] { }
-    |        ^^^^ this needs a map
+    |        ^^^^     --- this is an Array<Int>
+    |        |
+    |        these two names stand for a key and its value
 
-  They are part of the language, but this version of the compiler can't build
-  them.
-
-  help: until then, an array of structs with a key and a value can do the job
+  help: an array gives one item in each round, so write one name: `for item
+  in`
 
 ----------
 

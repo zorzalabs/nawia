@@ -3,7 +3,7 @@
 use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, StringPart};
 
-use super::{Body, Want, Why};
+use super::{Body, Later, Want, Why};
 use crate::built_in::Needs;
 use crate::declarations::TO_STRING;
 use crate::infer::Origin;
@@ -41,14 +41,7 @@ impl Body<'_> {
                 return self.match_expr(subject, arms, want, span);
             }
             ast::ExprKind::Try(value) => self.question(value, span),
-            ast::ExprKind::Map(entries) => {
-                for (key, value) in entries {
-                    self.expr(key, None);
-                    self.expr(value, None);
-                }
-                self.reports.join("map", errors::no_maps(span));
-                self.error(span)
-            }
+            ast::ExprKind::Map(entries) => return self.map(entries, want, span),
             ast::ExprKind::Return(value) => self.return_expr(value.as_deref(), span),
             ast::ExprKind::Break => self.jump(ExprKind::Break, span),
             ast::ExprKind::Continue => self.jump(ExprKind::Continue, span),
@@ -192,5 +185,94 @@ impl Body<'_> {
             ty: Type::Array(Box::new(item_type)),
             span,
         }
+    }
+}
+
+// Maps.
+impl Body<'_> {
+    /// `["a": 1, "b": 2]` and `[:]`
+    fn map(&mut self, entries: &[(ast::Expr, ast::Expr)], want: Option<&Want>, span: Span) -> Expr {
+        // Either the context says what the keys and the values are, or the
+        // first entry does.
+        let wanted = want.and_then(|want| match self.look(&want.ty) {
+            Type::Map(key, value) => Some((*key, *value)),
+            _ => None,
+        });
+        let (key_type, value_type) = wanted.clone().unwrap_or_else(|| {
+            let key = self.unknowns.fresh(Origin::Entries, span);
+            (key, self.unknowns.fresh(Origin::Entries, span))
+        });
+        let part_want = |ty: &Type| {
+            (want.filter(|_| wanted.is_some())).map(|want| Want {
+                ty: ty.clone(),
+                why: want.why.clone(),
+            })
+        };
+        let (mut key_want, mut value_want) = (part_want(&key_type), part_want(&value_type));
+        let mut values = Vec::new();
+        // The keys that are written out, as text, and where they are.
+        let mut written: Vec<(String, Span)> = Vec::new();
+        for (key, value) in entries {
+            let key_value = self.map_part(key, &key_type, &mut key_want, "key");
+            let value = self.map_part(value, &value_type, &mut value_want, "value");
+            if let Some(text) = written_key(&key_value) {
+                match written.iter().find(|(known, _)| *known == text) {
+                    Some(&(_, first)) => {
+                        let error = errors::key_twice(self.code(key.span), key.span, first);
+                        self.reports.add(error);
+                    }
+                    None => written.push((text, key.span)),
+                }
+            }
+            values.push((key_value, value));
+        }
+        self.later.push(Later::Needs {
+            needs: Needs::Keys,
+            span: entries.first().map_or(span, |(key, _)| key.span),
+            ty: key_type.clone(),
+        });
+        Expr {
+            kind: ExprKind::Map(values),
+            ty: Type::Map(Box::new(key_type), Box::new(value_type)),
+            span,
+        }
+    }
+
+    /// A key or a value of a map literal. The first one decides the type of
+    /// the others, if nothing else did.
+    fn map_part(
+        &mut self,
+        part: &ast::Expr,
+        ty: &Type,
+        want: &mut Option<Want>,
+        what: &str,
+    ) -> Expr {
+        if let Some(want) = want {
+            return self.expr(part, Some(want));
+        }
+        let value = self.expr(part, None);
+        let found = self.look(&value.ty);
+        if found != Type::Never {
+            // The type is still unknown, so this always works.
+            let _ = self.unknowns.unify(ty, &found, part.span);
+            let one = self.globals.one(&self.unknowns.fill(&found));
+            *want = Some(Want {
+                ty: ty.clone(),
+                why: Why::new(part.span, format!("the first {what} is {one}")),
+            });
+        }
+        value
+    }
+}
+
+/// A key that is written out in a map literal, in a form that is the same
+/// for two keys only if they are equal.
+fn written_key(key: &Expr) -> Option<String> {
+    match &key.kind {
+        ExprKind::Int(number) => Some(number.to_string()),
+        ExprKind::Bool(value) => Some(value.to_string()),
+        ExprKind::String(text) => Some(format!("\"{text}\"")),
+        ExprKind::Negate(inner) => Some(format!("-{}", written_key(inner)?)),
+        _ => None,
     }
 }

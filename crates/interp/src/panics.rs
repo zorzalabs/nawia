@@ -202,6 +202,34 @@ pub fn nothing_there(message: &str, found: &str, span: Span) -> Diagnostic {
     stopped_with(message, span, &format!("this is {found}"))
 }
 
+/// `map[key]` with a key that the map doesn't have. `key` is the key as
+/// text, the way it looks inside of a value.
+pub fn no_key(key: &str, span: Span) -> Diagnostic {
+    Diagnostic::panic(
+        "the map doesn't have this key",
+        span,
+        format!("the key is {key}"),
+    )
+    .with_help(USE_GET_KEY)
+}
+
+/// The advice for reading a key that may be missing.
+pub const USE_GET_KEY: &str =
+    "if the key can be missing, use `get`. It returns an Option instead of stopping";
+
+/// How many characters of a value a message shows. The runtime of compiled
+/// programs cuts at the same place.
+pub const MAX_SHOWN: usize = 60;
+
+/// Cuts the text of a value for a message.
+pub(crate) fn shown(mut text: String) -> String {
+    if let Some((end, _)) = text.char_indices().nth(MAX_SHOWN) {
+        text.truncate(end);
+        text.push_str("...");
+    }
+    text
+}
+
 /// The advice for reading an item that may be missing.
 pub const USE_GET: &str =
     "if the item can be missing, use `get`. It returns an Option instead of stopping";

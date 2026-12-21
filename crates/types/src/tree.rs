@@ -189,7 +189,9 @@ pub enum StmtKind {
         /// What is repeated.
         body: Block,
     },
-    /// `for x in xs { a }`
+    /// `for x in xs { a }`. `for (k, v) in entries { a }` is this too: the
+    /// item is a variable that the program can't see, and the body starts
+    /// with `let k = item.key` and `let v = item.value`.
     For {
         /// The item in each round. `None` for `_`.
         local: Option<LocalId>,
@@ -233,6 +235,10 @@ pub enum StepKind {
     Field(usize),
     /// The item at this position of an array.
     Index(Expr),
+    /// The value of this key of a map. As the last step of `map[key] = value`
+    /// it adds the key if the map doesn't have it. Anywhere else the key has
+    /// to be there.
+    Key(Expr),
 }
 
 /// An expression.
@@ -263,6 +269,9 @@ pub enum ExprKind {
     Interpolation(Vec<Expr>),
     /// `[a, b]`
     Array(Vec<Expr>),
+    /// `["a": 1]`: the keys with their values, in the order in which they
+    /// are written and worked out.
+    Map(Vec<(Expr, Expr)>),
     /// A struct literal: the number of each field with its value, in the order
     /// in which they are worked out. The type says which struct it is.
     Struct(Vec<(usize, Expr)>),
@@ -337,16 +346,18 @@ pub enum ExprKind {
         /// What it gets.
         args: Vec<Expr>,
     },
-    /// `a[i]` on an array.
+    /// `a[i]` on an array, or `a[key]` on a map. The type of the base says
+    /// which one it is.
     Index {
-        /// The array.
+        /// The array or the map.
         base: Box<Expr>,
-        /// The position.
+        /// The position or the key.
         index: Box<Expr>,
     },
-    /// `a.b`: the field with this number.
+    /// `a.b`: the field with this number. For a `MapEntry`, `key` is 0 and
+    /// `value` is 1.
     Field {
-        /// The struct.
+        /// The struct or the entry.
         base: Box<Expr>,
         /// The number of the field.
         index: usize,

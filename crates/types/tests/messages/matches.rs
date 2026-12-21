@@ -48,7 +48,6 @@ snapshots! {
         shape!("    Square(r) if r => r,"),
         body!("  let x = match 1 {\n    1 => \"one\",\n    _ => 2,\n  }"),
     ];
-    maps: [body!("  let ages = [\"Ada\": 36]\n  let x = ages[\"Ada\"] + 1")];
 }
 
 #[test]

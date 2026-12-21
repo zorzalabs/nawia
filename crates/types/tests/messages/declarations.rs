@@ -24,7 +24,10 @@ snapshots! {
         "struct A { x: Array, y: Int<Int>, z: Result<Int> }\n",
         "struct A { x: B<Int> }\nstruct B { x: Int }\n",
     ];
-    maps: ["struct A { x: Map<String, Int>, y: Map<Int, Int> }\n"];
+    map_keys: [
+        "struct A { x: Map<Float, Int>, y: Map<A, Int>, z: Map<fn(), Int> }\n",
+        "struct A { x: Map<String> }\n",
+    ];
 }
 
 #[test]

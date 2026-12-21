@@ -63,6 +63,17 @@ fn by_the_program() {
 }
 
 #[test]
+fn a_missing_key() {
+    assert_snapshot!(messages(&[
+        "fn main() {\n  let ages = [\"Ada\": 36]\n  print(ages[\"Alan\"])\n}\n",
+        "fn main() {\n  var ages = [\"Ada\": 36]\n  ages[\"Alan\"] += 1\n}\n",
+        "fn main() {\n  var lists = [1: [1]]\n  lists[2].push(3)\n}\n",
+        "fn main() {\n  var grid = [true: [1: \"a\"]]\n  grid[false][1] = \"b\"\n}\n",
+        "fn main() {\n  let long = \"x\".repeat(100)\n  print([\"a\": 1][long])\n}\n",
+    ]));
+}
+
+#[test]
 fn endless_recursion() {
     let message =
         message("fn f(n: Int) -> Int {\n  1 + f(n + 1)\n}\n\nfn main() {\n  print(f(0))\n}\n");

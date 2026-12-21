@@ -62,13 +62,20 @@ impl Builder<'_, '_> {
 
     /// `base.field`
     pub fn field(&mut self, base: &Expr, index: usize, ty: &Type, how: Use) -> Flow {
-        let Type::Struct(id) = base.ty else {
-            unreachable!("only structs have fields");
-        };
         self.eval(base, Use::Peek)?;
-        let info = self.context.layout.structure(id);
-        match info.fields[index] {
-            Some((field, _)) => self.add(field_get(info.ty, field)),
+        let place = match base.ty {
+            Type::Struct(id) => {
+                let info = self.context.layout.structure(id);
+                info.fields[index].map(|(field, _)| (info.ty, field))
+            }
+            Type::MapEntry(..) => {
+                let info = self.context.layout.entry(&base.ty);
+                info.fields[index].map(|(field, _)| (info.ty, field))
+            }
+            _ => unreachable!("only structs and map entries have fields"),
+        };
+        match place {
+            Some((ty, field)) => self.add(field_get(ty, field)),
             // A field of the type `()`.
             None => self.add(I::Drop),
         }

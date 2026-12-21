@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 
 use nawia_diagnostics::{Edit, Span};
-use nawia_syntax::ast::{self, ForNames, Iterable};
+use nawia_syntax::ast::{self, Binding, ForNames, Iterable};
 
-use super::{Body, VariableKind, Want, Why};
-use crate::tree::{Block, Expr, ExprKind, StmtKind};
+use super::{Body, Variable, VariableKind, Want, Why};
+use crate::infer::Origin;
+use crate::tree::{Block, Expr, ExprKind, Stmt, StmtKind};
 use crate::{Type, errors};
 
 /// The branches of an `if` or `match`, which all have to give the same type.
@@ -172,6 +173,16 @@ impl Body<'_> {
             };
             let start = self.expr(start, Some(&want));
             let end = self.expr(end, Some(&want));
+            if let ForNames::Entry(key, value) = names {
+                let error = errors::not_entries(
+                    key.span().to(value.span()),
+                    start.span.to(end.span),
+                    "a range of numbers",
+                );
+                self.reports.add(error.with_help(
+                    "a range gives one number in each round, so write one name: `for i in`",
+                ));
+            }
             let (local, body) = self.for_body(names, Type::Int, body);
             return StmtKind::ForRange {
                 local,
@@ -185,6 +196,9 @@ impl Body<'_> {
             unreachable!("there are only two kinds");
         };
         let array = self.expr(array, None);
+        if let ForNames::Entry(key, value) = names {
+            return self.for_entries(key, value, array, body);
+        }
         let item = match self.look(&array.ty) {
             Type::Array(item) => *item,
             ty if ty.is_settled() => Type::Error,
@@ -207,9 +221,8 @@ impl Body<'_> {
         self.scopes.push(HashMap::new());
         let local = match names {
             ForNames::One(name) => self.bind(name, item, VariableKind::Loop),
+            // Only after a mistake, which is reported.
             ForNames::Entry(key, value) => {
-                self.reports
-                    .join("map", errors::no_maps(key.span().to(value.span())));
                 self.bind(key, Type::Error, VariableKind::Loop);
                 self.bind(value, Type::Error, VariableKind::Loop);
                 None
@@ -218,6 +231,82 @@ impl Body<'_> {
         let (body, _) = self.loop_body(body);
         self.scopes.pop();
         (local, body)
+    }
+
+    /// `for (key, value) in entries { ... }`
+    fn for_entries(
+        &mut self,
+        key: &Binding,
+        value: &Binding,
+        array: Expr,
+        body: &ast::Block,
+    ) -> StmtKind {
+        let names = key.span().to(value.span());
+        let key_type = self.unknowns.fresh(Origin::Other, names);
+        let value_type = self.unknowns.fresh(Origin::Other, names);
+        let entry = Type::MapEntry(Box::new(key_type.clone()), Box::new(value_type.clone()));
+        let wanted = Type::Array(Box::new(entry.clone()));
+        let found = self.look(&array.ty);
+        let fits = found.is_settled() || self.unknowns.unify(&wanted, &found, names).is_ok();
+        if !fits {
+            let one = self.globals.one(&self.unknowns.fill(&found));
+            let error = errors::not_entries(names, array.span, &one);
+            self.reports.add(match found {
+                Type::Map(..) => error.with_fix(
+                    "`entries` gives each key of a map with its value",
+                    self.call_after(&array, "entries"),
+                ),
+                Type::Array(_) => error.with_help(
+                    "an array gives one item in each round, so write one name: `for item in`",
+                ),
+                _ => error,
+            });
+        }
+        let part = |ty: Type| if fits { ty } else { Type::Error };
+        // The names belong only to the loop.
+        self.scopes.push(HashMap::new());
+        let key_local = self.bind(key, part(key_type.clone()), VariableKind::Loop);
+        let value_local = self.bind(value, part(value_type.clone()), VariableKind::Loop);
+        let (mut body, _) = self.loop_body(body);
+        self.scopes.pop();
+        // The program can't name the entry itself, so this variable is not
+        // in any scope. The body takes the key and the value out of it.
+        let hidden = Variable::new("_entry", names, part(entry.clone()), VariableKind::Loop);
+        let item = self.add_variable(hidden);
+        let parts = [
+            (key_local, key_type, key.span()),
+            (value_local, value_type, value.span()),
+        ];
+        let mut statements = Vec::new();
+        for (index, (local, ty, span)) in parts.into_iter().enumerate() {
+            if local.is_none() {
+                continue;
+            }
+            let base = Expr {
+                kind: ExprKind::Local(item),
+                ty: part(entry.clone()),
+                span,
+            };
+            let value = Expr {
+                kind: ExprKind::Field {
+                    base: Box::new(base),
+                    index,
+                },
+                ty: part(ty),
+                span,
+            };
+            statements.push(Stmt {
+                kind: StmtKind::Let { local, value },
+                span,
+            });
+        }
+        statements.append(&mut body.statements);
+        body.statements = statements;
+        StmtKind::For {
+            local: Some(item),
+            array,
+            body,
+        }
     }
 
     fn report_loop(&mut self, value: &Expr, ty: &Type) {
@@ -236,6 +325,11 @@ impl Body<'_> {
                 self.call_after(value, "chars"),
             ),
             Type::Option(_) => error.with_help("use `match` to get to the value in the Option"),
+            Type::Map(..) => error.with_fix(
+                "`entries` gives each key with its value: `for (key, value) in`. \
+                 `keys` and `values` give only those",
+                self.call_after(value, "entries"),
+            ),
             _ => error,
         });
     }

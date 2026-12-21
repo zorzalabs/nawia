@@ -496,12 +496,22 @@ impl Globals {
             ("Array", _) => Type::Array(next()),
             ("Option", _) => Type::Option(next()),
             ("Result", _) => Type::Result(next(), next()),
+            ("Map" | "MapEntry", _) => {
+                let (key, value) = (next(), next());
+                if !key.is_key() && !self.has_error(&key) {
+                    let span = args.first().map_or(ty.span, |key| key.span);
+                    let one = self.one(&key);
+                    reports.join(format!("key {one}"), errors::bad_key(span, &one));
+                    return Type::Error;
+                }
+                match name.text.as_str() {
+                    "Map" => Type::Map(key, value),
+                    _ => Type::MapEntry(key, value),
+                }
+            }
             (_, Some(&Declared::Struct(id))) => Type::Struct(id),
             (_, Some(&Declared::Enum(id))) => Type::Enum(id),
-            _ => {
-                reports.join("map", errors::no_maps(ty.span));
-                Type::Error
-            }
+            _ => unreachable!("these are all the types with a name"),
         }
     }
 
@@ -557,6 +567,10 @@ impl Globals {
             Type::Option(value) => format!("Option<{}>", self.show(value)),
             Type::Result(value, error) => {
                 format!("Result<{}, {}>", self.show(value), self.show(error))
+            }
+            Type::Map(key, value) => format!("Map<{}, {}>", self.show(key), self.show(value)),
+            Type::MapEntry(key, value) => {
+                format!("MapEntry<{}, {}>", self.show(key), self.show(value))
             }
             Type::Function(params, result) => {
                 let params: Vec<String> = params.iter().map(|param| self.show(param)).collect();

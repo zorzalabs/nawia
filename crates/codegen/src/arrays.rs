@@ -49,7 +49,7 @@ impl Builder<'_, '_> {
 
     /// Forgets the item at a position behind the end, so that the engine can
     /// free it. The object with the items and the position are on the stack.
-    fn item_clear(&mut self, info: ArrayInfo) {
+    pub fn item_clear(&mut self, info: ArrayInfo) {
         match info.item {
             Some(ValType::Ref(ty)) => {
                 self.add_all([I::RefNull(ty.heap_type), I::ArraySet(info.backing)]);
@@ -129,6 +129,9 @@ impl Builder<'_, '_> {
 
     /// `base[index]`
     pub fn index(&mut self, base: &Expr, index: &Expr, expr: &Expr, how: Use) -> Flow {
+        if let Type::Map(..) = base.ty {
+            return self.map_index(base, index, expr, how);
+        }
         self.eval_before(base, std::slice::from_ref(index))?;
         self.expr(index)?;
         let table = self.no_item(expr.span, true);
@@ -430,6 +433,7 @@ impl Builder<'_, '_> {
         match ty {
             Type::Array(_) => self.context.layout.array(ty).ty,
             Type::Struct(id) => self.context.layout.structure(*id).ty,
+            Type::Map(..) => self.context.layout.map(ty).ty,
             _ => unreachable!("{ty:?} has no flag"),
         }
     }
@@ -476,7 +480,7 @@ impl Builder<'_, '_> {
                 }
                 self.add_all([I::I32Const(0), I::LocalGet(length), I::LocalGet(items)]);
                 self.add(I::StructNew(info.ty));
-                [I::LocalGet(length), I::I64ExtendI32U]
+                vec![I::LocalGet(length), I::I64ExtendI32U]
             }
             Type::Struct(id) => {
                 let info = self.context.layout.structure(*id);
@@ -492,14 +496,19 @@ impl Builder<'_, '_> {
                     }
                 }
                 self.add(I::StructNew(info.ty));
-                [I::I64Const(fields.len() as i64), I::Nop]
+                vec![I::I64Const(fields.len() as i64)]
+            }
+            Type::Map(..) => {
+                self.unique_map(ty);
+                let info = self.context.layout.map(ty);
+                vec![I::LocalGet(0), field_get(info.ty, LENGTH), I::I64ExtendI32U]
             }
             _ => unreachable!("{ty:?} has no flag"),
         };
         // Tests count the copied items, to find copies that nobody needed.
         if let Some(counter) = self.context.copied {
             self.add(I::GlobalGet(counter));
-            self.add_all(copied);
+            self.instructions_from(copied);
             self.add_all([I::I64Add, I::GlobalSet(counter)]);
         }
     }

@@ -99,6 +99,8 @@ impl Builder<'_, '_> {
             Type::Struct(id) => self.write_struct(*id),
             Type::Enum(_) | Type::Option(_) | Type::Result(..) => self.write_variants(ty),
             Type::Array(_) => self.write_array(ty),
+            Type::Map(..) => self.write_map(ty),
+            Type::MapEntry(..) => self.write_entry(ty),
         }
     }
 

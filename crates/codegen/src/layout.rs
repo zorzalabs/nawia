@@ -56,6 +56,29 @@ pub(crate) struct ArrayInfo {
     pub item: Option<ValType>,
 }
 
+/// A `Map<K, V>`: the flag and the length like an array, then the keys, the
+/// values, the slots, the marks of the keys that are gone, and the end of
+/// the rows. See `maps.rs`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MapInfo {
+    pub ty: u32,
+    /// The type `Array<K>`. The map holds the object with its items.
+    pub keys: ArrayInfo,
+    /// The type `Array<V>`, the same way.
+    pub values: ArrayInfo,
+    /// The object with the slots: numbers.
+    pub slots: u32,
+}
+
+/// A `MapEntry<K, V>`. It never changes, so it has no flag.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EntryInfo {
+    pub ty: u32,
+    /// The field and the type of the key and of the value. A value of the
+    /// type `()` has no field.
+    pub fields: [Option<(u32, ValType)>; 2],
+}
+
 /// A struct of the program.
 #[derive(Debug)]
 pub(crate) struct StructInfo {
@@ -101,6 +124,10 @@ pub(crate) struct Layout<'p> {
     /// The number of the type behind a reference to a value.
     known: HashMap<Type, u32>,
     arrays: HashMap<Type, ArrayInfo>,
+    maps: HashMap<Type, MapInfo>,
+    entries: HashMap<Type, EntryInfo>,
+    /// The object with the slots of all maps, once one is needed.
+    slots: Option<u32>,
     structs: HashMap<StructId, Rc<StructInfo>>,
     enums: HashMap<Type, Rc<EnumInfo>>,
     functions: HashMap<Type, Rc<FunctionInfo>>,
@@ -123,6 +150,9 @@ impl<'p> Layout<'p> {
             types: Vec::new(),
             known: HashMap::new(),
             arrays: HashMap::new(),
+            maps: HashMap::new(),
+            entries: HashMap::new(),
+            slots: None,
             structs: HashMap::new(),
             enums: HashMap::new(),
             functions: HashMap::new(),
@@ -159,7 +189,17 @@ impl<'p> Layout<'p> {
 
     /// Whether values of this type have the flag for copy on write.
     pub fn is_flagged(ty: &Type) -> bool {
-        matches!(ty, Type::Array(_) | Type::Struct(_))
+        matches!(ty, Type::Array(_) | Type::Struct(_) | Type::Map(..))
+    }
+
+    pub fn map(&mut self, ty: &Type) -> MapInfo {
+        self.index(ty);
+        self.maps[ty]
+    }
+
+    pub fn entry(&mut self, ty: &Type) -> EntryInfo {
+        self.index(ty);
+        self.entries[ty]
     }
 
     pub fn array(&mut self, ty: &Type) -> ArrayInfo {
@@ -250,6 +290,51 @@ impl<'p> Layout<'p> {
                     item,
                 };
                 self.arrays.insert(ty.clone(), info);
+            }
+            Type::Map(key, value) => {
+                let index = self.reserve(1);
+                self.known.insert(ty.clone(), index);
+                let keys = self.array(&Type::Array(key.clone()));
+                let values = self.array(&Type::Array(value.clone()));
+                let slots = match self.slots {
+                    Some(slots) => slots,
+                    None => {
+                        let slots = self.reserve(1);
+                        self.fill(slots, array(StorageType::Val(ValType::I32)));
+                        *self.slots.insert(slots)
+                    }
+                };
+                let flag = field(ValType::I32, true);
+                let fields = vec![
+                    flag,
+                    flag,
+                    field(reference(keys.backing), true),
+                    field(reference(values.backing), true),
+                    field(reference(slots), true),
+                    // Bytes, as in a String.
+                    field(reference(self.string), true),
+                    flag,
+                ];
+                // Like an array, so that `length` works the same way.
+                self.fill(index, structure(fields, true, Some(self.any_array)));
+                let info = MapInfo {
+                    ty: index,
+                    keys,
+                    values,
+                    slots,
+                };
+                self.maps.insert(ty.clone(), info);
+            }
+            Type::MapEntry(key, value) => {
+                let index = self.reserve(1);
+                self.known.insert(ty.clone(), index);
+                let (fields, places) = self.fields([&**key, &**value].into_iter(), 0, false);
+                self.fill(index, structure(fields, true, None));
+                let info = EntryInfo {
+                    ty: index,
+                    fields: [places[0], places[1]],
+                };
+                self.entries.insert(ty.clone(), info);
             }
             Type::Struct(id) => {
                 let index = self.reserve(1);

@@ -119,6 +119,8 @@ impl Builder<'_, '_> {
                     self.close();
                 }
             }
+            Type::Map(..) => self.equal_maps(ty),
+            Type::MapEntry(..) => self.equal_entries(ty),
             _ => unreachable!("{ty:?} has no parts"),
         }
         self.add(I::I32Const(1));

@@ -670,3 +670,130 @@ fn main() {
     // One copy for each call: 3, 2 and 3 items.
     assert_eq!(copied(source), 8);
 }
+
+// Maps. The rows about maps in the table in `docs/DESIGN.md` §6.
+
+const FILL_MAP: &str = "
+fn fill_map(length: Int) -> Map<Int, Int> {
+  var map: Map<Int, Int> = [:]
+  for i in 0..length { map[i] = i }
+  map
+}
+";
+
+fn copied_with_map(code: &str) -> u64 {
+    copied(&format!("{FILL_MAP}{code}"))
+}
+
+#[test]
+fn passing_a_map_around() {
+    let code = "
+fn read(map: Map<Int, Int>, i: Int) -> Int { map[i] + map.length() }
+fn same(map: Map<Int, Int>) -> Map<Int, Int> { map }
+
+fn main() {
+  let map = fill_map(100000)
+  var sum = 0
+  for i in 0..1000 {
+    var other = same(map)
+    sum += read(other, i) + other.get(i).unwrap_or(0)
+    other = map
+    sum += other.keys().length()
+  }
+  print(sum)
+}
+";
+    assert_eq!(copied_with_map(code), 0);
+}
+
+#[test]
+fn adding_to_a_map_that_nobody_else_sees() {
+    let code = "
+fn main() {
+  var map = fill_map(100000)
+  for i in 0..100000 { map.remove(i * 2) }
+  map[-1] = 0
+  print(map.length())
+}
+";
+    assert_eq!(copied_with_map(code), 0);
+}
+
+#[test]
+fn sharing_a_map_once_and_changing_it_many_times() {
+    let code = "
+fn main() {
+  let map = fill_map(100000)
+  var other = map
+  for i in 0..1000 {
+    other[i] = 0
+    other.remove(i + 50000)
+  }
+  print(map[5] + other[5] + other.length())
+}
+";
+    assert_eq!(copied_with_map(code), 100_000);
+}
+
+#[test]
+fn changing_one_value_of_a_shared_map_of_maps() {
+    let code = "
+fn main() {
+  var grid: Map<Int, Map<Int, Int>> = [:]
+  for i in 0..300 { grid[i] = fill_map(300) }
+  let before = grid
+  grid[150][150] = -1
+  print(before[150][150] + grid[150][150])
+}
+";
+    // Smaller than the grid of arrays: the engine of the tests has room
+    // for less, and a map takes more room than an array.
+    assert_eq!(copied_with_map(code), 600);
+}
+
+fn walk_then_add(rounds: u32) -> String {
+    format!(
+        "
+fn total(map: Map<Int, Int>) -> Int {{
+  var sum = 0
+  for value in map.values() {{ sum += value }}
+  sum
+}}
+
+fn main() {{
+  var map: Map<Int, Int> = [0: 0]
+  var sum = 0
+  for i in 1..{rounds} {{
+    sum += total(map)
+    for (key, value) in map.entries() {{ sum += key }}
+    map.each(fn(key, value) {{ sum += value }})
+    sum += map.keys().length()
+    map[i] = i
+  }}
+  print([sum, map.length()])
+}}
+"
+    )
+}
+
+#[test]
+fn adding_after_a_walk_or_a_call_copies_nothing() {
+    let source = walk_then_add(100);
+    assert_eq!(output(&source), "[490050, 100]\n");
+    assert_eq!(copied(&source), 0);
+}
+
+#[test]
+fn a_change_of_a_map_during_its_walk_still_copies() {
+    let source = "
+fn main() {
+  var map = [1: 1, 2: 2]
+  map.each(fn(key, value) { map[key + 10] = value })
+  print(map)
+}
+";
+    assert_eq!(output(source), "[1: 1, 2: 2, 11: 1, 12: 2]\n");
+    // The map is copied once, at the first change. The walk goes on over the
+    // old one.
+    assert_eq!(copied(source), 2);
+}

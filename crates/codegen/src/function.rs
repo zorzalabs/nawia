@@ -185,6 +185,10 @@ impl<'c, 'p> Builder<'c, 'p> {
         self.instructions.push(instruction);
     }
 
+    pub fn instructions_from(&mut self, instructions: Vec<I<'static>>) {
+        self.instructions.extend(instructions);
+    }
+
     pub fn add_all<const N: usize>(&mut self, instructions: [I<'static>; N]) {
         self.instructions.extend(instructions);
     }
@@ -788,6 +792,7 @@ impl Builder<'_, '_> {
             ExprKind::Try(value) => self.question(value),
             ExprKind::Match { subject, arms } => self.match_expr(subject, arms, &expr.ty, how),
             ExprKind::Array(items) => self.array_literal(items, &expr.ty),
+            ExprKind::Map(entries) => self.map_literal(entries, &expr.ty),
             ExprKind::Index { base, index } => self.index(base, index, expr, how),
             ExprKind::ChangeInPlace {
                 method,
@@ -816,16 +821,17 @@ impl Builder<'_, '_> {
                 return self.number_method(method, receiver, args, expr.span);
             }
             // These two need only what all arrays have in common.
-            (_, Method::ArrayLength) => {
+            (_, Method::ArrayLength | Method::MapLength) => {
                 self.array_length(receiver)?;
                 self.add(I::I64ExtendI32U);
             }
-            (_, Method::ArrayIsEmpty) => {
+            (_, Method::ArrayIsEmpty | Method::MapIsEmpty) => {
                 self.array_length(receiver)?;
                 self.add(I::I32Eqz);
             }
             (Type::String, _) => return self.string_method(method, receiver, args, expr.span),
             (Type::Array(_), _) => return self.array_method(method, receiver, args, expr),
+            (Type::Map(..), _) => return self.map_method(method, receiver, args, expr),
             (Type::Option(_) | Type::Result(..), _) => {
                 return self.option_method(method, receiver, args, &expr.ty, expr.span);
             }
