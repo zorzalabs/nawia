@@ -309,3 +309,159 @@ fn main() {
 ";
     assert_eq!(copied_with_fill(code), 3000);
 }
+
+// Walking over an array holds it only while the walk lasts. A change after
+// the walk has to work in place, or a loop that walks and then pushes copies
+// the whole array in every round.
+
+/// Walks over two arrays and then pushes to each, this many times.
+fn walk_then_push(rounds: u32) -> String {
+    format!(
+        "
+fn main() {{
+  var xs: Array<Int> = []
+  var ys: Array<Int> = []
+  var sum = 0
+  let add = fn(y: Int) {{ sum += y }}
+  for round in 0..{rounds} {{
+    for x in xs {{ sum += x }}
+    xs.push(round)
+    ys.each(add)
+    ys.push(round)
+  }}
+  print(sum)
+  print(xs.length() + ys.length())
+}}
+"
+    )
+}
+
+#[test]
+fn a_push_after_a_walk_copies_nothing() {
+    assert_eq!(copied(&walk_then_push(300)), 0);
+}
+
+/// One copy of each array in each round would be about 100 million items.
+/// Only the compiled program runs here: the interpreter would take too long
+/// for a normal test run.
+#[test]
+fn ten_thousand_pushes_after_walks_copy_nothing() {
+    let (seen, count) = engine::copied_compiled(&walk_then_push(10_000));
+    assert_eq!(seen.output, "333233340000\n20000\n");
+    assert_eq!(count, 0);
+}
+
+/// The same for the other methods that call a function, for parts of a
+/// variable, and for a function that comes from somewhere else.
+#[test]
+fn a_change_after_a_method_that_calls_a_function_copies_nothing() {
+    let code = "
+struct Team { scores: Array<Int> }
+
+fn is_big(x: Int) -> Bool { x > 100 }
+
+fn main() {
+  var team = Team { scores: fill(50) }
+  var grid = [fill(50), fill(50)]
+  var rows = [fill(50), fill(50)]
+  var sum = 0
+  for round in 0..200 {
+    sum += team.scores.map(fn(x) { x + 1 }).length()
+    sum += team.scores.filter(is_big).length()
+    sum += team.scores.fold(0, fn(so_far, x) { so_far + x })
+    if team.scores.any(is_big) { sum += 1 }
+    if team.scores.all(is_big) { sum += 1 }
+    sum += team.scores.find(is_big).unwrap_or(0)
+    team.scores.push(round)
+    team.scores[0] = round
+    for x in grid[1] { sum += x }
+    grid[1].push(round)
+    for row in rows { sum += row.length() }
+    rows[0].push(round)
+  }
+  print(sum)
+  print(team.scores.length() + rows[0].length() + grid[1].length())
+}
+";
+    assert_eq!(copied_with_fill(code), 0);
+}
+
+/// A walk still keeps what it started with if its own code changes the
+/// variable, and then the change needs a copy.
+#[test]
+fn a_change_during_a_walk_still_copies() {
+    let source = body!(
+        "  var xs = [1, 2, 3]
+  for x in xs {
+    xs.push(x * 10)
+    xs[0] = 0
+  }
+  print(xs)
+  var ys = [1, 2, 3]
+  let grow = fn(y: Int) { ys.push(y * 10) }
+  ys.each(grow)
+  ys.each(fn(y) { ys[0] += y })
+  print(ys)
+  var zs = [1, 2, 3]
+  let more = fn() { zs.push(4) }
+  for z in zs {
+    more()
+    print(z)
+  }
+  print(zs)
+  var ws = [1, 2]
+  let sum = ws.fold({
+    ws.push(3)
+    0
+  }, fn(so_far, w) { so_far + w })
+  print(sum)
+  print(ws.contains({
+    ws[0] = 9
+    1
+  }))"
+    );
+    let wanted =
+        "[0, 2, 3, 10, 20, 30]\n[67, 2, 3, 10, 20, 30]\n1\n2\n3\n[1, 2, 3, 4, 4, 4]\n3\ntrue\n";
+    assert_eq!(output(source), wanted);
+    // Each walk that is changed copies its array once: 3, 3, 6, 3, 2 and 3
+    // items.
+    assert_eq!(copied(source), 20);
+}
+
+/// An item of a walk that leaves the function is still an item of the array.
+#[test]
+fn an_item_that_a_walk_gives_away_is_still_in_the_array() {
+    let source = "
+fn first_row(grid: Array<Array<Int>>) -> Array<Int> {
+  for row in grid { return row }
+  []
+}
+
+fn last_row(grid: Array<Array<Int>>) -> Array<Int> {
+  var last: Array<Int> = []
+  for row in grid { last = row }
+  last
+}
+
+fn main() {
+  let grid = [[1, 2], [3, 4]]
+  var first = first_row(grid)
+  first[0] = 9
+  var last = last_row(grid)
+  last[0] = 9
+  var rows: Array<Array<Int>> = []
+  var held: Array<fn() -> Array<Int>> = []
+  for row in grid {
+    rows.push(row)
+    held.push(fn() { row })
+  }
+  rows[0].push(5)
+  var mine = held[1]()
+  mine.push(6)
+  print(grid)
+  print([first, last, rows[0], mine])
+}
+";
+    let wanted = "[[1, 2], [3, 4]]\n[[9, 2], [9, 4], [1, 2, 5], [3, 4, 6]]\n";
+    assert_eq!(output(source), wanted);
+}

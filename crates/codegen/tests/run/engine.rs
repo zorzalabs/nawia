@@ -48,6 +48,16 @@ pub fn copied(source: &str) -> (u64, u64) {
     (count.expect("the module counts"), interpreted_count)
 }
 
+/// What a compiled program does, and how many items it copied. The
+/// interpreter doesn't run, so this is for programs that would take it long.
+pub fn copied_compiled(source: &str) -> (Seen, u64) {
+    let file = SourceFile::new("test.nwa", source);
+    let options = Options { count_copies: true };
+    let module = compile_with(&checked(&file), &file, options).expect("it can be compiled");
+    let (seen, count) = run_counting(&module.module, Closed::Never);
+    (seen, count.expect("the module counts"))
+}
+
 /// The output of a program that comes to its end in both ways.
 pub fn output(source: &str) -> String {
     let seen = both(source);

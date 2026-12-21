@@ -10,6 +10,7 @@ use wasm_encoder::{BlockType, Instruction as I, ValType};
 use crate::function::{Builder, Flow, Use, field_get, field_set};
 use crate::helpers::{Helper, Shape};
 use crate::layout::{ArrayInfo, ITEMS, LENGTH, SHARED, reference};
+use crate::reach::During;
 
 /// Longer array literals are filled item by item. Engines limit how many
 /// values one instruction can take from the stack.
@@ -141,10 +142,11 @@ impl Builder<'_, '_> {
 
     /// `for item in array { ... }`
     pub fn for_each(&mut self, local: Option<LocalId>, array: &Expr, body: &Block) -> Flow {
-        // The loop holds on to the array as it is now. If it comes out of a
-        // variable, it gets the flag, so a change of the variable in the body
-        // makes a copy and the loop doesn't see it.
-        self.expr(array)?;
+        // The loop holds on to the array as it is now. If the body can
+        // change the variable that it comes out of, it gets the flag, so
+        // that the change makes a copy and the loop doesn't see it.
+        let how = self.held(array, During::Body(body));
+        self.eval(array, how)?;
         let info = self.context.layout.array(&array.ty);
         let ty = reference(info.ty);
         let (held, length, index) = (
@@ -169,8 +171,13 @@ impl Builder<'_, '_> {
                 I::LocalGet(index),
             ]);
             self.item_get(info);
-            // Now the array and the variable hold the item.
-            self.mark(Self::item_type(&array.ty));
+            // Now the array and the variable hold the item. If nothing can
+            // change the array during the loop, then nothing can change the
+            // item either, and it needs no flag as long as it stays here.
+            match how {
+                Use::Peek => self.lent.push(local),
+                _ => self.mark(Self::item_type(&array.ty)),
+            }
             self.declare(local);
         }
         self.round(exit, body);

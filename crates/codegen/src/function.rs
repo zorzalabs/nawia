@@ -16,6 +16,7 @@ use crate::Context;
 use crate::closures::Callee;
 use crate::helpers::Helper;
 use crate::layout::{Layout, reference};
+use crate::reach::{self, During, Root};
 
 /// The finished code of a function, without the `end` behind it.
 pub(crate) struct Code {
@@ -85,6 +86,9 @@ pub(crate) struct Builder<'c, 'p> {
     /// The variables that a closure got from the code around it. They live on
     /// when it ends.
     pub captures: Vec<LocalId>,
+    /// The variables of a `for` whose items got no flag. Their values belong
+    /// to the array, so they can't just move on when the function ends.
+    pub lent: Vec<LocalId>,
     /// What `return` gives back.
     pub result: Type,
     pub params: u32,
@@ -108,6 +112,7 @@ impl<'c, 'p> Builder<'c, 'p> {
             function: None,
             variables: HashMap::new(),
             captures: Vec::new(),
+            lent: Vec::new(),
             result: Type::Unit,
             params,
             locals: Vec::new(),
@@ -300,7 +305,9 @@ impl<'c, 'p> Builder<'c, 'p> {
 
     /// Whether the variable ends together with this function.
     fn is_own(&mut self, local: LocalId) -> bool {
-        matches!(self.variable(local), Variable::Plain(..)) && !self.captures.contains(&local)
+        matches!(self.variable(local), Variable::Plain(..))
+            && !self.captures.contains(&local)
+            && !self.lent.contains(&local)
     }
 
     /// Puts the value of a variable on the stack.
@@ -518,6 +525,35 @@ impl<'c, 'p> Builder<'c, 'p> {
             false => Use::Keep,
         };
         self.eval(expr, how)
+    }
+
+    /// How to read a value that is held while other code runs, as the array
+    /// of a `for` is while its body runs. If that code can change the value
+    /// in place, it has to be kept, so that it gets the flag and the change
+    /// makes a copy. Otherwise looking is enough, and later changes still
+    /// work in place. See `reach.rs`.
+    pub fn held(&mut self, expr: &Expr, during: During) -> Use {
+        if let During::Call(args) = during {
+            let is_quiet = |arg: &Expr| is_calm(arg) && !matches!(arg.ty, Type::Function(..));
+            if args.iter().all(is_quiet) {
+                return Use::Peek;
+            }
+        }
+        let local = match reach::root(expr) {
+            // Something else: `if a { xs } else { ys }` or a call.
+            None => return Use::Keep,
+            Some(Root::Constant) => return Use::Peek,
+            Some(Root::Local(local)) => local,
+        };
+        let is_shared = match self.variable(local) {
+            Variable::Nothing => return Use::Peek,
+            Variable::Plain(..) => false,
+            Variable::Boxed { .. } => true,
+        };
+        match reach::can_change(local, is_shared, during) {
+            true => Use::Keep,
+            false => Use::Peek,
+        }
     }
 
     fn value(&mut self, expr: &Expr, how: Use) -> Flow {

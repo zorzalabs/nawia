@@ -210,6 +210,8 @@ WasmGC has no reference counts. So each array, map and struct has a one-bit vers
 
 The flag never goes back to "not shared". So a value that was shared once may be copied one time too many. That costs time, never correctness.
 
+A `for` loop, and a method that calls a function (`map`, `each` and the like), holds its array while other code runs. The array gets the flag only if that code can change it in place: the body or the arguments change the variable that the array comes from, or closures share that variable and something is called. Otherwise a loop that walks over an array and then pushes to it would copy the whole array in every round.
+
 **Tests.** Wrong results and needless copies are separate bugs, and the second kind is invisible in a program's output. So both backends count the elements they copy for copy on write. The interpreter always counts. The WebAssembly backend adds a counter only when tests ask for it. The tests check the counts:
 
 | Program | Elements copied |

@@ -15,6 +15,7 @@ use wasm_encoder::{BlockType, Instruction as I, ValType};
 use crate::function::{Builder, Flow, Use, field_get, field_set};
 use crate::helpers::{Helper, Shape};
 use crate::layout::{ArrayInfo, ITEMS, LENGTH, Layout, SHARED, reference};
+use crate::reach::During;
 
 /// A method for arrays of one type. A program can call `map` with functions
 /// of many types, and each one needs its own code.
@@ -38,13 +39,12 @@ impl Builder<'_, '_> {
         expr: &Expr,
     ) -> Flow {
         let function = args.iter().find(|arg| matches!(arg.ty, Type::Function(..)));
-        match function {
-            // The method walks over the array while the function runs, and
-            // that function may change the variable which the array is in.
-            // With the flag, such a change makes a copy.
-            Some(_) => self.expr(receiver)?,
-            None => self.eval_before(receiver, args)?,
-        }
+        // The method looks at the array after the arguments are worked out,
+        // and it may walk over it while a function runs. If any of that can
+        // change the variable which the array is in, the array gets the flag,
+        // so that such a change makes a copy.
+        let how = self.held(receiver, During::Call(args));
+        self.eval(receiver, how)?;
         for arg in args {
             match method {
                 // These only look at what they get. `concat` gives the flag

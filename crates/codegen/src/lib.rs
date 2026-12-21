@@ -18,6 +18,7 @@ mod operators;
 mod options;
 mod patterns;
 mod places;
+mod reach;
 mod runtime;
 mod string_methods;
 mod strings;
