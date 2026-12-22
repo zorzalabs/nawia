@@ -44,3 +44,5 @@ error[E0307]: the field `area` can't be called, because it holds a Float
   2 | fn f(plot: Plot) {
   3 |   print(plot.area(1))
     |              ^^^^ this is not a function
+
+  help: to read the field, leave out the `( )` and what is in them

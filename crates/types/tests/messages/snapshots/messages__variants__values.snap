@@ -25,7 +25,9 @@ error[E0306]: `Circle` takes 2 values, but gets 1
   2 | enum Shape { Circle(Point, Float), Empty }
     |              -------------------- it is declared here
   3 | fn f(p: Point) -> Shape { Circle(p) }
-    |                                   ^ something is missing here
+    |                                   ^ missing: a Float
+
+  help: add a Float
 
 ----------
 

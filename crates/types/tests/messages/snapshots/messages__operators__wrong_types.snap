@@ -1,6 +1,6 @@
 ---
 source: crates/types/tests/messages/operators.rs
-expression: "crate ::\nshow(&\n[body!(\"  let x = true + false\"), body!(\"  let x = [1] + [2]\"),\nbody!(\"  let x = [1] < [2]\"), body!(\"  let x = \\\"ab\\\" * \\\"c\\\"\"),\nbody!(\"  let x = -\\\"a\\\"\"),])"
+expression: "crate ::\nshow(&\n[body!(\"  let x = true + false\"), body!(\"  let x = [1] + [2]\"),\nbody!(\"  let x = [1] < [2]\"),\n\"struct Player { name: String, points: Int }\\n\\\n         fn f(a: Player, b: Player) -> Bool {\\n  a > b\\n}\\n\",\nbody!(\"  let x = true < false\"), body!(\"  let x = \\\"ab\\\" * \\\"c\\\"\"),\nbody!(\"  let x = -\\\"a\\\"\"),])"
 ---
 error[E0303]: `+` doesn't work on Bool
 
@@ -35,6 +35,36 @@ error[E0303]: `<` doesn't work on Array<Int>
 
   2 |   let x = [1] < [2]
     |           --- ^ --- this is an Array<Int>
+
+  Only numbers and Strings have an order, so only they can be smaller or
+  bigger than others.
+
+  help: to compare how many items they have, write `.length()` behind both
+  sides
+
+----------
+
+error[E0303]: `>` doesn't work on Player
+
+  test.nwa:3:5
+
+  3 |   a > b
+    |   - ^ - this is a Player
+
+  Only numbers and Strings have an order, so only they can be smaller or
+  bigger than others.
+
+  help: to compare a field of the two, write it behind both sides, as in
+  `.name`
+
+----------
+
+error[E0303]: `<` doesn't work on Bool
+
+  test.nwa:2:16
+
+  2 |   let x = true < false
+    |           ---- ^ ----- this is a Bool
 
   Only numbers and Strings have an order, so only they can be smaller or
   bigger than others.

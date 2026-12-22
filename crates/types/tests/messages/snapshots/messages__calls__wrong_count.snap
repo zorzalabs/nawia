@@ -49,4 +49,6 @@ error[E0306]: `f` takes 1 value, but gets none
   test.nwa:2:5
 
   2 |   f()
-    |     ^ something is missing here
+    |     ^ missing: an Int
+
+  help: add an Int

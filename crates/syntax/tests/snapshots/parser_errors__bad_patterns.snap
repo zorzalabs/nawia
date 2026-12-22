@@ -35,6 +35,9 @@ error[E0101]: `+` can't stand here
   2 |   match x { a + 1 => a }
     |               ^ `=>` should be here
 
+  help: a pattern can't calculate. Give the value a name, and test it after an
+  `if`: `n if n + 1 == 5 => ...`
+
 ----------
 
 error[E0123]: `..` can't stand for the values of a variant

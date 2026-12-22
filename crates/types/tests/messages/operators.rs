@@ -13,6 +13,9 @@ snapshots! {
         body!("  let x = true + false"),
         body!("  let x = [1] + [2]"),
         body!("  let x = [1] < [2]"),
+        "struct Player { name: String, points: Int }\n\
+         fn f(a: Player, b: Player) -> Bool {\n  a > b\n}\n",
+        body!("  let x = true < false"),
         body!("  let x = \"ab\" * \"c\""),
         body!("  let x = -\"a\""),
     ];

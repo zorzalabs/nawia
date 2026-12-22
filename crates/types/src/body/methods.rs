@@ -5,7 +5,7 @@ use nawia_syntax::ast::{self, Name};
 
 use super::calls::Callee;
 use super::operators::works_on;
-use super::{Body, Later, Want, Why};
+use super::{Body, Decider, Later, Want, Why};
 use crate::built_in::{BuiltIn, MethodInfo, Needs, methods_of};
 use crate::declarations::TO_STRING;
 use crate::infer::Origin;
@@ -233,7 +233,9 @@ impl Body<'_> {
                     "to read the field, leave out the `( )`",
                     vec![Edit::new(Span::new(name.span.end, span.end), "")],
                 ),
-                false => error,
+                false => {
+                    error.with_help("to read the field, leave out the `( )` and what is in them")
+                }
             };
             self.reports
                 .add(error.with_label(of.fields[index].span, "it is declared here"));
@@ -266,9 +268,22 @@ impl Body<'_> {
         let wants = params.into_iter().map(|param| {
             let one = self.globals.one(&self.unknowns.fill(&param));
             let text = format!("`{}` on {shown} takes {one}.", info.name);
+            // A value that goes into an array or a map has to fit the others.
+            let decider = match &of {
+                Type::Array(item) if **item == param => Decider::First {
+                    what: "items of an array",
+                },
+                Type::Map(key, _) if **key == param => Decider::First {
+                    what: "keys of a map",
+                },
+                Type::Map(_, value) if **value == param => Decider::First {
+                    what: "values of a map",
+                },
+                _ => Decider::Other,
+            };
             Want {
                 ty: param,
-                why: Why::general(text),
+                why: Why::general(text).decided_by(decider),
             }
         });
         let wants: Vec<Want> = wants.collect();
@@ -476,7 +491,8 @@ impl Body<'_> {
                             "say how it looks as text: `fn to_string(value: {}) -> String`",
                             globals.show(&ty)
                         )),
-                        _ => error,
+                        Type::Function(..) => error,
+                        _ => error.with_help("print the parts that are not functions, one by one"),
                     });
                 }
             }

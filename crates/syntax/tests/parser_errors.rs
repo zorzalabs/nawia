@@ -53,6 +53,7 @@ snapshots! {
         body!("  let x ="),
         body!("  let x = 1 +\n  let y = 2"),
         body!("  let x = f(1, , 2)"),
+        body!("  let x = [, 1]"),
         body!("  x: Int = 5"),
         body!("  let in = 5"),
         body!("  for x xs { }"),

@@ -199,10 +199,24 @@ impl Body<'_> {
             (Some(first), Some(last)) => first.span.to(last.span),
             _ => Span::new(span.end.saturating_sub(1), span.end),
         };
-        let missing = callee
-            .params
-            .get(skipped + args.len()..)
-            .unwrap_or_default();
+        // Without names for the values, their types say what is missing.
+        fn is_known(ty: &Type) -> bool {
+            !matches!(ty, Type::Unknown(_) | Type::Error) && ty.parts().into_iter().all(is_known)
+        }
+        let types: Vec<Type> = (params.get(args.len()..).unwrap_or_default().iter())
+            .map(|want| self.unknowns.fill(&want.ty))
+            .collect();
+        let types: Vec<String> = match types.iter().all(is_known) {
+            true => types.iter().map(|ty| self.globals.one(ty)).collect(),
+            false => Vec::new(),
+        };
+        let missing = match callee.params.is_empty() {
+            true => &types[..],
+            false => callee
+                .params
+                .get(skipped + args.len()..)
+                .unwrap_or_default(),
+        };
         let error = errors::wrong_count(&callee.name, place, params.len(), args.len(), missing);
         self.reports.add(match callee.declared {
             Some(declared) => error.with_label(declared, "it is declared here"),

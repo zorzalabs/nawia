@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/parser_errors.rs
-expression: "show(&\n[body!(\"  let x =\"), body!(\"  let x = 1 +\\n  let y = 2\"),\nbody!(\"  let x = f(1, , 2)\"), body!(\"  x: Int = 5\"), body!(\"  let in = 5\"),\nbody!(\"  for x xs { }\"), body!(\"  match x { 1 -> a, 2: b }\"),\nbody!(\"  draw(width: 3, height: 4)\"), body!(\"  print(\\\"{price:.2}\\\")\"),\nbody!(\"  let f = fn x { x }\"), body!(\"  else { a() }\"), \"fn main { }\\n\",\n\"fn one() Int { 1 }\\n\",])"
+expression: "show(&\n[body!(\"  let x =\"), body!(\"  let x = 1 +\\n  let y = 2\"),\nbody!(\"  let x = f(1, , 2)\"), body!(\"  let x = [, 1]\"), body!(\"  x: Int = 5\"),\nbody!(\"  let in = 5\"), body!(\"  for x xs { }\"),\nbody!(\"  match x { 1 -> a, 2: b }\"), body!(\"  draw(width: 3, height: 4)\"),\nbody!(\"  print(\\\"{price:.2}\\\")\"), body!(\"  let f = fn x { x }\"),\nbody!(\"  else { a() }\"), \"fn main { }\\n\", \"fn one() Int { 1 }\\n\",])"
 ---
 error[E0101]: a value is missing after `=`
 
@@ -26,6 +26,23 @@ error[E0101]: `,` can't stand here
 
   2 |   let x = f(1, , 2)
     |                ^ a value should be here
+
+  help: leave out this comma
+
+  2 |   let x = f(1, 2)
+
+----------
+
+error[E0101]: `,` can't stand here
+
+  test.nwa:2:12
+
+  2 |   let x = [, 1]
+    |            ^ a value should be here
+
+  help: leave out this comma
+
+  2 |   let x = [1]
 
 ----------
 

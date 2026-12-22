@@ -22,6 +22,8 @@ error[E0313]: a function can't be printed
 
   There is a function somewhere inside of this value.
 
+  help: print the parts that are not functions, one by one
+
 ----------
 
 error[E0313]: a function can't be printed
@@ -32,6 +34,8 @@ error[E0313]: a function can't be printed
     |                  ^^^^^^^^^ this is an Array<fn()>
 
   There is a function somewhere inside of this value.
+
+  help: print the parts that are not functions, one by one
 
 ----------
 

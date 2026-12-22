@@ -1264,6 +1264,13 @@ impl Parser<'_> {
             let error = errors::unexpected("`,`", "`=>`", self.span())
                 .with_help("for one case with several patterns, write `A | B => ...`");
             self.give_up(error);
+        } else if binary_operator(self.peek()).is_some() && !has_guard && !self.at_line_start() {
+            // `n + 1 =>`
+            let error = errors::unexpected(&self.describe(), "`=>`", self.span()).with_help(
+                "a pattern can't calculate. Give the value a name, and test it after an `if`: \
+                 `n if n + 1 == 5 => ...`",
+            );
+            self.give_up(error);
         } else {
             let instead = [TokenKind::Arrow, TokenKind::Colon, TokenKind::Equal];
             return self.expect(&TokenKind::FatArrow, "=>", "`=>`", &instead);

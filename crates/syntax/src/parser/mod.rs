@@ -36,7 +36,7 @@ mod patterns;
 mod statements;
 mod types;
 
-use nawia_diagnostics::{Diagnostic, Span};
+use nawia_diagnostics::{Diagnostic, Edit, Span};
 
 use crate::ast::{Block, Program};
 use crate::habits::{self, Found};
@@ -436,7 +436,28 @@ impl<'s> Parser<'s> {
                 .map(|token| self.slice(token.span));
             errors::missing(wanted, after, self.previous_end())
         } else {
-            errors::unexpected(&self.describe(), wanted, token.span)
+            let error = errors::unexpected(&self.describe(), wanted, token.span);
+            // `f(1, , 2)` and `[, 1]`
+            let before = self
+                .pos
+                .checked_sub(1)
+                .map(|index| &self.tokens[index].kind);
+            let is_extra = token.kind == TokenKind::Comma
+                && matches!(
+                    before,
+                    Some(TokenKind::Comma | TokenKind::LeftParen | TokenKind::LeftBracket)
+                );
+            match (is_extra, self.tokens.get(self.pos + 1)) {
+                // The space behind the comma goes with it.
+                (true, Some(next)) if !next.newline_before => {
+                    let extra = Span::new(token.span.start, next.span.start);
+                    error.with_fix("leave out this comma", vec![Edit::new(extra, "")])
+                }
+                (true, _) => {
+                    error.with_fix("leave out this comma", vec![Edit::new(token.span, "")])
+                }
+                (false, _) => error,
+            }
         };
         self.give_up(error);
     }

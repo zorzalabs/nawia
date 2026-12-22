@@ -217,6 +217,10 @@ impl Body<'_> {
         }
         let has_fix = !error.help.is_empty();
         let is_comparison = matches!(op, BinaryOp::Equal | BinaryOp::NotEqual);
+        let is_ordering = matches!(
+            op,
+            BinaryOp::Less | BinaryOp::LessEqual | BinaryOp::Greater | BinaryOp::GreaterEqual
+        );
         if has_fix {
             // The fix says it all.
         } else if is_number(&left_type) && is_number(&right_type) && left.value.is_none() {
@@ -233,7 +237,29 @@ impl Body<'_> {
                 "write both sides with the same type. A whole number becomes a Float with \
                  `.0`, as in `2.0`",
             );
-        } else if left_type == Type::Bool && right_type == Type::Bool {
+        } else if is_ordering && left_type == right_type {
+            match &left_type {
+                Type::Array(_) | Type::Map(..) => {
+                    error = error.with_help(
+                        "to compare how many items they have, write `.length()` behind both \
+                         sides",
+                    );
+                }
+                Type::Struct(id) => {
+                    let fields = &globals.structs[id.0].fields;
+                    let has_order =
+                        |ty: &Type| matches!(ty, Type::Int | Type::Float | Type::String);
+                    if let Some(field) = fields.iter().find(|field| has_order(&field.ty)) {
+                        error = error.with_help(format!(
+                            "to compare a field of the two, write it behind both sides, as \
+                             in `.{}`",
+                            field.name
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        } else if left_type == Type::Bool && right_type == Type::Bool && !is_comparison {
             error = error.with_help(
                 "to ask whether both are true, write `&&`. To ask whether one of them is, \
                  write `||`",
