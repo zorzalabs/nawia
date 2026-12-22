@@ -81,10 +81,10 @@ Then `nawia run hello.nwa` runs a program, and `nawia --help` shows what else th
 
 `nawia lsp` is a language server: it shows the compiler's messages while you type, with their fixes, the types of names, and completions. Every editor that speaks the Language Server Protocol can start it.
 
-For VS Code there is an [extension](editors/vscode) that does this for you, with colours for `.nwa` files and a tidy layout on every save. It is not in the marketplace yet. Until then, download the `.vsix` file from the [releases](https://github.com/zorzalabs/nawia/releases) and install it:
+For VS Code there is an [extension](editors/vscode) that does this for you, with colours for `.nwa` files and a tidy layout on every save. It is not in the marketplace yet. Until then, make the package yourself, as shown under [Building](#building), and install it:
 
 ```sh
-code --install-extension nawia-0.1.0.vsix
+code --install-extension editors/vscode/nawia-0.1.0.vsix
 ```
 
 ## Building
