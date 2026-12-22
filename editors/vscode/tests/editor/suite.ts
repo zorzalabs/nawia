@@ -305,8 +305,20 @@ test("saving a file tidies it up", async () => {
   const document = await open("format.nwa", tidy);
   await messages(document, "no messages", (found) => found.length === 0);
   await replaceAll(document, messy);
+  // First the formatter alone, so that a failure says which half it is.
+  const edits = await vscode.commands.executeCommand<vscode.TextEdit[] | undefined>(
+    "vscode.executeFormatDocumentProvider",
+    document.uri,
+    { tabSize: 2, insertSpaces: true },
+  );
+  assert.ok(edits !== undefined && edits.length > 0, "the formatter has something to change");
   assert.ok(await document.save());
-  assert.equal(document.getText(), tidy.replace("3]\n", "3]\n\n"));
+  const settings = vscode.workspace.getConfiguration("editor", document);
+  const state =
+    `formatOnSave: ${settings.get("formatOnSave")}, formatter: ${settings.get("defaultFormatter")}, ` +
+    `focused: ${vscode.window.state.focused}, ` +
+    `active: ${vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()}`;
+  assert.equal(document.getText(), tidy.replace("3]\n", "3]\n\n"), state);
   assert.ok(!document.isDirty);
 
   // A file with a syntax mistake is saved as it is.
