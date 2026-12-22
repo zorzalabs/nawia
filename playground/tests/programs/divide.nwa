@@ -1,0 +1,12 @@
+// exit code: 101
+// A panic deep inside, while values are printed.
+
+fn average(total: Int, count: Int) -> Int {
+  total / count
+}
+
+fn main() {
+  for count in [3, 2, 1, 0] {
+    print(average(12, count))
+  }
+}

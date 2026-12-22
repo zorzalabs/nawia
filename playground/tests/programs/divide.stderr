@@ -1,0 +1,8 @@
+panic: an Int can't be divided by zero
+
+  main.nwa:5:3
+
+  5 |   total / count
+    |   ^^^^^^^^^^^^^ 12 / 0
+
+  help: if this number can be zero, check it first

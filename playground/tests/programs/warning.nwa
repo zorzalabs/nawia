@@ -1,0 +1,6 @@
+// A warning comes first, then the output.
+
+fn main() {
+  let unused = 42
+  print("still runs")
+}

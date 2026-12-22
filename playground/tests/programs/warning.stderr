@@ -1,0 +1,12 @@
+warning[W0002]: the variable `unused` is never used
+
+  main.nwa:4:7
+
+  4 |   let unused = 42
+    |       ^^^^^^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  4 |   let _unused = 42
+    |       ~
+

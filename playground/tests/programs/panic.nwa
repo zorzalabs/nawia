@@ -1,0 +1,13 @@
+// exit code: 101
+// The output so far, then the panic with its place.
+
+fn pick(items: Array<Int>, index: Int) -> Int {
+  items[index]
+}
+
+fn main() {
+  let items = [10, 20, 30]
+  for i in 0..4 {
+    print("item {i}: {pick(items, i)}")
+  }
+}

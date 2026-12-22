@@ -1,0 +1,11 @@
+panic: there is no item at index 3
+
+  main.nwa:5:3
+
+  5 |   items[index]
+    |   ^^^^^^^^^^^^ the array has 3 items
+
+  Indexes start at 0, so the last item is at index 2.
+
+  help: if the item can be missing, use `get`. It returns an Option instead of
+  stopping

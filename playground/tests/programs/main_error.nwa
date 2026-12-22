@@ -1,0 +1,15 @@
+// exit code: 1
+// `main` can give back an error, which ends the program.
+
+fn parse_age(text: String) -> Result<Int, String> {
+  match text.parse_int() {
+    Some(age) => Ok(age),
+    None => Err("`{text}` is not an age"),
+  }
+}
+
+fn main() -> Result<Unit, String> {
+  print("age: {parse_age("31")?}")
+  print("age: {parse_age("old")?}")
+  Ok(())
+}

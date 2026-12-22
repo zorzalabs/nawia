@@ -7,8 +7,9 @@
   "scripts": {
     "wasm": "wasm-pack build ../crates/wasm --target web --profile web --out-dir ../../playground/pkg --no-pack",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4173 --strictPort"
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "playwright test"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
