@@ -9,6 +9,9 @@ error[E0008]: Nawia doesn't use the character `@`
   1 | let x = @name
     |         ^ this has no meaning outside of strings and comments
 
+  help: leave it out. If it is part of a text, put the text between double
+  quotes
+
 ----------
 
 error[E0008]: Nawia doesn't use the character `&`
@@ -93,6 +96,8 @@ error[E0008]: Nawia doesn't use the character U+0000
   1 | let x = ␀
     |         ^ this has no meaning outside of strings and comments
 
+  help: if this is text, put it between double quotes. If not, remove it
+
 ----------
 
 error[E0008]: Nawia doesn't use `👩‍🚀`
@@ -102,6 +107,8 @@ error[E0008]: Nawia doesn't use `👩‍🚀`
   1 | let x = 👩‍🚀
     |         ^^ this has no meaning outside of strings and comments
 
+  help: if this is text, put it between double quotes. If not, remove it
+
 ----------
 
 error[E0008]: Nawia doesn't use the characters `@@@@@@@@@@...`
@@ -110,3 +117,5 @@ error[E0008]: Nawia doesn't use the characters `@@@@@@@@@@...`
 
   1 | let x = @@@@@@@@@@@@@@
     |         ^^^^^^^^^^^^^^ this has no meaning outside of strings and comments
+
+  help: if this is text, put it between double quotes. If not, remove it

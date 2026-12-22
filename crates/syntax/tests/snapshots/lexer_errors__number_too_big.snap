@@ -24,6 +24,9 @@ error[E0007]: this number is too big for an Int
 
   An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.
 
+  help: the biggest Int is `0x7fff_ffff_ffff_ffff`. For a number with all 64
+  bits set, write `-1`
+
 ----------
 
 error[E0007]: this number is too big for a Float
@@ -34,3 +37,5 @@ error[E0007]: this number is too big for a Float
     |         ^^^^^ it doesn't fit
 
   The biggest Float is about 1.8e308.
+
+  help: check the power after the `e`. The highest one that fits is 308

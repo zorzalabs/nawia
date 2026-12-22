@@ -38,6 +38,8 @@ error[E0010]: names can only use the letters a to z
   Capital letters, digits and `_` are fine too. Strings and comments can hold
   any text.
 
+  help: spell the name with the letters a to z
+
 ----------
 
 error[E0010]: names can only use the letters a to z

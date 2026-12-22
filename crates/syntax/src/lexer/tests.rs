@@ -436,7 +436,8 @@ fn one_mistake_gives_one_error() {
     // Five digits could be one character, or one and a digit. No guessing.
     let lexed = lex(r#""\u1F480""#);
     assert_eq!(lexed.diagnostics.len(), 1);
-    assert!(lexed.diagnostics[0].help.is_empty());
+    let help = &lexed.diagnostics[0].help;
+    assert!(help.iter().all(|help| help.edits.is_empty()), "{help:?}");
 }
 
 /// Every code block in the spec is free of lexer errors.

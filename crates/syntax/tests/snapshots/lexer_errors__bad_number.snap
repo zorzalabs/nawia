@@ -22,6 +22,8 @@ error[E0006]: there is no number after the `e`
 
   In a number, `e` means "times ten to the power of": `2e3` is 2000.0.
 
+  help: write the power after it, as in `1.5e3`, or leave out the `e`
+
 ----------
 
 error[E0006]: a number can't have two decimal points
@@ -96,6 +98,9 @@ error[E0006]: `0b102` is not a binary number
 
   Binary numbers use only the digits 0 and 1.
 
+  help: replace the `2` with a 0 or a 1. If this should be a decimal number,
+  leave out the `0b`
+
 ----------
 
 error[E0006]: `0xfg` is not a hex number
@@ -106,6 +111,8 @@ error[E0006]: `0xfg` is not a hex number
     |            ^ `g` is not a hex digit
 
   Hex numbers use the digits 0 to 9 and the letters a to f.
+
+  help: replace the `g` with a digit or with a letter from a to f
 
 ----------
 
@@ -130,6 +137,8 @@ error[E0006]: Nawia has no octal numbers
   1 | let x = 0o78
     |         ^^^^ this is an octal number
 
+  help: write it as a decimal number, or in hex with `0x`
+
 ----------
 
 error[E0006]: Nawia has no octal numbers
@@ -138,6 +147,8 @@ error[E0006]: Nawia has no octal numbers
 
   1 | let x = 0o
     |         ^^ this is an octal number
+
+  help: write it as a decimal number, or in hex with `0x`
 
 ----------
 

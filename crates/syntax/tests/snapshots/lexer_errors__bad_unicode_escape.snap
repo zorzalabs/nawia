@@ -29,6 +29,8 @@ error[E0005]: `\u{}` doesn't stand for a character
   `\u{...}` is the character with that number in Unicode, written in hex. For
   example, `\u{1F480}` is 💀.
 
+  help: write the number of the character between the braces
+
 ----------
 
 error[E0005]: `\u{skull}` doesn't stand for a character
@@ -40,6 +42,9 @@ error[E0005]: `\u{skull}` doesn't stand for a character
 
   `\u{...}` is the character with that number in Unicode, written in hex. For
   example, `\u{1F480}` is 💀.
+
+  help: write the number of the character. It has only the digits 0 to 9 and
+  the letters a to f
 
 ----------
 
@@ -70,6 +75,8 @@ error[E0005]: `\u{110000}` doesn't stand for a character
   `\u{...}` is the character with that number in Unicode, written in hex. For
   example, `\u{1F480}` is 💀.
 
+  help: check the number. The highest one that a character has is 10FFFF
+
 ----------
 
 error[E0005]: `\u{D83D}` doesn't stand for a character
@@ -81,3 +88,6 @@ error[E0005]: `\u{D83D}` doesn't stand for a character
 
   `\u{...}` is the character with that number in Unicode, written in hex. For
   example, `\u{1F480}` is 💀.
+
+  help: the numbers from D800 to DFFF are kept free. If this is one half of a
+  pair, write the number of the whole character instead

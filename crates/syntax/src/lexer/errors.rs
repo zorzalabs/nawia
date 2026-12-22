@@ -220,7 +220,11 @@ fn diagnostic(source: &str, problem: Problem) -> Diagnostic {
             span,
             "it doesn't fit",
         )
-        .with_explanation("The biggest Float is about 1.8e308."),
+        .with_explanation("The biggest Float is about 1.8e308.")
+        .with_help(match text.contains('e') {
+            true => "check the power after the `e`. The highest one that fits is 308",
+            false => "check the number of digits before the decimal point",
+        }),
         ProblemKind::NumberTooBig { is_float: false } => int_too_big(span, text),
         ProblemKind::UnknownCharacter { replacement } => unknown_character(span, text, replacement),
         ProblemKind::Lookalike(found) => lookalike(span, text, found),
@@ -273,7 +277,10 @@ pub(crate) fn int_too_big(span: Span, text: &str) -> Diagnostic {
         "An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.",
     );
     match text.starts_with("0x") || text.starts_with("0b") {
-        true => error,
+        true => error.with_help(
+            "the biggest Int is `0x7fff_ffff_ffff_ffff`. For a number with all 64 bits set, \
+             write `-1`",
+        ),
         false => error.with_help("if it doesn't have to be exact, add `.0` to make it a Float"),
     }
 }
@@ -337,7 +344,25 @@ fn bad_unicode_escape(span: Span, text: &str, mistake: EscapeMistake) -> Diagnos
         EscapeMistake::NoClosingBrace => {
             error.with_fix("close the brace", vec![Edit::new(Span::at(span.end), "}")])
         }
-        _ => error,
+        EscapeMistake::NoBraces => error.with_help("put the number in braces, as in `\\u{41}`"),
+        EscapeMistake::Empty => {
+            error.with_help("write the number of the character between the braces")
+        }
+        EscapeMistake::NotHex => error.with_help(
+            "write the number of the character. It has only the digits 0 to 9 and the letters \
+             a to f",
+        ),
+        EscapeMistake::NoSuchCharacter => {
+            let number = u32::from_str_radix(digits.trim_matches(['{', '}']), 16);
+            error.with_help(match number {
+                // These are the halves of pairs in UTF-16, another way to store text.
+                Ok(0xD800..=0xDFFF) => {
+                    "the numbers from D800 to DFFF are kept free. If this is one half of a \
+                     pair, write the number of the whole character instead"
+                }
+                _ => "check the number. The highest one that a character has is 10FFFF",
+            })
+        }
     }
 }
 
@@ -364,7 +389,10 @@ fn bad_number(
             &format!("there is no number after the `{text}`"),
             "a number has to follow",
         )
-        .with_explanation("In a number, `e` means \"times ten to the power of\": `2e3` is 2000.0."),
+        .with_explanation("In a number, `e` means \"times ten to the power of\": `2e3` is 2000.0.")
+        .with_help(format!(
+            "write the power after it, as in `{number}3`, or leave out the `{text}`"
+        )),
         NumberMistake::TwoPoints => error(
             "a number can't have two decimal points",
             "this is the second one",
@@ -403,11 +431,18 @@ fn bad_number(
                 2 => "Binary numbers use only the digits 0 and 1.",
                 _ => "Hex numbers use the digits 0 to 9 and the letters a to f.",
             })
+            .with_help(match radix {
+                2 => format!(
+                    "replace the `{text}` with a 0 or a 1. If this should be a decimal number, \
+                     leave out the `0b`"
+                ),
+                _ => format!("replace the `{text}` with a digit or with a letter from a to f"),
+            })
         }
         NumberMistake::Octal => {
             let error = error("Nawia has no octal numbers", "this is an octal number");
             match fix.is_empty() {
-                true => error,
+                true => error.with_help("write it as a decimal number, or in hex with `0x`"),
                 false => error.with_fix("write it as a decimal number", fix),
             }
         }
@@ -451,7 +486,9 @@ fn unknown_character(span: Span, text: &str, replacement: Option<&'static str>) 
         ("'" | "`" | "‘" | "’" | "‛" | "＇", _) => {
             error.with_help("strings go between double quotes, as in `\"hello\"`")
         }
-        _ => error,
+        ("@", _) => error
+            .with_help("leave it out. If it is part of a text, put the text between double quotes"),
+        _ => error.with_help("if this is text, put it between double quotes. If not, remove it"),
     }
 }
 
@@ -519,7 +556,7 @@ fn non_ascii_name(span: Span, name: &str) -> Diagnostic {
             format!("write it as `{plain}`"),
             vec![Edit::new(span, plain)],
         ),
-        None => error,
+        None => error.with_help("spell the name with the letters a to z"),
     }
 }
 
