@@ -67,6 +67,26 @@ In Slavic folklore, Nawia (say "NAH-vya") is the land of the dead: the underworl
 - [How the compiler works](docs/DESIGN.md)
 - [All error codes](docs/ERRORS.md)
 
+## Install
+
+You need [Rust](https://rustup.rs). This builds `nawia` and puts it where your terminal finds it:
+
+```sh
+cargo install --git https://github.com/zorzalabs/nawia nawia
+```
+
+Then `nawia run hello.nwa` runs a program, and `nawia --help` shows what else there is.
+
+## In your editor
+
+`nawia lsp` is a language server: it shows the compiler's messages while you type, with their fixes, the types of names, and completions. Every editor that speaks the Language Server Protocol can start it.
+
+For VS Code there is an [extension](editors/vscode) that does this for you, with colours for `.nwa` files and a tidy layout on every save. It is not in the marketplace yet. Until then, download the `.vsix` file from the [releases](https://github.com/zorzalabs/nawia/releases) and install it:
+
+```sh
+code --install-extension nawia-0.1.0.vsix
+```
+
 ## Building
 
 You need [Rust](https://rustup.rs).
@@ -88,6 +108,16 @@ wasmtime life.wasm
 `nawia fmt FILE` tidies up the layout of a program, in the one style that all Nawia code has.
 
 There are more programs in [examples](examples).
+
+To work on the VS Code extension, you also need [Node](https://nodejs.org). Its tests download a VS Code of their own, so they don't touch yours:
+
+```sh
+cargo build -p nawia         # the extension talks to this one
+cd editors/vscode
+npm ci
+npm test                     # the colours, then the extension in VS Code
+npm run package              # makes the .vsix file
+```
 
 To work on the playground, you also need [Node](https://nodejs.org) and [wasm-pack](https://github.com/drager/wasm-pack):
 

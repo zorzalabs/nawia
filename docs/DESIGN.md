@@ -399,6 +399,20 @@ After a dot come the fields, then the methods of the library, then every functio
 
 **Tests.** A pretend editor sends the real messages as JSON: opening and changing a file, hover, definition, completions, fixes, the outline. One test types every example one character at a time and asks for everything on the way, another one deletes them from the end, and a third one asks at every place of a file. A test of the command line tool has a whole conversation with the real process.
 
+### The VS Code extension
+
+`editors/vscode` is a thin client. It has no knowledge of the language in code: it finds `nawia`, starts `nawia lsp` and lets VS Code talk to it. So the editor and the command line can never disagree about a program.
+
+**Finding `nawia`.** First the setting `nawia.path`, then the one a terminal finds, then `~/.cargo/bin`, because an editor started from the Dock doesn't always know that folder. If there is none, or one from before `nawia lsp`, a message says so and how to get it. A folder that isn't trusted can't set `nawia.path`, since that names a program to run.
+
+**Colours** come from a TextMate grammar, which VS Code can use before the server has started, and without `nawia` at all. It follows the lexer: the same keywords, numbers and escapes, code inside of strings, and strings that end with their line. It is a second description of the tokens, so tests hold it to the first: every keyword of the lexer must be one in the grammar, every piece of every example must get a colour, and nothing may stay open at the end of a line. The colours of the examples are snapshots.
+
+**Tidy on save** asks the server, which runs the formatter of `nawia fmt`. The extension turns it on for Nawia files, and a setting turns it off.
+
+**Tests** run in a VS Code that they download, with a profile of its own, so they need no editor on the computer and change no settings. CI packages the extension, installs the package as a person does, and runs the tests against that, on Linux, macOS and Windows. There is no test framework: a test is a name and a function.
+
+**Dependencies.** `vscode-languageclient` speaks the protocol on the editor's side, and is the only one that ships. `esbuild` puts it and our code into one file. The rest is for tests and packaging: `@vscode/test-electron`, `@vscode/vsce`, `typescript`, and `vscode-textmate` with `vscode-oniguruma`, the engine that VS Code itself colours with.
+
 ## 9. Names
 
 Checked in December 2026. `nawia` was free on crates.io, npm, PyPI and the VS Code marketplace, and we found no programming language with that name. So the packages are `nawia` and `nawia-*`, and the command is `nawia`.
