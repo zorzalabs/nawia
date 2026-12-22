@@ -75,10 +75,11 @@ Rules for the messages:
 - **Say what was found, what was expected, and why it was expected.** A type mismatch points at the place that set the expectation.
 - **One mistake, one error.** Broken code becomes an error node with an error type. That type fits everywhere, so it causes no follow-up errors.
 - **Point at the smallest span that is wrong.**
-- **Suggest only when fairly sure.** Names are compared by edit distance, and only names that would work in that place are candidates.
+- **End with a way out.** A `help:` line names a fix wherever one can be known. If the code can be read in two ways, the line names both, each with its fix: for `let x: Int = "hello"`, either the type is wrong or the quotes are. To know this, each expected type carries a note about what decided it: a type that is written down, a parameter, a field, the first item of an array. A message that only says the first line again is worse than none, so a few cases have no `help:`. ERRORS.md lists them.
+- **Suggest a name only when fairly sure.** Names are compared by edit distance, and only names that would work in that place are candidates. This goes for variables, functions, types, fields, methods, variants, keywords and the commands of the command line tool.
 - **Never blame the reader**, and avoid compiler jargon.
 
-The exact edits also drive quick fixes in editors. The browser and the editor get the same data as JSON. Every message has a snapshot test, so wording changes show up in review, and every code has an entry in [ERRORS.md](ERRORS.md).
+The exact edits also drive quick fixes in editors. The browser and the editor get the same data as JSON. Every message has a snapshot test, so wording changes show up in review, and every code has an entry in [ERRORS.md](ERRORS.md). Each entry shows the real message for its example. A test runs the compiler on the examples and fails if a message on that page is old, has no `help:` line, or comes with a second error.
 
 We write our own renderer, although crates like `ariadne` and `miette` exist. The layout is our main feature, and we want full control over it.
 

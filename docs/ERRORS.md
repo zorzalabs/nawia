@@ -1,6 +1,8 @@
 # Error codes
 
-Every message of the compiler has a code, such as `E0001`. This page has an entry for each one: what it means, an example, and a way to fix it.
+Every message of the compiler has a code, such as `E0001`. This page has an entry for each one: what it means, an example, what the compiler says about that example, and the example again without the mistake.
+
+The messages on this page are the real ones. A test runs the compiler on every example and compares, so they can't go out of date. Nearly all of them end with a `help:` line that names a fix. If the compiler can't tell which of two things was meant, the line names both, each with its fix. The [last section](#messages-without-a-help-line) lists the few cases without one.
 
 The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, `E04xx` about patterns, and `E05xx` about compiling to WebAssembly. Warnings start with `W`.
 
@@ -16,6 +18,23 @@ A string has to end on the line where it starts.
 fn main() {
   print("hello)
 }
+```
+
+```text
+error[E0001]: this string never ends
+
+  main.nwa:2:9
+
+  2 |   print("hello)
+    |         ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  2 |   print("hello")
+    |               ~
 ```
 
 Add the missing quote. For a line break in the text, write `\n`.
@@ -35,6 +54,20 @@ Strings need plain double quotes. Single quotes and curly quotes don't work. Cur
 let name = 'Ada'
 ```
 
+```text
+error[E0002]: strings need plain double quotes
+
+  main.nwa:1:12
+
+  1 | let name = 'Ada'
+    |            ^ this is a single quote
+
+  help: use `"` on both sides
+
+  1 | let name = "Ada"
+    |            ~   ~
+```
+
 ```nawia
 let name = "Ada"
 ```
@@ -47,6 +80,23 @@ In a string, everything between `{` and `}` is code, and its value becomes part 
 fn greet(name: String) {
   print("hello {name")
 }
+```
+
+```text
+error[E0003]: this `{` in a string is never closed
+
+  main.nwa:2:16
+
+  2 |   print("hello {name")
+    |                ^ code starts here
+
+  In a string, everything between `{` and `}` is code, and its value becomes
+  part of the text. It has to end on the same line.
+
+  help: close it after the code
+
+  2 |   print("hello {name}")
+    |                     ~
 ```
 
 Close the brace. For a plain brace in the text, write `\{`.
@@ -66,6 +116,22 @@ In a string, a `\` gives the next character a special meaning. Only these exist:
 let path = "C:\docs"
 ```
 
+```text
+error[E0004]: Nawia doesn't know the escape `\d`
+
+  main.nwa:1:15
+
+  1 | let path = "C:\docs"
+    |               ^^ a `\` gives the next character a special meaning
+
+  These exist: `\n` `\t` `\r` `\"` `\\` `\{` `\}` `\0` `\u{1F480}`.
+
+  help: for a plain backslash, write two
+
+  1 | let path = "C:\\docs"
+    |               ~
+```
+
 For a plain backslash, write two.
 
 ```nawia
@@ -78,6 +144,20 @@ let path = "C:\\docs"
 
 ```nawia
 let skull = "\u1F480"
+```
+
+```text
+error[E0005]: `\u1F480` doesn't stand for a character
+
+  main.nwa:1:14
+
+  1 | let skull = "\u1F480"
+    |              ^^^^^^^ the number has to be in braces
+
+  `\u{...}` is the character with that number in Unicode, written in hex. For
+  example, `\u{1F480}` is 💀.
+
+  help: put the number in braces, as in `\u{41}`
 ```
 
 ```nawia
@@ -93,6 +173,31 @@ let half = .5
 let big = 1_000_
 ```
 
+```text
+error[E0006]: a digit has to come before the decimal point
+
+  main.nwa:1:12
+
+  1 | let half = .5
+    |            ^ nothing comes before it
+
+  help: add a zero
+
+  1 | let half = 0.5
+    |            ~
+
+error[E0006]: an `_` in a number has to be between two digits
+
+  main.nwa:2:16
+
+  2 | let big = 1_000_
+    |                ^ this one isn't
+
+  help: leave it out
+
+  2 | let big = 1_000
+```
+
 ```nawia
 let half = 0.5
 let big = 1_000
@@ -104,6 +209,19 @@ An `Int` holds whole numbers from -9223372036854775808 to 9223372036854775807. T
 
 ```nawia
 let stars = 200000000000000000000000
+```
+
+```text
+error[E0007]: this number is too big for an Int
+
+  main.nwa:1:13
+
+  1 | let stars = 200000000000000000000000
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^ it doesn't fit
+
+  An Int holds whole numbers from -9223372036854775808 to 9223372036854775807.
+
+  help: if it doesn't have to be exact, add `.0` to make it a Float
 ```
 
 If the number doesn't have to be exact, use a `Float`.
@@ -120,6 +238,20 @@ The character has no meaning outside of strings and comments.
 let both = true & false
 ```
 
+```text
+error[E0008]: Nawia doesn't use the character `&`
+
+  main.nwa:1:17
+
+  1 | let both = true & false
+    |                 ^ this has no meaning outside of strings and comments
+
+  help: for "and", write `&&`
+
+  1 | let both = true && false
+    |                 ~~
+```
+
 The message suggests a replacement when there is one. For example, "and" is `&&`.
 
 ```nawia
@@ -132,6 +264,23 @@ The character looks like one that Nawia uses, or is another way to write it, but
 
 ```nawia
 let width = 80 – 2
+```
+
+```text
+error[E0009]: this looks like `-`, but it's a different character
+
+  main.nwa:1:16
+
+  1 | let width = 80 – 2
+    |                ^ this is `–`, U+2013
+
+  Characters like this often come along when code is copied from a web page or
+  a document.
+
+  help: use the plain `-`
+
+  1 | let width = 80 - 2
+    |                ~
 ```
 
 Here the dash is longer than a minus sign. Use the plain character.
@@ -148,6 +297,23 @@ Names use the letters a to z and A to Z, digits and `_`. Strings and comments ca
 let żółw = "żółw"
 ```
 
+```text
+error[E0010]: names can only use the letters a to z
+
+  main.nwa:1:5
+
+  1 | let żółw = "żółw"
+    |     ^^^ `żół` can't be in a name
+
+  Capital letters, digits and `_` are fine too. Strings and comments can hold
+  any text.
+
+  help: write it as `zolw`
+
+  1 | let zolw = "żółw"
+    |     ~~~~
+```
+
 ```nawia
 let zolw = "żółw"
 ```
@@ -159,6 +325,25 @@ Nawia doesn't use semicolons. A statement ends where its line ends.
 ```nawia
 let width = 40;
 let height = 20;
+```
+
+```text
+error[E0011]: Nawia doesn't use semicolons
+
+  main.nwa:1:15
+
+  1 | let width = 40;
+    |               ^ not needed
+  2 | let height = 20;
+    |                - not needed
+
+  A statement ends where its line ends.
+  There is 1 more like this in the file.
+
+  help: leave it out, and put each statement on its own line
+
+  1 | let width = 40
+  2 | let height = 20
 ```
 
 ```nawia
@@ -174,6 +359,22 @@ Nawia has no `/* */` comments.
 /* The size
    of the board. */
 let size = 8
+```
+
+```text
+error[E0012]: Nawia has no `/* */` comments
+
+  main.nwa:1:1
+
+  1 | /* The size
+    | ^^ this looks like the start of one
+
+  help: start each line of the comment with `//`
+
+  1 | // The size
+    | ~~
+  2 |    // of the board.
+    |    ~~~
 ```
 
 Start each line of the comment with `//`.
@@ -193,6 +394,20 @@ Comments start with `//`, not with `#`.
 let size = 8
 ```
 
+```text
+error[E0013]: comments start with `//`
+
+  main.nwa:1:1
+
+  1 | # The size of the board.
+    | ^ this doesn't start a comment in Nawia
+
+  help: write `//` instead
+
+  1 | // The size of the board.
+    | ~~
+```
+
 ```nawia
 // The size of the board.
 let size = 8
@@ -210,6 +425,17 @@ fn main() {
 }
 ```
 
+```text
+error[E0101]: a value is missing after `+`
+
+  main.nwa:2:14
+
+  2 |   let x = 1 +
+    |              ^ it should come here
+
+  help: write the value behind the `+`, or remove the `+`
+```
+
 ```nawia
 fn main() {
   let x = 1 + 2
@@ -224,6 +450,22 @@ A statement ends where its line ends. There is no symbol to put two of them on o
 fn main() {
   let a = 1 let b = 2
 }
+```
+
+```text
+error[E0102]: two statements on one line
+
+  main.nwa:2:13
+
+  2 |   let a = 1 let b = 2
+    |             ^^^ a second one starts here
+
+  A statement ends where its line ends.
+
+  help: put it on its own line
+
+  2 |   let a = 1
+  3 |   let b = 2
 ```
 
 ```nawia
@@ -243,6 +485,20 @@ fn main() {
 }
 ```
 
+```text
+error[E0103]: this `(` is never closed
+
+  main.nwa:2:8
+
+  2 |   print(max(1, 2)
+    |        ^ it is opened here
+
+  help: add the missing `)`
+
+  2 |   print(max(1, 2))
+    |                  ~
+```
+
 ```nawia
 fn main() {
   print(max(1, 2))
@@ -259,6 +515,22 @@ fn main() {
 }
 ```
 
+```text
+error[E0104]: this should be a `]`, not a `)`
+
+  main.nwa:2:14
+
+  2 |   print([1, 2))
+    |         -    ^ this is the wrong kind of bracket
+    |         |
+    |         it has to close this one
+
+  help: write `]`
+
+  2 |   print([1, 2])
+    |              ~
+```
+
 ```nawia
 fn main() {
   print([1, 2])
@@ -273,6 +545,20 @@ The body of a function, a closure, an `if`, a `for` or a `while` always stands b
 fn check(age: Int) {
   if age < 18 print("too young")
 }
+```
+
+```text
+error[E0105]: the body of an `if` needs braces
+
+  main.nwa:2:14
+
+  2 |   if age < 18 print("too young")
+    |              ^ a `{` is missing here
+
+  help: put the body between `{` and `}`
+
+  2 |   if age < 18 { print("too young") }
+    |              ~~~                  ~~
 ```
 
 ```nawia
@@ -292,6 +578,20 @@ struct Point {
 }
 ```
 
+```text
+error[E0106]: a comma is missing
+
+  main.nwa:2:11
+
+  2 |   x: Float
+    |           ^ it should come here
+
+  help: add a comma
+
+  2 |   x: Float,
+    |           ~
+```
+
 ```nawia
 struct Point {
   x: Float,
@@ -307,6 +607,23 @@ struct Point {
 fn check(x: Int) {
   if x = 5 { print("five") }
 }
+```
+
+```text
+error[E0107]: `=` doesn't compare two values
+
+  main.nwa:2:8
+
+  2 |   if x = 5 { print("five") }
+    |        ^ this gives a variable a new value
+
+  Giving a variable a new value is a statement of its own. It can't be a part
+  of something else.
+
+  help: to compare, write `==`
+
+  2 |   if x == 5 { print("five") }
+    |        ~~
 ```
 
 ```nawia
@@ -325,6 +642,22 @@ fn is_digit(n: Int) -> Bool {
 }
 ```
 
+```text
+error[E0108]: comparisons can't be chained
+
+  main.nwa:2:10
+
+  2 |   0 <= n < 10
+    |     --   ^ this compares the result of the first comparison, which is a Bool
+    |     |
+    |     the first comparison
+
+  help: compare twice, and join both with `&&`
+
+  2 |   0 <= n && n < 10
+    |         ~~~~~
+```
+
 ```nawia
 fn is_digit(n: Int) -> Bool {
   0 <= n && n < 10
@@ -339,6 +672,32 @@ Nawia writes these as `&&`, `||` and `!`. Take care with `not`: it usually cover
 fn check(a: Bool, b: Bool) -> Bool {
   a and not b
 }
+```
+
+```text
+error[E0109]: Nawia writes "and" as `&&`
+
+  main.nwa:2:5
+
+  2 |   a and not b
+    |     ^^^ this word has no meaning here
+
+  help: write `&&`
+
+  2 |   a && not b
+    |     ~~
+
+error[E0109]: Nawia writes "not" as `!`
+
+  main.nwa:2:9
+
+  2 |   a and not b
+    |         ^^^ this word has no meaning here
+
+  help: write `!`
+
+  2 |   a and !b
+    |         ~
 ```
 
 ```nawia
@@ -357,6 +716,24 @@ fn find() -> Option<Int> {
 }
 ```
 
+```text
+error[E0110]: Nawia has no `null`
+
+  main.nwa:2:3
+
+  2 |   null
+    |   ^^^^ this name doesn't exist
+
+  A value that may be missing has the type `Option`. It is either
+  `Some(value)` or `None`, and the compiler makes sure that you check which
+  one.
+
+  help: if the type is an `Option`, write `None`
+
+  2 |   None
+    |   ~~~~
+```
+
 ```nawia
 fn find() -> Option<Int> {
   None
@@ -365,12 +742,42 @@ fn find() -> Option<Int> {
 
 ### E0111: a word from another language
 
-This word or symbol works in another language, but not in Nawia. The message names the Nawia way. Some examples: `const` is `let`, `let mut` is `var`, `function` and `def` are `fn`, `class` is `struct`, `elif` is `else if`, and `===` is `==`. Words such as `pub` can be left out.
+This word or symbol works in another language, but not in Nawia. The message names the Nawia way. Some examples: `const` is `let`, `let mut` is `var`, `function` and `def` are `fn`, `class` is `struct`, `elif` is `else if`, and `===` is `==`. Words such as `pub` can be left out, and so can the `new` in `new Point { x: 1.0 }` and the `f` in `f"{name}"`.
+
+Some habits have no single word to swap. For `try` and `catch`, the message explains `Result`, `match` and `?`, which do that work in Nawia. For `new Point(1, 2)` it shows how to build a struct. A `switch (x)` is a `match x`.
 
 ```nawia
 const size = 8
 
 function double(x: Int) -> Int { x * 2 }
+```
+
+```text
+error[E0111]: Nawia doesn't use `const`
+
+  main.nwa:1:1
+
+  1 | const size = 8
+    | ^^^^^ `const` has no meaning here
+
+  `let` gives a value a name for good. `var` makes a variable that can change.
+
+  help: write `let`
+
+  1 | let size = 8
+    | ~~~
+
+error[E0111]: functions start with `fn`
+
+  main.nwa:3:1
+
+  3 | function double(x: Int) -> Int { x * 2 }
+    | ^^^^^^^^ `function` has no meaning here
+
+  help: write `fn`
+
+  3 | fn double(x: Int) -> Int { x * 2 }
+    | ~~
 ```
 
 ```nawia
@@ -390,6 +797,20 @@ fn main() {
 }
 ```
 
+```text
+error[E0112]: Nawia has no `++`
+
+  main.nwa:3:8
+
+  3 |   count++
+    |        ^^ this has no meaning here
+
+  help: to add one, write `+= 1`
+
+  3 |   count += 1
+    |        ~~~~~
+```
+
 ```nawia
 fn main() {
   var count = 0
@@ -407,6 +828,17 @@ fn add(a, b) -> Int {
 }
 ```
 
+```text
+error[E0113]: these parameters have no type
+
+  main.nwa:1:8
+
+  1 | fn add(a, b) -> Int {
+    |        ^  - its type is missing
+
+  help: write the type after the name, as in `a: Int`
+```
+
 ```nawia
 fn add(a: Int, b: Int) -> Int {
   a + b
@@ -421,6 +853,38 @@ Types and variants start with a capital letter. Variables, functions, parameters
 struct point { X: Float }
 ```
 
+```text
+error[E0114]: the name of a struct has to start with a capital letter
+
+  main.nwa:1:8
+
+  1 | struct point { X: Float }
+    |        ^^^^^ this starts with a lowercase letter
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `Point`
+
+  1 | struct Point { X: Float }
+    |        ~~~~~
+
+error[E0114]: a field has to start with a lowercase letter
+
+  main.nwa:1:16
+
+  1 | struct point { X: Float }
+    |                ^ this starts with a capital
+
+  Types and variants start with a capital letter, and everything else with a
+  lowercase one. So it is always clear which is which.
+
+  help: write `x`
+
+  1 | struct point { x: Float }
+    |                ~
+```
+
 ```nawia
 struct Point { x: Float }
 ```
@@ -433,6 +897,20 @@ A closure looks like a function without a name.
 fn double_all(xs: Array<Int>) -> Array<Int> {
   xs.map(x => x * 2)
 }
+```
+
+```text
+error[E0115]: closures are written with `fn`
+
+  main.nwa:2:12
+
+  2 |   xs.map(x => x * 2)
+    |            ^^ this is how another language writes them
+
+  help: write it like this
+
+  2 |   xs.map(fn(x) { x * 2 })
+    |          ~~~~~ ~~     ~~
 ```
 
 ```nawia
@@ -452,6 +930,21 @@ fn main() {
 }
 ```
 
+```text
+error[E0116]: a range can't be used as a value
+
+  main.nwa:2:18
+
+  2 |   let numbers = 0..3
+    |                  ^^ this makes a range
+
+  Ranges work only directly after `in`, as in `for i in 0..10`, and in
+  patterns.
+
+  help: to get a part of an array or a string, use `slice`, as in
+  `names.slice(0, 3)`
+```
+
 ```nawia
 fn main() {
   for n in 0..3 { print(n) }
@@ -464,6 +957,22 @@ In a string, `{` and `}` put a value into the text, so there has to be code betw
 
 ```nawia
 let empty = "{}"
+```
+
+```text
+error[E0117]: there is no code between these braces
+
+  main.nwa:1:14
+
+  1 | let empty = "{}"
+    |              ^^ a value should be in here
+
+  In a string, `{` and `}` put a value into the text, as in `"hello {name}"`.
+
+  help: for plain braces in the text, write `\{` and `\}`
+
+  1 | let empty = "\{\}"
+    |              ~ ~
 ```
 
 ```nawia
@@ -482,6 +991,21 @@ fn main() {
 }
 ```
 
+```text
+error[E0118]: the result of a call can't get a new value
+
+  main.nwa:4:3
+
+  4 |   size() = 2
+    |   ^^^^^^ this is not a variable
+
+  Only a variable can change, or a field or an element of one: `x = 1`,
+  `point.x = 1.0`, `names[0] = "Ada"`.
+
+  help: to compare the two sides, write `==`. To store the value on the right,
+  put a variable on the left
+```
+
 ```nawia
 fn main() {
   var size = 1
@@ -495,6 +1019,19 @@ Outside of functions there are only functions, structs, enums and constants. Ins
 
 ```nawia
 print("hello")
+```
+
+```text
+error[E0119]: this code is outside of every function
+
+  main.nwa:1:1
+
+  1 | print("hello")
+    | ^^^^^^^^^^^^^^ this would never run
+
+  A program starts with the function `main`.
+
+  help: put it into `fn main() { ... }`
 ```
 
 ```nawia
@@ -513,6 +1050,17 @@ fn sign(n: Int) -> String {
 }
 ```
 
+```text
+error[E0120]: Nawia has no `? :`
+
+  main.nwa:2:9
+
+  2 |   n < 0 ? "minus" : "plus"
+    |         ^ after a value, `?` passes an error on
+
+  help: `if` has a value, so write `if condition { a } else { b }`
+```
+
 ```nawia
 fn sign(n: Int) -> String {
   if n < 0 { "minus" } else { "plus" }
@@ -527,6 +1075,17 @@ Brackets and blocks can be nested about 100 deep, and a calculation can have abo
 let x = (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 ```
 
+```text
+error[E0121]: this code is nested too deeply
+
+  main.nwa:1:109
+
+  1 | ...((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))...
+    |                                       ^ the compiler gives up here
+
+  help: split it up, with variables or functions for the parts
+```
+
 ```nawia
 let x = ((((1))))
 ```
@@ -539,6 +1098,20 @@ Types are written with their name and, if they hold other types, with those in `
 fn sum(numbers: Int[]) -> Int { 0 }
 ```
 
+```text
+error[E0122]: a type can't end with `[]`
+
+  main.nwa:1:17
+
+  1 | fn sum(numbers: Int[]) -> Int { 0 }
+    |                 ^^^^^ this is how another language writes it
+
+  help: write `Array<Int>`
+
+  1 | fn sum(numbers: Array<Int>) -> Int { 0 }
+    |                 ~~~~~~   ~
+```
+
 ```nawia
 fn sum(numbers: Array<Int>) -> Int { 0 }
 ```
@@ -547,6 +1120,8 @@ fn sum(numbers: Array<Int>) -> Int { 0 }
 
 A pattern describes what a value looks like. It can be a number, a string, `true` or `false`, a range of numbers, a variant, a struct, a new name, or `_` for everything. It can't be a Float, because Floats are rounded and rarely exactly equal. Use a condition for those.
 
+In a struct pattern, `..` stands for the fields that are not named, as in `Point { x, .. }`. The values of a variant have no names, so `Circle(..)` doesn't work. Write a `_` for each value: `Circle(_, _)`.
+
 ```nawia
 fn describe(x: Float) -> String {
   match x {
@@ -554,6 +1129,20 @@ fn describe(x: Float) -> String {
     _ => "something else",
   }
 }
+```
+
+```text
+error[E0123]: a pattern can't be a Float
+
+  main.nwa:3:5
+
+  3 |     0.5 => "a half",
+    |     ^^^ this is a Float
+
+  Calculations with Floats are rounded, so two of them are rarely exactly
+  equal.
+
+  help: compare with a condition: `x if x < 0.5 => ...`
 ```
 
 ```nawia
@@ -577,6 +1166,32 @@ fn point(x: Float, y: Float) -> Point {
 }
 ```
 
+```text
+error[E0124]: the field `x` needs a value
+
+  main.nwa:4:11
+
+  4 |   Point { x, y }
+    |           ^ there is no short form for this
+
+  help: write the name and the value
+
+  4 |   Point { x: x, y }
+    |            ~~~
+
+error[E0124]: the field `y` needs a value
+
+  main.nwa:4:14
+
+  4 |   Point { x, y }
+    |              ^ there is no short form for this
+
+  help: write the name and the value
+
+  4 |   Point { x, y: y }
+    |               ~~~
+```
+
 ```nawia
 struct Point { x: Float, y: Float }
 
@@ -593,6 +1208,34 @@ A struct needs at least one field, and an enum needs at least one variant. A var
 enum Light { Red(), Green() }
 ```
 
+```text
+error[E0125]: a variant without values has no parentheses
+
+  main.nwa:1:17
+
+  1 | enum Light { Red(), Green() }
+    |                 ^^ there is nothing in here
+
+  Parentheses hold the values of a variant.
+
+  help: leave them out
+
+  1 | enum Light { Red, Green() }
+
+error[E0125]: a variant without values has no parentheses
+
+  main.nwa:1:26
+
+  1 | enum Light { Red(), Green() }
+    |                          ^^ there is nothing in here
+
+  Parentheses hold the values of a variant.
+
+  help: leave them out
+
+  1 | enum Light { Red(), Green }
+```
+
 ```nawia
 enum Light { Red, Green }
 ```
@@ -607,6 +1250,20 @@ fn main() {
     print(i)
   }
 }
+```
+
+```text
+error[E0126]: a `for` loop walks through something
+
+  main.nwa:2:7
+
+  2 |   for (let i = 0; i < 10; i += 1) {
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is how another language counts
+
+  It takes one item after the other, and has no counter of its own.
+
+  help: to count, write `for i in 0..10 { ... }`. To walk through an array,
+  write `for name in names { ... }`
 ```
 
 ```nawia
@@ -628,6 +1285,17 @@ fn middle() -> Float {
 }
 ```
 
+```text
+error[E0127]: Nawia has no tuples
+
+  main.nwa:2:15
+
+  2 |   let point = (1.0, 2.0)
+    |               ^^^^^^^^^^ more than one value in parentheses
+
+  help: use a struct, which also gives each value a name, or an array
+```
+
 ```nawia
 struct Point { x: Float, y: Float }
 
@@ -647,6 +1315,20 @@ fn main() {
     count -= 1
   }
 }
+```
+
+```text
+error[E0128]: this looks like a misspelled `while`
+
+  main.nwa:3:3
+
+  3 |   whle count > 0 {
+    |   ^^^^ `whle` has no meaning here
+
+  help: did you mean `while`?
+
+  3 |   while count > 0 {
+    |   ~~~~~
 ```
 
 ```nawia
@@ -671,6 +1353,20 @@ fn main() {
 }
 ```
 
+```text
+error[E0201]: there is nothing called `cuont` here
+
+  main.nwa:3:14
+
+  3 |   let next = cuont
+    |              ^^^^^ not a known name
+
+  help: did you mean `count`?
+
+  3 |   let next = count
+    |              ~~~~~
+```
+
 ```nawia
 fn next() -> Int {
   let count = 3
@@ -686,6 +1382,20 @@ There is no type with this name. Often it is a typo, or the name that another la
 struct Player {
   name: Srting,
 }
+```
+
+```text
+error[E0202]: there is no type called `Srting`
+
+  main.nwa:2:9
+
+  2 |   name: Srting,
+    |         ^^^^^^ not a type
+
+  help: did you mean `String`?
+
+  2 |   name: String,
+    |         ~~~~~~
 ```
 
 ```nawia
@@ -704,6 +1414,20 @@ enum Shape { Circle(Float), Square(Float) }
 fn unit() -> Shape { Cirle(1.0) }
 ```
 
+```text
+error[E0203]: there is no variant called `Cirle`
+
+  main.nwa:3:22
+
+  3 | fn unit() -> Shape { Cirle(1.0) }
+    |                      ^^^^^ no enum has this variant
+
+  help: did you mean `Circle`?
+
+  3 | fn unit() -> Shape { Circle(1.0) }
+    |                      ~~~~~~
+```
+
 ```nawia
 enum Shape { Circle(Float), Square(Float) }
 
@@ -718,6 +1442,20 @@ Types share one set of names, and functions and constants another. In each of th
 struct Move { from: Int, to: Int }
 
 enum Move { Left, Right }
+```
+
+```text
+error[E0204]: there are two types called `Move`
+
+  main.nwa:3:6
+
+  1 | struct Move { from: Int, to: Int }
+    |        ---- the first one is here
+  2 |
+  3 | enum Move { Left, Right }
+    |      ^^^^ this name is already taken
+
+  help: give one of them another name
 ```
 
 ```nawia
@@ -738,6 +1476,26 @@ enum Wine { Red, White }
 fn stop() -> Light { Red }
 ```
 
+```text
+error[E0205]: there are 2 variants called `Red`
+
+  main.nwa:5:22
+
+  1 | enum Light { Red, Green }
+    |              --- this is `Light.Red`
+  2 |
+  3 | enum Wine { Red, White }
+    |             --- this is `Wine.Red`
+  4 |
+  5 | fn stop() -> Light { Red }
+    |                      ^^^ which one is meant?
+
+  help: write the full name
+
+  5 | fn stop() -> Light { Light.Red }
+    |                      ~~~~~~~~~
+```
+
 ```nawia
 enum Light { Red, Green }
 
@@ -756,6 +1514,19 @@ This also goes for `to_string` on built-in types. Only your own structs and enum
 fn length(name: String) -> Int { 0 }
 ```
 
+```text
+error[E0206]: String already has a method called `length`
+
+  main.nwa:1:4
+
+  1 | fn length(name: String) -> Int { 0 }
+    |    ^^^^^^ this name is already taken
+
+  `value.length()` would always call the method, and never this function.
+
+  help: give the function another name
+```
+
 ```nawia
 fn width(name: String) -> Int { name.length() * 8 }
 ```
@@ -770,6 +1541,22 @@ fn count() -> Int {
   count = 1
   count
 }
+```
+
+```text
+error[E0207]: `count` can't change, because it was made with `let`
+
+  main.nwa:3:3
+
+  2 |   let count = 0
+    |       ----- it is declared here
+  3 |   count = 1
+    |   ^^^^^ this would change it
+
+  help: to let it change, write `var`
+
+  2 |   var count = 0
+    |   ~~~
 ```
 
 ```nawia
@@ -789,6 +1576,17 @@ fn main() {
   let is_done = true
   if is_done { break }
 }
+```
+
+```text
+error[E0208]: `break` works only in a loop
+
+  main.nwa:3:16
+
+  3 |   if is_done { break }
+    |                ^^^^^ there is no loop around this
+
+  help: to leave the function, write `return`
 ```
 
 ```nawia
@@ -812,6 +1610,20 @@ fn main() -> Int {
 }
 ```
 
+```text
+error[E0209]: `main` can't return an Int
+
+  main.nwa:1:14
+
+  1 | fn main() -> Int {
+    |              ^^^ nothing would use this
+
+  `main` returns nothing, or a `Result<Unit, E>`. With an `Err`, the program
+  prints the error and fails.
+
+  help: leave the result type out, and `print` what the reader should see
+```
+
 ```nawia
 fn main() {
   print("Hello")
@@ -824,6 +1636,20 @@ A `let` outside of functions is a constant. Its value has to be known before the
 
 ```nawia
 let start = "Nawia".length()
+```
+
+```text
+error[E0210]: a call can't be in a constant
+
+  main.nwa:1:13
+
+  1 | let start = "Nawia".length()
+    |             ^^^^^^^^^^^^^^^^ this has to be a fixed value
+
+  A `let` outside of functions is a constant. It can have fixed values,
+  operators on them, and other constants.
+
+  help: move the `let` into the function that needs it, or write a function
 ```
 
 ```nawia
@@ -842,14 +1668,28 @@ struct Person {
 }
 ```
 
+```text
+error[E0211]: the struct `Person` contains itself
+
+  main.nwa:3:11
+
+  3 |   friend: Person,
+    |           ^^^^^^ each Person needs another Person here
+
+  To build one, you would first need another one, and so on without an end.
+
+  help: use an `Option`, so that it can stop somewhere
+
+  3 |   friend: Option<Person>,
+    |           ~~~~~~~      ~
+```
+
 ```nawia
 struct Person {
   name: String,
   friend: Option<Person>,
 }
 ```
-
-## Types
 
 ### E0212: a constant that can't be worked out
 
@@ -858,6 +1698,17 @@ It divides by zero, or the result is too big for an Int.
 ```nawia
 let parts = 0
 let size = 100 / parts
+```
+
+```text
+error[E0212]: this constant divides by zero
+
+  main.nwa:2:12
+
+  2 | let size = 100 / parts
+    |            ^^^^^^^^^^^ there is no such number
+
+  help: divide by a number that is not zero
 ```
 
 ```nawia
@@ -875,11 +1726,28 @@ struct Money { cents: Int }
 fn to_string(money: Money, sign: String) -> String { "{money.cents}{sign}" }
 ```
 
+```text
+error[E0213]: `to_string` has to take one value and return a String
+
+  main.nwa:3:28
+
+  3 | fn to_string(money: Money, sign: String) -> String { "{money.cents}{sign}" }
+    |                            ^^^^^^^^^^^^ this doesn't fit
+
+  It says how a struct or enum looks as text. `print` and `{ }` in strings use
+  it too, so it always has the same form.
+
+  help: write it like this, or give the function another name: `fn
+  to_string(value: Money) -> String`
+```
+
 ```nawia
 struct Money { cents: Int }
 
 fn to_string(money: Money) -> String { "{money.cents} cents" }
 ```
+
+## Types
 
 ### E0301: wrong type
 
@@ -890,6 +1758,22 @@ fn half() -> Float {
   let half: Float = "0.5"
   half
 }
+```
+
+```text
+error[E0301]: this should be a Float, but it is a String
+
+  main.nwa:2:21
+
+  2 |   let half: Float = "0.5"
+    |             -----   ^^^^^ this is a String
+    |             |
+    |             the type Float is written here
+
+  help: a number has no quotes
+
+  2 |   let half: Float = 0.5
+    |                     ~~~
 ```
 
 ```nawia
@@ -909,6 +1793,19 @@ fn main() {
 }
 ```
 
+```text
+error[E0302]: what does this array hold?
+
+  main.nwa:2:15
+
+  2 |   let names = []
+    |               ^^ the type of its items is not clear
+
+  Nothing in the code around it decides that.
+
+  help: write the type, for example like this: `let names: Array<String> = []`
+```
+
 ```nawia
 fn no_names() -> Array<String> {
   let names: Array<String> = []
@@ -926,6 +1823,24 @@ fn main() {
 }
 ```
 
+```text
+error[E0303]: `+` doesn't work on an Int and a Float
+
+  main.nwa:2:15
+
+  2 |   let sum = 1 + 2.5
+    |             - ^ --- this is a Float
+    |             |
+    |             this is an Int
+
+  Types never convert by themselves, not even numbers.
+
+  help: turn the Int into a Float
+
+  2 |   let sum = 1.to_float() + 2.5
+    |              ~~~~~~~~~~~
+```
+
 ```nawia
 fn sum() -> Float {
   1.0 + 2.5
@@ -938,6 +1853,20 @@ After a dot comes a field that holds a function, a built-in method, or a functio
 
 ```nawia
 fn count(names: Array<String>) -> Int { names.lenght() }
+```
+
+```text
+error[E0304]: Array<String> has no method called `lenght`
+
+  main.nwa:1:47
+
+  1 | fn count(names: Array<String>) -> Int { names.lenght() }
+    |                                               ^^^^^^ not a method of Array<String>
+
+  help: did you mean `length`?
+
+  1 | fn count(names: Array<String>) -> Int { names.length() }
+    |                                               ~~~~~~
 ```
 
 ```nawia
@@ -954,6 +1883,17 @@ struct Point { x: Float, y: Float }
 fn height(p: Point) -> Float { p.z }
 ```
 
+```text
+error[E0305]: Point has no field called `z`
+
+  main.nwa:3:34
+
+  3 | fn height(p: Point) -> Float { p.z }
+    |                                  ^ not a field of Point
+
+  help: it has `x` and `y`
+```
+
 ```nawia
 struct Point { x: Float, y: Float }
 
@@ -968,6 +1908,20 @@ A call has to give exactly one value for each parameter, in the same order. The 
 fn add(a: Int, b: Int) -> Int { a + b }
 
 fn three() -> Int { add(3) }
+```
+
+```text
+error[E0306]: `add` takes 2 values, but gets 1
+
+  main.nwa:3:26
+
+  1 | fn add(a: Int, b: Int) -> Int { a + b }
+    |    --- it is declared here
+  2 |
+  3 | fn three() -> Int { add(3) }
+    |                          ^ missing: `b` (an Int)
+
+  help: add a value for `b` (an Int)
 ```
 
 ```nawia
@@ -987,6 +1941,20 @@ fn main() {
 }
 ```
 
+```text
+error[E0307]: this can't be called, because it is an Int
+
+  main.nwa:3:15
+
+  2 |   let size = 3
+    |       ---- it is declared here
+  3 |   let twice = size(2)
+    |               ^^^^ this is not a function
+
+  help: to multiply, write a `*` in front of the `(`. To use only the value,
+  leave out the `( )` and what is in them
+```
+
 ```nawia
 fn twice() -> Int {
   let size = 3
@@ -1002,6 +1970,17 @@ fn twice() -> Int {
 struct Team {
   players: Array,
 }
+```
+
+```text
+error[E0308]: Array needs to know what is in it
+
+  main.nwa:2:12
+
+  2 |   players: Array,
+    |            ^^^^^ something is missing here
+
+  help: write it like this: `Array<Int>`
 ```
 
 ```nawia
@@ -1022,6 +2001,22 @@ fn start() -> Point {
 }
 ```
 
+```text
+error[E0309]: a field of this Point has no value
+
+  main.nwa:4:3
+
+  1 | struct Point { x: Float, y: Float }
+    |        ----- it is declared here
+  ...
+  4 |   Point { x: 0.0 }
+    |   ^^^^^ missing: `y`
+
+  Every field needs a value. If one can be missing, make it an `Option`.
+
+  help: add `y: ...` between the braces
+```
+
 ```nawia
 struct Point { x: Float, y: Float }
 
@@ -1040,6 +2035,26 @@ fn save(text: String) -> Result<Int, String> { Ok(text.length()) }
 fn main() {
   save("hello")
 }
+```
+
+```text
+error[E0310]: nobody looks at this Result
+
+  main.nwa:4:3
+
+  3 | fn main() {
+    |    ---- `main` has no result type, so it returns nothing
+  4 |   save("hello")
+    |   ^^^^^^^^^^^^^ this is a Result<Int, String>
+
+  If it is an `Err`, the program would go on as if nothing had happened.
+
+  help: use `match` to say what happens if it is an `Err`
+
+  help: if it really doesn't matter, say so
+
+  4 |   let _ = save("hello")
+    |   ~~~~~~~~
 ```
 
 Use `match` or `?`, or write `let _ =` to say that it doesn't matter.
@@ -1066,6 +2081,22 @@ fn double(text: String) -> Result<Int, String> {
 }
 ```
 
+```text
+error[E0311]: this `?` is on an Option<Int>, but the result has to be a Result<Int, String>
+
+  main.nwa:2:32
+
+  1 | fn double(text: String) -> Result<Int, String> {
+    |                            ------------------- `double` says it returns a Result<Int, String>
+  2 |   let number = text.parse_int()?
+    |                                ^ this can't return early from here
+
+  help: say which error it is if there is no value
+
+  2 |   let number = text.parse_int().ok_or("there is no value")?
+    |                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+```
+
 `ok_or` turns an Option into a Result, and `ok` turns a Result into an Option and drops the error.
 
 ```nawia
@@ -1085,6 +2116,23 @@ struct Plot { area: Float }
 fn area(plot: Plot, scale: Float) -> Float { plot.area * scale }
 
 fn big(plot: Plot) -> Float { plot.area(2.0) }
+```
+
+```text
+error[E0312]: the field `area` can't be called, because it holds a Float
+
+  main.nwa:5:36
+
+  5 | fn big(plot: Plot) -> Float { plot.area(2.0) }
+    |                                    ^^^^ this is the field `area` of Plot
+
+  There is also a function called `area`. After a dot, fields come before
+  functions, so the function was not used.
+
+  help: to call the function, write it in front
+
+  5 | fn big(plot: Plot) -> Float { area(plot, 2.0) }
+    |                               ~~~~~~~~~~~~~~~
 ```
 
 ```nawia
@@ -1107,6 +2155,17 @@ fn main() {
 }
 ```
 
+```text
+error[E0313]: a function can't be printed
+
+  main.nwa:4:9
+
+  4 |   print(one)
+    |         ^^^ this is a function `fn() -> Int`
+
+  help: did you want to call it? Then add `( )`
+```
+
 ```nawia
 fn one() -> Int { 1 }
 
@@ -1127,6 +2186,21 @@ fn two() -> Int { 2 }
 fn same() -> Bool { one == two }
 ```
 
+```text
+error[E0314]: functions can't be compared
+
+  main.nwa:5:21
+
+  5 | fn same() -> Bool { one == two }
+    |                     ^^^^^^^^^^ this compares a function `fn() -> Int` with another
+
+  There is no way to find out whether two functions always do the same. So
+  `==` and `!=` work only on values without functions in them.
+
+  help: compare something that tells them apart, such as a name or a number
+  that you keep next to each function
+```
+
 ```nawia
 fn one() -> Int { 1 }
 
@@ -1145,6 +2219,22 @@ fn sum(n: Int) -> Int {
 }
 ```
 
+```text
+error[E0315]: a `for` loop can't walk through this
+
+  main.nwa:3:12
+
+  3 |   for i in n { sum += i }
+    |            ^ this is an Int
+
+  A `for` loop walks through an array or a range such as `0..10`.
+
+  help: to count up to this number, write a range
+
+  3 |   for i in 0..n { sum += i }
+    |            ~~~
+```
+
 ```nawia
 fn sum(n: Int) -> Int {
   var sum = 0
@@ -1155,14 +2245,31 @@ fn sum(n: Int) -> Int {
 
 ### E0316: `[ ]` on something without items
 
-`a[i]` picks an item of an array. For the characters of a String, use `chars` first, or `slice`.
+`a[i]` picks an item of an array or the value for a key of a map. Other values, such as an `Int`, have no items. A `String` has characters, but a character can take several bytes, so `[ ]` can't pick one. Use `chars` first, or `slice`.
 
 ```nawia
-fn start(number: Int) -> Int { number[0] }
+fn start(word: String) -> String { word[0] }
+```
+
+```text
+error[E0316]: a String has no items to pick with `[ ]`
+
+  main.nwa:1:36
+
+  1 | fn start(word: String) -> String { word[0] }
+    |                                    ^^^^ this is a String
+
+  A character can take several bytes, so finding one by its number means
+  walking through the text.
+
+  help: `chars` gives an array with all the characters
+
+  1 | fn start(word: String) -> String { word.chars()[0] }
+    |                                        ~~~~~~~~~~~
 ```
 
 ```nawia
-fn start(numbers: Array<Int>) -> Int { numbers[0] }
+fn start(word: String) -> String { word.chars()[0] }
 ```
 
 ### E0317: a map key of the wrong type
@@ -1173,6 +2280,23 @@ The keys of a map are Strings, Ints or Bools. For these, it is always clear when
 fn heights() -> Map<Float, String> {
   [1.5: "short", 2.0: "tall"]
 }
+```
+
+```text
+error[E0317]: a map can't have keys of this type
+
+  main.nwa:1:21
+
+  1 | fn heights() -> Map<Float, String> {
+    |                     ^^^^^ the keys would be a Float
+  2 |   [1.5: "short", 2.0: "tall"]
+    |    --- the keys would be a Float
+
+  The keys of a map are Strings, Ints or Bools. A map finds a key by comparing
+  it with the ones it has, and for these three types it is always clear when
+  two are the same.
+
+  help: a String works as a key for anything: `value.to_string()`
 ```
 
 Any value can become a String key with `to_string`.
@@ -1194,6 +2318,20 @@ fn main() {
 }
 ```
 
+```text
+error[E0318]: the type of this would never end
+
+  main.nwa:3:12
+
+  3 |   items = [items]
+    |            ^^^^^ this would have to contain itself
+
+  An array can't be one of its own items, and the same goes for other values.
+  Such a type would be `Array<Array<Array<...` without an end.
+
+  help: give the new value a variable of its own, with `let`
+```
+
 ```nawia
 fn lists() -> Array<Array<Int>> {
   var items: Array<Array<Int>> = []
@@ -1210,6 +2348,22 @@ Some methods need more than an array. `sorted` works on numbers and Strings, bec
 fn line(numbers: Array<Int>) -> String { numbers.join(", ") }
 ```
 
+```text
+error[E0319]: `join` doesn't work on an Array<Int>
+
+  main.nwa:1:50
+
+  1 | fn line(numbers: Array<Int>) -> String { numbers.join(", ") }
+    |                                                  ^^^^ this is used on an Array<Int>
+
+  It joins Strings, and needs an Array<String>.
+
+  help: turn each item into text first
+
+  1 | fn line(numbers: Array<Int>) -> String { numbers.map(fn(item) { item.to_string() }).join(", ") }
+    |                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+```
+
 ```nawia
 fn line(numbers: Array<Int>) -> String {
   numbers.map(fn(n) { n.to_string() }).join(", ")
@@ -1224,6 +2378,20 @@ fn line(numbers: Array<Int>) -> String {
 fn double(text: String) -> Int {
   text.parse_int()? * 2
 }
+```
+
+```text
+error[E0320]: `?` can't return `None`, because the result has to be an Int
+
+  main.nwa:2:19
+
+  1 | fn double(text: String) -> Int {
+    |                            --- `double` says it returns an Int
+  2 |   text.parse_int()? * 2
+    |                   ^ this is on an Option<Int>
+
+  help: handle it here with `match` or `unwrap_or`, or let the function return
+  an Option<Int>
 ```
 
 ```nawia
@@ -1247,6 +2415,19 @@ fn start() -> Result<Int, Problem> {
 }
 ```
 
+```text
+error[E0321]: this `?` would return a String as the error, but it has to be a Problem
+
+  main.nwa:6:22
+
+  5 | fn start() -> Result<Int, Problem> {
+    |               -------------------- `start` says it returns a Result<Int, Problem>
+  6 |   let number = read()?
+    |                      ^ the error here is a String
+
+  help: turn one error into the other: `value.map_err(fn(error) { ... })?`
+```
+
 ```nawia
 enum Problem { Missing, Broken(String) }
 
@@ -1268,6 +2449,21 @@ fn ages() -> Map<String, Int> {
 }
 ```
 
+```text
+error[E0322]: the key `"Ada"` is in this map twice
+
+  main.nwa:2:27
+
+  2 |   ["Ada": 36, "Alan": 41, "Ada": 37]
+    |    -----                  ^^^^^ this is the second one
+    |    |
+    |    the first one is here
+
+  A map has one value for each key, so the first value would be lost.
+
+  help: leave one of them out
+```
+
 ```nawia
 fn ages() -> Map<String, Int> {
   ["Ada": 36, "Alan": 41]
@@ -1284,6 +2480,22 @@ fn show(ages: Map<String, Int>) {
     print("{name} is {age}")
   }
 }
+```
+
+```text
+error[E0323]: `for (key, value)` works only on the entries of a map
+
+  main.nwa:2:8
+
+  2 |   for (name, age) in ages {
+    |        ^^^^^^^^^     ---- this is a Map<String, Int>
+    |        |
+    |        these two names stand for a key and its value
+
+  help: `entries` gives each key of a map with its value
+
+  2 |   for (name, age) in ages.entries() {
+    |                          ~~~~~~~~~~
 ```
 
 ```nawia
@@ -1303,6 +2515,20 @@ fn birthday(ages: Map<String, Int>) {
   var entries = ages.entries()
   entries[0].value += 1
 }
+```
+
+```text
+error[E0324]: the parts of a `MapEntry` can't change
+
+  main.nwa:3:3
+
+  3 |   entries[0].value += 1
+    |   ^^^^^^^^^^^^^^^^ this would change it
+
+  A MapEntry is a copy of one key of a map with its value. Changing it would
+  not change the map.
+
+  help: change the map itself: `map[key] = value`
 ```
 
 ```nawia
@@ -1332,6 +2558,23 @@ fn can_go(light: Light) -> Bool {
 }
 ```
 
+```text
+error[E0401]: this `match` doesn't cover `Yellow`
+
+  main.nwa:4:3
+
+  4 |   match light {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  6 |     Green => true,
+    |                   ~
+  7 |     Yellow => panic("not written yet"),
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+```
+
 ```nawia
 enum Light { Red, Yellow, Green }
 
@@ -1354,6 +2597,19 @@ fn name(number: Int) -> String {
     _ => "many",
   }
 }
+```
+
+```text
+error[E0402]: this pattern is for a String, but the value is an Int
+
+  main.nwa:3:5
+
+  2 |   match number {
+    |         ------ this is an Int
+  3 |     "1" => "one",
+    |     ^^^ this can never fit
+
+  help: write a number or a range, as in `0` or `1..10`
 ```
 
 ```nawia
@@ -1380,6 +2636,21 @@ fn width(shape: Shape) -> Float {
 }
 ```
 
+```text
+error[E0403]: `Rect` holds 2 values, but the pattern has 1
+
+  main.nwa:6:5
+
+  1 | enum Shape { Circle(Float), Rect(Float, Float) }
+    |                             ------------------ it is declared here
+  ...
+  6 |     Rect(w) => w,
+    |     ^^^^^^^ something is missing here
+
+  help: write one pattern for each value. A `_` stands for a value that isn't
+  needed: `Rect(_, _)`
+```
+
 ```nawia
 enum Shape { Circle(Float), Rect(Float, Float) }
 
@@ -1404,6 +2675,36 @@ fn steps(move: Move) -> Int {
     Stop => 0,
   }
 }
+```
+
+```text
+error[E0404]: `n` is only on one side of the `|`
+
+  main.nwa:5:10
+
+  5 |     Left(n) | Right(m) => n,
+    |          ^    -------- but not here
+    |          |
+    |          it is here
+
+  The code after the `=>` runs for both sides, so both have to give it the
+  same names.
+
+  help: write `_` if the value isn't needed, or make two arms out of this one
+
+error[E0404]: `m` is only on one side of the `|`
+
+  main.nwa:5:21
+
+  5 |     Left(n) | Right(m) => n,
+    |     -------         ^ it is here
+    |     |
+    |     but not here
+
+  The code after the `=>` runs for both sides, so both have to give it the
+  same names.
+
+  help: write `_` if the value isn't needed, or make two arms out of this one
 ```
 
 ```nawia
@@ -1433,6 +2734,18 @@ fn main() {
 }
 ```
 
+```text
+warning[W0001]: this value is never used
+
+  main.nwa:3:3
+
+  3 |   names.sorted()
+    |   ^^^^^^^^^^^^^^ this is an Array<String>, and it goes nowhere
+
+  help: `sorted` doesn't change `names`. It gives a new value, so do something
+  with that
+```
+
 ```nawia
 fn main() {
   var names = ["Maja", "Ada"]
@@ -1449,6 +2762,20 @@ Maybe another variable was used by mistake. If it is on purpose, start the name 
 fn area(width: Int, height: Int) -> Int {
   width * width
 }
+```
+
+```text
+warning[W0002]: the parameter `height` is never used
+
+  main.nwa:1:21
+
+  1 | fn area(width: Int, height: Int) -> Int {
+    |                     ^^^^^^ nothing reads this
+
+  help: if this is on purpose, say so
+
+  1 | fn area(width: Int, _height: Int) -> Int {
+    |                     ~
 ```
 
 ```nawia
@@ -1468,6 +2795,20 @@ fn greet(name: String) {
 }
 ```
 
+```text
+warning[W0003]: `greeting` never changes
+
+  main.nwa:2:7
+
+  2 |   var greeting = "Hello"
+    |       ^^^^^^^^ this keeps its first value
+
+  help: `let` says so to everyone who reads this
+
+  2 |   let greeting = "Hello"
+    |   ~~~
+```
+
 ```nawia
 fn greet(name: String) {
   let greeting = "Hello"
@@ -1484,6 +2825,19 @@ fn double(number: Int) -> Int {
   return number * 2
   print("done")
 }
+```
+
+```text
+warning[W0004]: this code can never run
+
+  main.nwa:3:3
+
+  2 |   return number * 2
+    |   ----------------- because this never goes on to the next line
+  3 |   print("done")
+    |   ^^^^^^^^^^^^^ the program never gets here
+
+  help: remove this code, or move it to a place where it can run
 ```
 
 ```nawia
@@ -1505,6 +2859,19 @@ fn name(number: Int) -> String {
     1 => "one",
   }
 }
+```
+
+```text
+warning[W0005]: this arm can never run
+
+  main.nwa:5:5
+
+  4 |     _ => "many",
+    |     - this already fits everything
+  5 |     1 => "one",
+    |     ^ the patterns before it cover this already
+
+  help: remove this arm, or move it above the one that covers it
 ```
 
 ```nawia
@@ -1539,3 +2906,18 @@ A panic stops a running program, so it has no code. It means that the program ha
 | calls are nested too deeply | Most often, a function calls itself without an end. It needs a case where it stops. |
 
 Two panics have a message that the program chooses: `panic(message)`, and `expect(message)` on a `None` or an `Err`.
+
+## Messages without a `help:` line
+
+Every code has messages with a `help:` line, and a test checks that this page shows one for each. A message has none only if the compiler can't know what was meant. Then a suggestion would be a guess, or it would say the first line again in other words. These are all such cases:
+
+| Code | The case | Why nothing is suggested |
+|---|---|---|
+| E0101 | A value is missing after a `=`, as in `let x =`. | Only the writer knows the value. |
+| E0301 | A value of the wrong type goes to a function that is a value itself, as in `f(true)`, or to a method whose types come from the value before the dot, as in `[1].first().unwrap_or("a")`. | The first line names the type that is needed, and the marks show what decided it. No part of the code is written down as a type that could be changed instead. |
+| E0303 | An operator is used on values that nothing similar works on, as in `"ab" * "c"`, `-"a"` or `true < false`. | No operator or method does what the code may have meant. The explanation says what the operator works on. |
+| E0305 | A field is read from a value that is not a struct, as in `n.x` for an `Int`. | The value has no fields at all, so there is no name to offer. |
+| E0315 | A `for` walks through a value that holds nothing to walk through, such as a `Bool`. | An `Int` can become a range and a `String` an array of characters, but there is no such step for these. |
+| E0316 | `[ ]` is used on a value without items, such as an `Int`. | There is nothing in it to pick. |
+
+Panics have no code. Many of them, such as a missing key or a division by zero, end with a `help:` line too.
