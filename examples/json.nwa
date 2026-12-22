@@ -55,10 +55,14 @@ fn quoted(text: String) -> String {
 
 // Reading.
 
-fn fail(message: String, at: Int) -> Problem { Problem { message: message, at: at } }
+fn fail(message: String, at: Int) -> Problem {
+  Problem { message: message, at: at }
+}
 
 /// The character at a position, or "" behind the end.
-fn char_at(chars: Array<String>, at: Int) -> String { chars.get(at).unwrap_or("") }
+fn char_at(chars: Array<String>, at: Int) -> String {
+  chars.get(at).unwrap_or("")
+}
 
 fn skip_space(chars: Array<String>, start: Int) -> Int {
   var at = start
@@ -70,7 +74,9 @@ fn parse(source: String) -> Result<Json, Problem> {
   let chars = source.chars()
   let step = parse_value(chars, 0)?
   let end = skip_space(chars, step.next)
-  if end < chars.length() { return Err(fail("there is more behind the value", end)) }
+  if end < chars.length() {
+    return Err(fail("there is more behind the value", end))
+  }
   Ok(step.value)
 }
 
@@ -91,7 +97,12 @@ fn parse_value(chars: Array<String>, start: Int) -> Result<Step, Problem> {
   }
 }
 
-fn parse_word(chars: Array<String>, at: Int, word: String, value: Json) -> Result<Step, Problem> {
+fn parse_word(
+  chars: Array<String>,
+  at: Int,
+  word: String,
+  value: Json,
+) -> Result<Step, Problem> {
   let end = at + word.length()
   if end > chars.length() || chars.slice(at, end).join("") != word {
     return Err(fail("this is not a value", at))
@@ -101,7 +112,10 @@ fn parse_word(chars: Array<String>, at: Int, word: String, value: Json) -> Resul
 
 fn parse_number(chars: Array<String>, start: Int) -> Result<Step, Problem> {
   var at = start
-  while char_at(chars, at) != "" && "+-.0123456789eE".contains(char_at(chars, at)) { at += 1 }
+  while char_at(chars, at) != "" &&
+      "+-.0123456789eE".contains(char_at(chars, at)) {
+    at += 1
+  }
   let text = chars.slice(start, at).join("")
   let number = text.parse_float().ok_or(fail("this is not a value", start))?
   Ok(Step { value: Number(number), next: at })
@@ -135,7 +149,9 @@ fn parse_text(chars: Array<String>, start: Int) -> Result<TextStep, Problem> {
 fn parse_list(chars: Array<String>, start: Int) -> Result<Step, Problem> {
   var items: Array<Json> = []
   var at = skip_space(chars, start)
-  if char_at(chars, at) == "]" { return Ok(Step { value: List(items), next: at + 1 }) }
+  if char_at(chars, at) == "]" {
+    return Ok(Step { value: List(items), next: at + 1 })
+  }
   while true {
     let item = parse_value(chars, at)?
     items.push(item.value)
@@ -151,10 +167,14 @@ fn parse_list(chars: Array<String>, start: Int) -> Result<Step, Problem> {
 fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
   var fields: Map<String, Json> = [:]
   var at = skip_space(chars, start)
-  if char_at(chars, at) == "}" { return Ok(Step { value: Object(fields), next: at + 1 }) }
+  if char_at(chars, at) == "}" {
+    return Ok(Step { value: Object(fields), next: at + 1 })
+  }
   while true {
     at = skip_space(chars, at)
-    if char_at(chars, at) != "\"" { return Err(fail("a key in quotes is missing", at)) }
+    if char_at(chars, at) != "\"" {
+      return Err(fail("a key in quotes is missing", at))
+    }
     let key = parse_text(chars, at)?
     at = skip_space(chars, key.next)
     if char_at(chars, at) != ":" { return Err(fail("a `:` is missing", at)) }
@@ -183,7 +203,9 @@ fn field(json: Json, key: String) -> Option<Json> {
 fn size(json: Json) -> Int {
   match json {
     List(items) => items.fold(1, fn(sum, item) { sum + size(item) }),
-    Object(fields) => fields.values().fold(1, fn(sum, value) { sum + size(value) }),
+    Object(fields) => fields.values().fold(1, fn(sum, value) {
+      sum + size(value)
+    }),
     _ => 1,
   }
 }
@@ -205,7 +227,16 @@ fn main() {
     Err(problem) => print(problem),
   }
 
-  for broken in ["", "[1, 2", "[1 2]", "\{\"a\" 1\}", "\"abc", "nul", "1.2.3", "true false"] {
+  for broken in [
+    "",
+    "[1, 2",
+    "[1 2]",
+    "\{\"a\" 1\}",
+    "\"abc",
+    "nul",
+    "1.2.3",
+    "true false",
+  ] {
     match parse(broken) {
       Ok(json) => print("{broken} is fine: {json}"),
       Err(problem) => print("{broken}  <- {problem}"),
