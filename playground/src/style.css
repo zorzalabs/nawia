@@ -1,0 +1,516 @@
+/* The playground. Two themes share one set of names: the light one is a
+   misty morning, the dark one the night before the dawn. The amber of the
+   dawn ("zorza") is kept for the one button that starts a program. */
+
+:root {
+  --paper: #eef1f4;
+  --panel: #f8fafb;
+  --line: #d3dae2;
+  --ink: #1e2430;
+  --muted: #5d6878;
+  --dawn: #e8a33d;
+  --dawn-ink: #2a1a00;
+  --error: #b3264a;
+  --warning: #8a5600;
+  --help: #2f7a55;
+  --other: #5050a6;
+  --focus: #3b6fd8;
+  --t-keyword: #8b2f6f;
+  --t-type: #1f6a8a;
+  --t-string: #2f7a55;
+  --t-number: #9a5a00;
+  --t-comment: #6f7a88;
+  --t-function: #3b4ea8;
+  --selection: #c9d8ef;
+  --code: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #141a24;
+    --panel: #18202c;
+    --line: #2b3646;
+    --ink: #dce3ec;
+    --muted: #93a0b2;
+    --dawn: #e8a33d;
+    --dawn-ink: #241500;
+    --error: #ff7a93;
+    --warning: #e6b450;
+    --help: #7fd3a2;
+    --other: #a7a6f2;
+    --focus: #79a6ff;
+    --t-keyword: #e59ad0;
+    --t-type: #7cc7e8;
+    --t-string: #9bd8a8;
+    --t-number: #f0bd6e;
+    --t-comment: #7d8899;
+    --t-function: #a9b8ff;
+    --selection: #2d3f5c;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #141a24;
+  --panel: #18202c;
+  --line: #2b3646;
+  --ink: #dce3ec;
+  --muted: #93a0b2;
+  --dawn: #e8a33d;
+  --dawn-ink: #241500;
+  --error: #ff7a93;
+  --warning: #e6b450;
+  --help: #7fd3a2;
+  --other: #a7a6f2;
+  --focus: #79a6ff;
+  --t-keyword: #e59ad0;
+  --t-type: #7cc7e8;
+  --t-string: #9bd8a8;
+  --t-number: #f0bd6e;
+  --t-comment: #7d8899;
+  --t-function: #a9b8ff;
+  --selection: #2d3f5c;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.45 var(--text);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The bar at the top. */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.name {
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+
+.name::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--dawn);
+  vertical-align: 0.05em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+button,
+select {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.93rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+select:hover {
+  border-color: var(--muted);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+button.primary {
+  border-color: var(--dawn);
+  background: var(--dawn);
+  color: var(--dawn-ink);
+  font-weight: 600;
+  padding-inline: 1.3rem;
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The three parts: the code on the left, the output and the messages on the
+   right. */
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-areas:
+    "editor output"
+    "editor messages";
+  min-height: 0;
+}
+
+.editor {
+  grid-area: editor;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+
+#editor,
+#editor .cm-editor {
+  height: 100%;
+}
+
+.output {
+  grid-area: output;
+  border-bottom: 1px solid var(--line);
+}
+
+.messages {
+  grid-area: messages;
+}
+
+.output,
+.messages {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.5rem 1rem 0.3rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+#status,
+#summary {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+#status[data-kind="failed"] {
+  color: var(--error);
+}
+
+#output,
+#messages {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+}
+
+pre,
+.cm-editor .cm-content {
+  font-family: var(--code);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+#output {
+  padding: 0.3rem 1rem 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#output .hint,
+#output .note {
+  color: var(--muted);
+  font-family: var(--text);
+}
+
+/* Messages: the text of the command line, every line of it, with the same
+   colours. A message is also a way back to its place in the code. */
+
+#messages {
+  list-style: none;
+  padding: 0 0 1rem;
+}
+
+.message {
+  padding: 0.55rem 1rem 0.7rem;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.message + .message {
+  border-top: 1px solid var(--line);
+}
+
+.message.error {
+  border-left-color: var(--error);
+}
+
+.message.warning {
+  border-left-color: var(--warning);
+}
+
+.message:hover {
+  background: color-mix(in srgb, var(--panel) 80%, var(--line));
+}
+
+pre.rendered {
+  margin: 0;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+pre.rendered .line {
+  display: block;
+  min-height: 1.5em;
+}
+
+.m-error {
+  color: var(--error);
+  font-weight: 650;
+}
+
+.m-warning {
+  color: var(--warning);
+  font-weight: 650;
+}
+
+.m-bold {
+  font-weight: 650;
+}
+
+.m-other {
+  color: var(--other);
+}
+
+.m-help {
+  color: var(--help);
+  font-weight: 650;
+}
+
+.m-quiet {
+  color: var(--muted);
+}
+
+/* The editor. */
+
+.cm-editor {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+.cm-editor .cm-gutters {
+  background: var(--paper);
+  border-right: none;
+  color: var(--muted);
+}
+
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+  background: color-mix(in srgb, var(--paper) 88%, var(--line));
+}
+
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground,
+.cm-editor .cm-content ::selection {
+  background: var(--selection) !important;
+}
+
+.cm-editor .cm-cursor {
+  border-left-color: var(--ink);
+}
+
+.t-keyword {
+  color: var(--t-keyword);
+}
+
+.t-atom,
+.t-number {
+  color: var(--t-number);
+}
+
+.t-string {
+  color: var(--t-string);
+}
+
+.t-comment {
+  color: var(--t-comment);
+  font-style: italic;
+}
+
+.t-type {
+  color: var(--t-type);
+}
+
+.t-function {
+  color: var(--t-function);
+}
+
+/* Squiggles: red or ochre for the place of a message, a dashed violet line
+   for the other places that explain it. */
+
+.cm-editor .cm-lintRange-error {
+  background-image: none;
+  text-decoration: underline wavy var(--error);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.cm-editor .cm-lintRange-warning {
+  background-image: none;
+  text-decoration: underline wavy var(--warning);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.cm-editor .cm-lintRange-info.cm-nawia-other {
+  background-image: none;
+  text-decoration: underline dashed var(--other);
+  text-underline-offset: 3px;
+}
+
+.cm-editor .cm-lintPoint-error::after {
+  border-bottom-color: var(--error);
+}
+
+.cm-tooltip.cm-tooltip-lint {
+  max-width: min(46rem, 92vw);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.cm-tooltip-lint .cm-diagnostic {
+  padding: 0.5rem 0.7rem;
+}
+
+.cm-tooltip-lint pre.rendered {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.cm-diagnosticAction {
+  margin: 0.4rem 0.4rem 0 0;
+  border: 1px solid var(--help);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--help);
+  font-family: var(--text);
+}
+
+/* Phones and narrow windows: everything in one column. */
+
+@media (max-width: 820px) {
+  body {
+    display: block;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor {
+    height: 58vh;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #output {
+    max-height: 45vh;
+    min-height: 6rem;
+  }
+
+  #messages {
+    overflow: visible;
+  }
+
+  .bar {
+    padding: 0.5rem 0.75rem;
+  }
+
+  /* The name and the theme on the first row, the buttons on the second. */
+  .actions {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  #theme {
+    margin-left: auto;
+  }
+
+  /* A phone is narrower than the 76 columns of a message. Long lines wrap
+     between words. Lines of code are short, so their marks stay below them. */
+  pre.rendered {
+    white-space: pre-wrap;
+  }
+
+  pre,
+  .cm-editor .cm-content {
+    font-size: 12.5px;
+  }
+
+  button,
+  select {
+    padding-inline: 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}

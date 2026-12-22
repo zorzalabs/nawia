@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 *.snap.new
 /*.wasm
+# The playground: what wasm-pack, Vite and Playwright make.
+/playground/dist/
+/playground/test-results/
+/playground/playwright-report/

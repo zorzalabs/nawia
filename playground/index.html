@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Write and run Nawia programs in your browser. Nawia is a small statically typed language with error messages that teach." />
+    <meta name="color-scheme" content="light dark" />
+    <title>Nawia playground</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23E8A33D'/%3E%3C/svg%3E" />
+    <script>
+      // Before the first paint, so a dark page never flashes white.
+      try {
+        const theme = localStorage.getItem("nawia-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="name" href="https://github.com/zorzalabs/nawia" title="Nawia on GitHub">Nawia</a>
+      <div class="actions">
+        <button id="run" class="primary" type="button" title="Run the program (Ctrl+Enter)">Run</button>
+        <button id="stop" type="button" title="Stop the program (Escape)" disabled>Stop</button>
+        <button id="format" type="button" title="Tidy up the layout (Shift+Alt+F)">Format</button>
+        <button id="share" type="button" title="Put the code in the address, and copy it">Share</button>
+        <label class="examples">
+          <span class="hidden">Example</span>
+          <select id="example"></select>
+        </label>
+      </div>
+      <button id="theme" class="quiet" type="button" title="Switch between light and dark">Dark</button>
+    </header>
+    <main>
+      <section class="editor" aria-label="Code">
+        <div id="editor"></div>
+      </section>
+      <section class="output" aria-labelledby="output-title">
+        <div class="head">
+          <h2 id="output-title">Output</h2>
+          <span id="status" role="status" aria-live="polite"></span>
+        </div>
+        <pre id="output" tabindex="0"><span class="hint">Press Run to see what the program prints.</span></pre>
+      </section>
+      <section class="messages" aria-labelledby="messages-title">
+        <div class="head">
+          <h2 id="messages-title">Messages</h2>
+          <span id="summary"></span>
+        </div>
+        <ol id="messages"></ol>
+      </section>
+    </main>
+    <noscript>The playground needs JavaScript to run the compiler in this page.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

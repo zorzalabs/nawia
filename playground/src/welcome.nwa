@@ -1,0 +1,25 @@
+// Welcome to Nawia. Press Run, or Ctrl+Enter (Cmd+Enter on a Mac), to start
+// this program.
+// Then make a mistake on purpose, such as a typo in a name, and read
+// what the messages say about it.
+
+struct Planet { name: String, moons: Int }
+
+fn describe(planet: Planet) -> String {
+  match planet.moons {
+    0 => "{planet.name} has no moons",
+    1 => "{planet.name} has one moon",
+    n => "{planet.name} has {n} moons",
+  }
+}
+
+fn main() {
+  let planets = [
+    Planet { name: "Venus", moons: 0 },
+    Planet { name: "Earth", moons: 1 },
+    Planet { name: "Mars", moons: 2 },
+  ]
+  for planet in planets {
+    print(describe(planet))
+  }
+}
