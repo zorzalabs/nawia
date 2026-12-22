@@ -50,7 +50,7 @@ impl Body<'_> {
     ) -> Expr {
         let base = self.expr(base, None);
         let ty = self.look(&base.ty);
-        if self.cursor_after_dot(&name.text, &ty) {
+        if self.cursor_after_dot(&name.text, &ty, base.span) {
             return self.broken_call(args, span);
         }
         if matches!(ty, Type::Unknown(_)) {

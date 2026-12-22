@@ -89,6 +89,9 @@ impl Body<'_> {
             }
             ast::ExprKind::Field { base, name } => {
                 let mut place = self.place(base)?;
+                if self.cursor_after_dot(&name.text, &place.ty, place.span) {
+                    return None;
+                }
                 if let Type::MapEntry(..) = self.look(&place.ty) {
                     self.reports.add(errors::entry_change(span));
                     return None;

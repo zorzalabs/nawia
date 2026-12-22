@@ -430,12 +430,13 @@ impl Body<'_> {
     }
 
     /// If the editor's cursor stands after a dot, where this name is: takes
-    /// note of the type before the dot. Returns whether it is there.
-    fn cursor_after_dot(&mut self, name: &str, base: &Type) -> bool {
+    /// note of the value before the dot. Returns whether it is there.
+    fn cursor_after_dot(&mut self, name: &str, ty: &Type, base: Span) -> bool {
         if name != CURSOR || self.reports.notes.is_none() {
             return false;
         }
-        self.set_cursor(Cursor::AfterDot(base.clone()));
+        let ty = ty.clone();
+        self.set_cursor(Cursor::AfterDot { ty, base });
         true
     }
 

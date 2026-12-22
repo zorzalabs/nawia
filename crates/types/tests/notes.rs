@@ -166,7 +166,7 @@ fn cursor(source: &str) -> (Analysis, Cursor) {
 
 fn after_dot(source: &str) -> String {
     match cursor(source) {
-        (analysis, Cursor::AfterDot(ty)) => analysis.show(&ty),
+        (analysis, Cursor::AfterDot { ty, .. }) => analysis.show(&ty),
         (_, other) => panic!("{other:?}"),
     }
 }

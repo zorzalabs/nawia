@@ -94,8 +94,13 @@ pub enum VariableKind {
 /// What can be written where the [`CURSOR`] stands.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cursor {
-    /// It stands after a dot, and the value before the dot has this type.
-    AfterDot(Type),
+    /// It stands after a dot.
+    AfterDot {
+        /// The type of the value before the dot.
+        ty: Type,
+        /// Where the value before the dot is.
+        base: Span,
+    },
     /// It stands where a name can be, and these variables can be seen from
     /// there. A name that hides another one is in the list only once.
     Name(Vec<Variable>),
@@ -122,7 +127,7 @@ impl Notes {
             }
         }
         match &mut self.cursor {
-            Some(Cursor::AfterDot(ty)) if with_cursor => settle(ty),
+            Some(Cursor::AfterDot { ty, .. }) if with_cursor => settle(ty),
             Some(Cursor::Name(variables)) if with_cursor => {
                 variables
                     .iter_mut()

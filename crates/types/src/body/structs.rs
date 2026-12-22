@@ -119,6 +119,9 @@ impl Body<'_> {
     /// `value.name` without a call.
     pub(super) fn field(&mut self, base: &ast::Expr, name: &Name, span: Span) -> Expr {
         let base = self.expr(base, None);
+        if self.cursor_after_dot(&name.text, &base.ty, base.span) {
+            return self.error(span);
+        }
         match self.find_field(&base.ty, name) {
             Some((index, ty)) => Expr {
                 kind: ExprKind::Field {
@@ -141,7 +144,7 @@ impl Body<'_> {
     /// The number and the type of a field, or an error if there is none.
     fn find_field(&mut self, base: &Type, name: &Name) -> Option<(usize, Type)> {
         let base = self.look(base);
-        if self.cursor_after_dot(&name.text, &base) || base.is_settled() || name.is_missing() {
+        if base.is_settled() || name.is_missing() {
             return None;
         }
         if matches!(base, Type::Unknown(_)) {
