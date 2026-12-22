@@ -6,9 +6,9 @@ use nawia_syntax::ast::Name;
 use super::{Body, Variable};
 use crate::built_in::BuiltIn;
 use crate::declarations::Value;
-use crate::similar::similar;
 use crate::tree::{Expr, ExprKind};
 use crate::{LocalId, Type, errors};
+use nawia_diagnostics::similar;
 
 /// Names of functions in other languages, with ours.
 fn foreign_value(name: &str) -> Option<&'static str> {

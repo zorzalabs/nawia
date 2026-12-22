@@ -8,10 +8,10 @@ use nawia_syntax::ast;
 
 use crate::built_in::methods_of;
 use crate::reports::Reports;
-use crate::similar::similar;
 use crate::tree::{Enum, Field, Struct, Variant};
 use crate::types::BUILT_IN;
 use crate::{ConstantId, EnumId, FunctionId, StructId, Type, errors};
+use nawia_diagnostics::similar;
 
 /// The only name that several functions can have, one for each type.
 pub(crate) const TO_STRING: &str = "to_string";

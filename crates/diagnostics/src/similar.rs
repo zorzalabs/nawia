@@ -1,10 +1,7 @@
 //! Finds the name that was probably meant.
 
 /// The candidate that is most like `name`, if one is close enough.
-pub(crate) fn similar<'a>(
-    name: &str,
-    candidates: impl IntoIterator<Item = &'a str>,
-) -> Option<&'a str> {
+pub fn similar<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let simple = simplified(name);
     // Longer names may have more typos. In very short ones a single change
     // gives a completely different name, so there only the case may differ.

@@ -9,9 +9,9 @@ use super::{Body, Later, Want, Why};
 use crate::built_in::{BuiltIn, MethodInfo, Needs, methods_of};
 use crate::declarations::TO_STRING;
 use crate::infer::Origin;
-use crate::similar::similar;
 use crate::tree::{Expr, ExprKind, Place, Step, StepKind};
 use crate::{FunctionId, Type, errors};
+use nawia_diagnostics::similar;
 
 /// What other languages call our methods, if the names are not similar.
 fn foreign_method(name: &str) -> Option<&'static [&'static str]> {

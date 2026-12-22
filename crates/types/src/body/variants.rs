@@ -7,9 +7,9 @@ use super::calls::Callee;
 use super::{Body, Want, Why};
 use crate::declarations::{Declared, Owner, VariantRef};
 use crate::infer::Origin;
-use crate::similar::similar;
 use crate::tree::{Expr, ExprKind};
 use crate::{Type, errors};
+use nawia_diagnostics::similar;
 
 /// What other languages call our variants.
 fn foreign_variant(name: &str) -> Option<&'static str> {

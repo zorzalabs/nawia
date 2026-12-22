@@ -10,7 +10,6 @@ mod exhaustive;
 mod infer;
 mod reports;
 mod session;
-mod similar;
 pub mod tree;
 mod types;
 

@@ -3,10 +3,12 @@
 
 mod diagnostic;
 mod render;
+mod similar;
 mod source;
 mod span;
 
 pub use diagnostic::{Diagnostic, Edit, Help, Label, Severity};
 pub use render::{Color, render};
+pub use similar::similar;
 pub use source::{Position, SourceFile};
 pub use span::Span;

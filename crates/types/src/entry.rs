@@ -4,8 +4,8 @@ use nawia_diagnostics::Span;
 
 use crate::declarations::Globals;
 use crate::reports::Reports;
-use crate::similar::similar;
 use crate::{FunctionId, Type, errors};
+use nawia_diagnostics::similar;
 
 /// Checks that the program can start with `main`, if there is one.
 pub(crate) fn check_main(globals: &Globals, reports: &mut Reports) -> Option<FunctionId> {

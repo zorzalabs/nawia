@@ -6,9 +6,9 @@ use nawia_syntax::ast::{self, Name};
 use super::{Body, Want, Why};
 use crate::built_in::methods_of;
 use crate::declarations::Declared;
-use crate::similar::similar;
 use crate::tree::{Expr, ExprKind, StepKind};
 use crate::{StructId, Type, errors};
+use nawia_diagnostics::similar;
 
 impl Body<'_> {
     /// `Point { x: 1.0, y: 2.0 }`
