@@ -1,0 +1,10 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "show(&file, &error)"
+---
+error[E0000]: not text
+
+  a.nwa:1:125
+
+  1 | ... のテキスト、日本語のテキスト、日本語のテキスト、日本語のテキスト、" + 1
+    |                                                                           ^ a number

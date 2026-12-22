@@ -35,6 +35,16 @@ const MAX_OTHER_LABELS: usize = 3;
 /// How a tab looks. Terminals disagree about tabs, so we never print one.
 const TAB: &str = "    ";
 
+/// A line of code wider than this is not printed in full. One huge line, as
+/// in a file that a program wrote, would push the message off the screen.
+const MAX_CODE_WIDTH: usize = 100;
+
+/// How many columns are shown of a line that is too wide.
+const CUT_WIDTH: usize = 72;
+
+/// Stands for the part of a line that is left out.
+const CUT: &str = "...";
+
 /// Renders one diagnostic. The text ends with a newline.
 pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> String {
     let mut out = Output {
@@ -197,6 +207,7 @@ fn visible_span(file: &SourceFile, span: Span) -> Span {
 
 /// The part of a mark that falls on one line. Columns start at 0 and count
 /// terminal cells, not characters.
+#[derive(Clone)]
 struct Segment {
     start: usize,
     end: usize,
@@ -293,12 +304,15 @@ impl<'a> Snippet<'a> {
         for (&line, segments) in &self.lines {
             match previous {
                 // A gap of one line is not worth hiding.
-                Some(p) if line == p + 2 => self.print_code(out, p + 1, gutter),
+                Some(p) if line == p + 2 => {
+                    self.print_code(out, p + 1, gutter, &[]);
+                }
                 Some(p) if line > p + 2 => print_gap(out),
                 _ => {}
             }
-            self.print_code(out, line, gutter);
-            print_marks(out, segments, gutter);
+            let window = self.print_code(out, line, gutter, segments);
+            let segments: Vec<Segment> = segments.iter().map(|s| window.fit(s)).collect();
+            print_marks(out, &segments, gutter);
             previous = Some(line);
         }
         if self.more_below {
@@ -306,13 +320,136 @@ impl<'a> Snippet<'a> {
         }
     }
 
-    fn print_code(&self, out: &mut Output, line: usize, gutter: usize) {
+    /// Prints one line of code, or the part of it around the marks if it is
+    /// too wide. The answer says which part that was.
+    fn print_code(
+        &self,
+        out: &mut Output,
+        line: usize,
+        gutter: usize,
+        segments: &[Segment],
+    ) -> Window {
         let number = line + self.first_number;
         out.styled(Style::Quiet, &format!("  {number:>gutter$} |"));
         let code = visible(self.file.slice(self.file.line_span(line)));
-        out.plain(&format!(" {code}"));
+        let window = Window::around(&code, segments);
+        out.plain(" ");
+        if window.from > 0 {
+            out.styled(Style::Quiet, CUT);
+        }
+        match window.is_whole() {
+            true => out.plain(&code),
+            false => out.plain(&cells(&code, window.from, window.to)),
+        }
+        if window.to < window.width {
+            out.styled(Style::Quiet, CUT);
+        }
         out.end_line();
+        window
     }
+}
+
+/// The part of a line that is printed: the columns from `from` up to `to`, of
+/// `width` in all.
+struct Window {
+    from: usize,
+    to: usize,
+    width: usize,
+}
+
+impl Window {
+    /// Picks the part of a line to print. A line that is not too wide is
+    /// printed in full. Of a wider one, the part around its marks is.
+    fn around(code: &str, segments: &[Segment]) -> Window {
+        let width = code.width();
+        let whole = Window {
+            from: 0,
+            to: width,
+            width,
+        };
+        if width <= MAX_CODE_WIDTH {
+            return whole;
+        }
+        let first = segments.iter().map(|s| s.start).min().unwrap_or(0);
+        let last = segments.iter().map(|s| s.end).max().unwrap_or(0);
+        // If the marks are too far apart to show them all, the main one
+        // counts. It is the last in the list.
+        let (first, last) = match segments.last() {
+            Some(main) if last - first > CUT_WIDTH => (main.start, main.end),
+            _ => (first, last),
+        };
+        let space = CUT_WIDTH.saturating_sub(last - first);
+        let mut from = match space {
+            // The start of a line says the most about it.
+            _ if last <= CUT_WIDTH => 0,
+            // A mark that is too wide itself is shown from its start, with a
+            // few columns before it.
+            0 if first < CUT_WIDTH / 2 => 0,
+            0 => first - 8,
+            space => first.saturating_sub(space / 2),
+        };
+        let to = (from + CUT_WIDTH).min(width);
+        from = from.min(to.saturating_sub(CUT_WIDTH));
+        // Leaving out less than the `...` takes up would help nobody.
+        let from = if from <= CUT.len() { 0 } else { from };
+        let to = if width - to <= CUT.len() { width } else { to };
+        Window { from, to, width }
+    }
+
+    fn is_whole(&self) -> bool {
+        self.from == 0 && self.to == self.width
+    }
+
+    /// Moves a mark to where its code is printed. A mark on code that is left
+    /// out goes below the `...` that stands for it.
+    fn fit(&self, segment: &Segment) -> Segment {
+        let shift = if self.from > 0 { CUT.len() } else { 0 };
+        let is_cut_after = self.to < self.width;
+        // The column behind the code that is shown.
+        let behind = shift + (self.to - self.from);
+        let start = match segment.start {
+            start if start < self.from => 0,
+            start if is_cut_after && start > self.to => behind,
+            start => start - self.from + shift,
+        };
+        let end = match segment.end {
+            end if end <= self.from => shift,
+            end if is_cut_after && end > self.to => behind + CUT.len(),
+            end => end - self.from + shift,
+        };
+        Segment {
+            start,
+            end: end.max(start + 1),
+            ..segment.clone()
+        }
+    }
+}
+
+/// The columns of `text` from `from` up to `to`. A wide character that lies
+/// across one of the two ends becomes spaces, so that the marks below still
+/// line up.
+fn cells(text: &str, from: usize, to: usize) -> String {
+    let ends: Vec<usize> = (text.char_indices().map(|(at, _)| at))
+        .chain([text.len()])
+        .collect();
+    // Widths are measured on whole pieces of text and not letter by letter,
+    // because some characters change the width of the one before them.
+    let column = |at: usize| text[..at].width();
+    let at = |index: usize| ends[index.min(ends.len() - 1)];
+    let start = at(ends.partition_point(|&at| column(at) < from));
+    let end = at(ends
+        .partition_point(|&at| column(at) <= to)
+        .saturating_sub(1))
+    .max(start);
+    let before = column(start).saturating_sub(from);
+    let after = to.saturating_sub(column(end).max(from));
+    let room = to.saturating_sub(from);
+    format!(
+        "{}{}{}",
+        " ".repeat(before.min(room)),
+        &text[start..end],
+        " ".repeat(after.min(room))
+    )
 }
 
 fn print_gap(out: &mut Output) {

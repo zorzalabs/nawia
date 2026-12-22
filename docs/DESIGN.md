@@ -67,6 +67,7 @@ How the layout works:
 - If many spots are marked, the main one and the first three others are shown. The data always holds all of them. Two spots on one line with the same text show it once.
 - A span over several lines is underlined on each of them. Long ones show only the first and the last line.
 - A fix shows the lines as they look after it. If it changes many lines, only the first three are shown.
+- A line wider than 100 columns is not shown in full, only 72 columns of it around the marks, with `...` where something is left out. A mark on a part that is left out goes below the `...`.
 - Columns count what the reader sees, so wide characters, emoji and tabs line up. Control characters and invisible ones are shown as symbols, so a file can't mess up the terminal or hide what it says.
 
 Rules for the messages:

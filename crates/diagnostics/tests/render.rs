@@ -260,6 +260,93 @@ proptest! {
     }
 }
 
+/// A line with `count` numbers in an array, as a program might write it.
+fn wide_line(count: usize) -> String {
+    let numbers: Vec<String> = (1..=count).map(|n| n.to_string()).collect();
+    format!("let numbers = [{}]\n", numbers.join(", "))
+}
+
+#[test]
+fn a_wide_line_is_cut_around_the_mark() {
+    let file = SourceFile::new("a.nwa", wide_line(80).replace(" 40,", " 4O,"));
+    let wrong = find(&file, "4O");
+    let error = Diagnostic::error("E0000", "not a number", wrong, "this has a letter in it")
+        .with_fix("write a zero", vec![Edit::new(wrong, "40")]);
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn a_wide_line_with_the_mark_at_its_start_or_end() {
+    let file = SourceFile::new("a.nwa", wide_line(80));
+    let start = Diagnostic::error("E0000", "at the start", find(&file, "numbers"), "here");
+    let last = Diagnostic::error("E0000", "at the end", find(&file, "80"), "here");
+    let behind = Span::at(file.text().len() - 1);
+    let behind = Diagnostic::error("E0000", "behind the end", behind, "here");
+    let shown = [start, last, behind].map(|error| show(&file, &error));
+    assert_snapshot!(shown.join("\n----------\n\n"));
+}
+
+#[test]
+fn a_wide_line_with_marks_far_apart() {
+    let file = SourceFile::new("a.nwa", wide_line(80));
+    let error = Diagnostic::error("E0000", "two places", find(&file, "60"), "the main one")
+        .with_label(find(&file, "numbers"), "far to the left")
+        .with_label(find(&file, "58"), "close by")
+        .with_label(find(&file, "79"), "far to the right");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn a_mark_wider_than_the_screen() {
+    let file = SourceFile::new("a.nwa", wide_line(80));
+    let start = file.text().find('[').unwrap();
+    let array = Span::new(start, file.text().len() - 1);
+    let error = Diagnostic::error("E0000", "a long array", array, "all of this");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn a_wide_line_with_wide_characters() {
+    let text = format!("let text = \"{}\" + 1\n", "日本語のテキスト、".repeat(12));
+    let file = SourceFile::new("a.nwa", text);
+    let error = Diagnostic::error("E0000", "not text", find(&file, "1"), "a number");
+    assert_snapshot!(show(&file, &error));
+}
+
+#[test]
+fn lines_around_a_wide_one_stay_whole() {
+    let text = format!("let first = 1\n{}let last = frist\n", wide_line(80));
+    let file = SourceFile::new("a.nwa", text);
+    let error = Diagnostic::error("E0000", "a typo", find(&file, "frist"), "not a known name")
+        .with_label(find(&file, "first"), "this one is close");
+    assert_snapshot!(show(&file, &error));
+}
+
+proptest! {
+    /// However wide a line is and wherever the marks are, the message stays
+    /// narrow, and every mark stays below the code.
+    #[test]
+    fn wide_lines_stay_narrow(
+        text in "([a-z żó👩‍🚀日\t]|\\PC){0,300}",
+        spans in prop::collection::vec((0usize..700, 0usize..700), 3),
+    ) {
+        let file = SourceFile::new("a.nwa", text);
+        let span = |i: usize| {
+            let (a, b) = spans[i];
+            Span::new(a.min(b), a.max(b))
+        };
+        let error = Diagnostic::error("E0000", "title", span(0), "main")
+            .with_label(span(1), "other")
+            .with_fix("fix", vec![Edit::new(span(2), "new")]);
+        let shown = show(&file, &error);
+        for line in shown.lines().filter(|line| line.contains(" | ")) {
+            let width = unicode_width::UnicodeWidthStr::width(line);
+            prop_assert!(width <= 130, "{width} columns: {line}");
+        }
+        render(&file, &error, Color::On);
+    }
+}
+
 /// Both lines of the fix are shown, also if the second one has no indent.
 #[test]
 fn fix_that_splits_a_line() {
