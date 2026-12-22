@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>WebAssembly GC check for Nawia</title>
+  </head>
+  <body class="check">
+    <main class="page">
+      <h1>WebAssembly GC check</h1>
+      <p>
+        Compiled Nawia programs need garbage-collected WebAssembly. This page compiles a Nawia
+        program and runs it in this browser. The program uses enum variants as subtypes, closures
+        called through typed references, strings as byte arrays, and makes far more garbage in
+        cycles than a heap can hold. It takes a few seconds.
+      </p>
+      <p><button id="start" class="primary" type="button" disabled>Run the check</button></p>
+      <table>
+        <thead>
+          <tr><th>Part</th><th>Expected</th><th>Result</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="verdict" role="status" aria-live="polite"></p>
+      <pre id="details"></pre>
+    </main>
+    <script type="module" src="./src/gc-check.ts"></script>
+  </body>
+</html>

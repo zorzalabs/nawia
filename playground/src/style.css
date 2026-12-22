@@ -514,3 +514,57 @@ pre.rendered .line {
     scroll-behavior: auto !important;
   }
 }
+
+/* The page that checks WebAssembly GC. */
+
+body.check {
+  display: block;
+  height: auto;
+}
+
+.page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.page h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.page table {
+  width: 100%;
+  margin: 1.5rem 0 1rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.page th,
+.page td {
+  padding: 0.4rem 0.6rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.page th {
+  font-weight: 600;
+}
+
+.page tr.pass td:last-child,
+#verdict[data-kind="pass"] {
+  color: var(--help);
+  font-weight: 650;
+}
+
+.page tr.fail td:last-child,
+#verdict[data-kind="fail"] {
+  color: var(--error);
+  font-weight: 650;
+}
+
+.page pre {
+  white-space: pre-wrap;
+  color: var(--muted);
+}

@@ -1,0 +1,77 @@
+// A check of WebAssembly GC in this browser, with the shapes that compiled
+// Nawia programs use. `rounds` is replaced by the page.
+
+enum Shape {
+  Circle(Int),
+  Square(Int),
+  Rect(Int, Int),
+}
+
+fn area(shape: Shape) -> Int {
+  match shape {
+    Circle(r) => 3 * r * r,
+    Square(side) => side * side,
+    Rect(w, h) => w * h,
+  }
+}
+
+// Enum variants are subtypes of one base type, and `match` tells them apart.
+fn shapes(rounds: Int) -> Int {
+  var total = 0
+  for i in 0..rounds {
+    let shape = match i % 3 {
+      0 => Circle(i % 7),
+      1 => Square(i % 5),
+      _ => Rect(i % 3, i % 4),
+    }
+    total = (total + area(shape)) % 1000000007
+  }
+  total
+}
+
+// Closures are called through typed references to their code.
+fn closures(rounds: Int) -> Int {
+  let steps = [
+    fn(x: Int) -> Int { x + 1 },
+    fn(x: Int) -> Int { x * 3 % 1000003 },
+    fn(x: Int) -> Int { x - 2 },
+  ]
+  var x = 1
+  for i in 0..rounds {
+    x = steps[i % 3](x)
+  }
+  x
+}
+
+// Strings are arrays of bytes.
+fn strings(rounds: Int) -> Int {
+  var total = 0
+  for i in 0..rounds {
+    let text = "item {i}: " + "ab".repeat(i % 4)
+    total = (total + text.length()) % 1000000007
+  }
+  total
+}
+
+// Each round makes a closure that holds the variable that holds it: a
+// cycle. `last` keeps it until the next round, so that a clever engine
+// can't skip making it. Then nothing can reach it any more.
+fn cycles(rounds: Int) -> Int {
+  var total = 0
+  var last = fn(x: Int) -> Int { x }
+  for i in 0..rounds {
+    var f = fn(x: Int) -> Int { x }
+    f = fn(x: Int) -> Int { if x > 0 { f(x - 1) + 1 } else { i % 10 } }
+    total = (total + last(2)) % 1000000007
+    last = f
+  }
+  (total + last(2)) % 1000000007
+}
+
+fn main() {
+  let rounds = 1000
+  print("shapes {shapes(rounds)}")
+  print("closures {closures(rounds)}")
+  print("strings {strings(rounds)}")
+  print("cycles {cycles(rounds * 50)}")
+}

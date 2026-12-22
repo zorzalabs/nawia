@@ -5,6 +5,12 @@ export default defineConfig({
   base: "./",
   build: {
     target: "es2022",
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        "gc-check": "gc-check.html",
+      },
+    },
   },
   worker: { format: "es" },
   // The examples are in the folder above.
