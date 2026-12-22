@@ -312,9 +312,10 @@ test("saving a file tidies it up", async () => {
     { tabSize: 2, insertSpaces: true },
   );
   assert.ok(edits !== undefined && edits.length > 0, "the formatter has something to change");
-  // Then a save. Right after a file opens, VS Code sometimes saves it
-  // without asking the formatter, on Linux and macOS in CI. A person is
-  // never that fast, so the test saves again, and says how often.
+  // Then a save. VS Code starts the part that tidies on save some time
+  // after its window opens, and late if nobody looks at the window, as in
+  // CI. Until then it saves without asking the formatter. So the test
+  // saves again until that part is there, and says how often.
   const opened = Date.now();
   let saves = 0;
   await until<boolean>("a save that tidies", async () => {
@@ -324,12 +325,7 @@ test("saving a file tidies it up", async () => {
     }
     saves += 1;
     assert.ok(await document.save());
-    if (document.getText() === tidy.replace("3]\n", "3]\n\n")) return true;
-    if (saves === 1) {
-      await vscode.commands.executeCommand("editor.action.formatDocument");
-      console.log(`        (the command Format Document gave ${JSON.stringify(document.getText())})`);
-    }
-    return false;
+    return document.getText() === tidy.replace("3]\n", "3]\n\n");
   });
   console.log(`        (tidy after ${saves} saves, ${Date.now() - opened} ms)`);
   assert.ok(!document.isDirty);

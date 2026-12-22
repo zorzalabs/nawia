@@ -61,9 +61,9 @@ function install(vscodeExecutablePath, vsix) {
 }
 
 // On a CI machine nobody looks at the window, and Chromium then lets it
-// sleep. VS Code starts some of its parts only when the window is idle,
-// among them the one that picks the formatter for a save. A sleeping window
-// never gets there, so these switches keep it awake.
+// sleep. VS Code starts some of its parts only when the window is idle.
+// Without these switches, a save was never tidied on macOS in CI, and
+// only sometimes on Linux, though the formatter itself answered.
 const awake = [
   "--disable-renderer-backgrounding",
   "--disable-backgrounding-occluded-windows",
