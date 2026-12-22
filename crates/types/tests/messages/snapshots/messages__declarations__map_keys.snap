@@ -54,5 +54,5 @@ error[E0308]: Map takes 2 types in `< >`, but this has 1
   1 | struct A { x: Map<String> }
     |               ^^^^^^^^^^^ something is missing here
 
-  help: write the type of the keys and the type of the values: `Map<String,
-  Int>`
+  help: write the type of the keys and the type of the values:
+  `Map<String, Int>`

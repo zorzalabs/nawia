@@ -1737,8 +1737,8 @@ error[E0213]: `to_string` has to take one value and return a String
   It says how a struct or enum looks as text. `print` and `{ }` in strings use
   it too, so it always has the same form.
 
-  help: write it like this, or give the function another name: `fn
-  to_string(value: Money) -> String`
+  help: write it like this, or give the function another name:
+  `fn to_string(value: Money) -> String`
 ```
 
 ```nawia

@@ -57,8 +57,8 @@ error[E0323]: `for (key, value)` works only on the entries of a map
     |        |
     |        these two names stand for a key and its value
 
-  help: an array gives one item in each round, so write one name: `for item
-  in`
+  help: an array gives one item in each round, so write one name:
+  `for item in`
 
 ----------
 

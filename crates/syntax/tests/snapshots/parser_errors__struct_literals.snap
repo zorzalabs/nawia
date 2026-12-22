@@ -34,5 +34,5 @@ error[E0124]: a struct literal names every field
   2 |   let p = Point { x: 1.0, ..q }
     |                           ^^ `..` can't fill in the others
 
-  help: to change some fields, start with a copy: `var b = a`, and then `b.x =
-  1.0`
+  help: to change some fields, start with a copy: `var b = a`, and then
+  `b.x = 1.0`

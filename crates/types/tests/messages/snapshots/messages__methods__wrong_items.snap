@@ -27,8 +27,8 @@ error[E0319]: `sorted` doesn't work on an Array<Bool>
 
   Only numbers and Strings have an order.
 
-  help: say which of two items comes first: `sorted_by(fn(a, b) { a.name <
-  b.name })`
+  help: say which of two items comes first:
+  `sorted_by(fn(a, b) { a.name < b.name })`
 
 ----------
 

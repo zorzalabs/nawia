@@ -216,9 +216,9 @@ error[E0111]: Nawia has no `try` and `catch`
   Nothing is thrown in Nawia, so there is nothing to catch. A function that
   can fail returns a `Result`, which is `Ok(value)` or `Err(error)`.
 
-  help: use `match` to handle both cases, as in `match parse(text) { Ok(n) =>
-  ..., Err(e) => ... }`. Or write `?` after a call to hand its error to the
-  caller
+  help: use `match` to handle both cases, as in
+  `match parse(text) { Ok(n) => ..., Err(e) => ... }`. Or write `?` after a
+  call to hand its error to the caller
 
 ----------
 
@@ -229,8 +229,8 @@ error[E0111]: Nawia doesn't use `new`
   2 |   let p = new Point(1, 2)
     |           ^^^ not needed
 
-  A struct is built from its name and its fields, as in `Point { x: 1, y: 2
-  }`. A variant is written like a call: `Circle(1.0)`.
+  A struct is built from its name and its fields, as in
+  `Point { x: 1, y: 2 }`. A variant is written like a call: `Circle(1.0)`.
 
   help: if `Point` is a struct, write `Point { ... }` with a `name: value` for
   each field. If it is a variant, only leave out the `new`
@@ -244,8 +244,8 @@ error[E0111]: Nawia doesn't use `new`
   2 |   let q = new Point { x: 1, y: 2 }
     |           ^^^ not needed
 
-  A struct is built from its name and its fields, as in `Point { x: 1, y: 2
-  }`. A variant is written like a call: `Circle(1.0)`.
+  A struct is built from its name and its fields, as in
+  `Point { x: 1, y: 2 }`. A variant is written like a call: `Circle(1.0)`.
 
   help: leave it out
 

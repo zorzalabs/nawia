@@ -37,8 +37,8 @@ error[E0302]: which `to_string` is this?
   8 | fn f() { let g = to_string }
     |                  ^^^^^^^^^ several types have their own
 
-  help: write a closure with the type: `fn(value: YourType) {
-  value.to_string() }`
+  help: write a closure with the type:
+  `fn(value: YourType) { value.to_string() }`
 
 ----------
 

@@ -562,7 +562,7 @@ fn visible(text: &str) -> String {
 /// Breaks text between words, so that lines have at most `width` columns.
 fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
-    for word in text.split(' ') {
+    for word in words(text) {
         let line = lines.last_mut().expect("there is always a line");
         if line.is_empty() {
             line.push_str(word);
@@ -574,6 +574,42 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
         }
     }
     lines
+}
+
+/// Code in backticks that is at most this wide stays on one line.
+const MAX_CODE_WORD: usize = 60;
+
+/// The pieces of a text that a line can break between. These are its words,
+/// but a short piece of code between backticks counts as one word, because
+/// `Point { x: 1 }` is hard to read when it is spread over two lines.
+fn words(text: &str) -> Vec<&str> {
+    let is_odd = |word: &str| word.matches('`').count() % 2 == 1;
+    let mut words = Vec::new();
+    let mut rest = text;
+    loop {
+        let first = rest.find(' ').unwrap_or(rest.len());
+        let mut end = first;
+        // The word opens a piece of code: look for the word that closes it.
+        if is_odd(&rest[..first]) {
+            let mut at = first;
+            while at < rest.len() && at <= MAX_CODE_WORD * 4 {
+                let next = rest[at + 1..].find(' ').map_or(rest.len(), |n| at + 1 + n);
+                let closes = is_odd(&rest[at + 1..next]);
+                at = next;
+                if closes {
+                    if rest[..at].width() <= MAX_CODE_WORD {
+                        end = at;
+                    }
+                    break;
+                }
+            }
+        }
+        words.push(&rest[..end]);
+        match rest[end..].strip_prefix(' ') {
+            Some(after) => rest = after,
+            None => return words,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -33,8 +33,8 @@ error[E0308]: Result takes 2 types in `< >`, but this has 1
   1 | struct A { x: Array, y: Int<Int>, z: Result<Int> }
     |                                      ^^^^^^^^^^^ something is missing here
 
-  help: write the type of the value and the type of the error: `Result<Int,
-  String>`
+  help: write the type of the value and the type of the error:
+  `Result<Int, String>`
 
 ----------
 

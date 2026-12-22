@@ -81,5 +81,5 @@ error[E0302]: what does this map hold?
 
   Nothing in the code around it decides that.
 
-  help: write the type, for example like this: `let ages: Map<String, Int> =
-  [:]`
+  help: write the type, for example like this:
+  `let ages: Map<String, Int> = [:]`

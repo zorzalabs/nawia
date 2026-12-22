@@ -11,8 +11,8 @@ error[E0302]: what could be in this Option?
 
   Nothing in the code around it decides that.
 
-  help: write the type, for example like this: `let winner: Option<String> =
-  None`
+  help: write the type, for example like this:
+  `let winner: Option<String> = None`
 
 ----------
 
@@ -25,8 +25,8 @@ error[E0302]: what is the error type of this Result?
 
   Nothing in the code around it decides that.
 
-  help: write the type, for example like this: `let answer: Result<Int,
-  String> = Ok(1)`
+  help: write the type, for example like this:
+  `let answer: Result<Int, String> = Ok(1)`
 
 ----------
 
@@ -39,5 +39,5 @@ error[E0302]: what is the value type of this Result?
 
   Nothing in the code around it decides that.
 
-  help: write the type, for example like this: `let answer: Result<Int,
-  String> = Err("no")`
+  help: write the type, for example like this:
+  `let answer: Result<Int, String> = Err("no")`
