@@ -88,13 +88,34 @@ fn command() -> ExitCode {
         ["fmt", ..] => return fmt::fmt(&args[1..]),
         // For working on the compiler, so the help doesn't mention it.
         ["debug", ..] => return debug::run(&args[1..]),
-        [other, ..] => {
-            return fail(&format!(
-                "nawia doesn't know `{other}`\n\nhelp: run `nawia --help` to see what it can do"
-            ));
-        }
+        [other, ..] => return unknown_command(other),
     }
     ExitCode::SUCCESS
+}
+
+/// The commands, for a guess at what a misspelled one should be.
+const COMMANDS: [&str; 5] = ["run", "build", "repl", "check", "fmt"];
+
+/// Something that is neither a command nor an option.
+fn unknown_command(word: &str) -> ExitCode {
+    // `nawia hello.nwa` is what many other tools would understand.
+    let is_file = word.ends_with(".nwa") || std::path::Path::new(word).is_file();
+    // What other tools call their commands.
+    let other_name = match word {
+        "format" => Some("fmt"),
+        "compile" => Some("build"),
+        "lint" => Some("check"),
+        _ => None,
+    };
+    let guess = other_name.or_else(|| nawia_diagnostics::similar(word, COMMANDS));
+    let help = match guess {
+        _ if is_file => format!("to run this file, write `nawia run {word}`"),
+        Some(command) => format!("did you mean `nawia {command}`?"),
+        None => "run `nawia --help` to see what it can do".to_string(),
+    };
+    fail(&format!(
+        "nawia doesn't know the command `{word}`\n\nhelp: {help}"
+    ))
 }
 
 /// `nawia check FILE`

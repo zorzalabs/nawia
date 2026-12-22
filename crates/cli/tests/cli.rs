@@ -30,8 +30,40 @@ fn unknown_command_fails_and_points_to_help() {
     let out = nawia(&["dance"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty());
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("`dance`") && err.contains("nawia --help"));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "error: nawia doesn't know the command `dance`\n\n\
+         help: run `nawia --help` to see what it can do\n"
+    );
+}
+
+#[test]
+fn a_misspelled_command_gets_a_guess() {
+    for (word, guess) in [
+        ("rnu", "run"),
+        ("biuld", "build"),
+        ("chek", "check"),
+        ("format", "fmt"),
+        ("Run", "run"),
+    ] {
+        let out = nawia(&[word, "a.nwa"]);
+        assert_eq!(out.status.code(), Some(2));
+        let expected = format!(
+            "error: nawia doesn't know the command `{word}`\n\nhelp: did you mean `nawia {guess}`?\n"
+        );
+        assert_eq!(String::from_utf8_lossy(&out.stderr), expected);
+    }
+}
+
+#[test]
+fn a_file_without_a_command_gets_a_hint() {
+    let out = nawia(&["hello.nwa"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "error: nawia doesn't know the command `hello.nwa`\n\n\
+         help: to run this file, write `nawia run hello.nwa`\n"
+    );
 }
 
 /// Writes a file to a folder of its own, so that tests don't get in each
