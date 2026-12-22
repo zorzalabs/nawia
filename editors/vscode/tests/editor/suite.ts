@@ -312,18 +312,19 @@ test("saving a file tidies it up", async () => {
     { tabSize: 2, insertSpaces: true },
   );
   assert.ok(edits !== undefined && edits.length > 0, "the formatter has something to change");
-  // Then a save. VS Code starts the part that tidies on save some time
-  // after its window opens, and late if nobody looks at the window, as in
-  // CI. Until then it saves without asking the formatter. So the test
-  // saves again until that part is there, and says how often.
+  // Then a save. In CI on Linux and macOS, a save in the first moments
+  // after a file opens is sometimes not tidied, though the formatter
+  // answers. A person is never that fast, so the test saves again. Each
+  // try has other text than the one before, or there is nothing to save.
   const opened = Date.now();
   let saves = 0;
   await until<boolean>("a save that tidies", async () => {
     if (saves > 0) {
       await new Promise((resolve) => setTimeout(resolve, 200));
-      await replaceAll(document, messy);
+      await replaceAll(document, messy + "\n".repeat(saves));
     }
     saves += 1;
+    assert.ok(document.isDirty, "there is something to save");
     assert.ok(await document.save());
     return document.getText() === tidy.replace("3]\n", "3]\n\n");
   });
