@@ -8,7 +8,7 @@ mod source;
 mod span;
 
 pub use diagnostic::{Diagnostic, Edit, Help, Label, Severity};
-pub use render::{Color, render};
+pub use render::{Color, render, render_narrow};
 pub use similar::similar;
 pub use source::{Position, SourceFile};
 pub use span::Span;

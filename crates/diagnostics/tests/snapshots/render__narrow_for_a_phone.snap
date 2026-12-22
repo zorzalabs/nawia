@@ -1,0 +1,22 @@
+---
+source: crates/diagnostics/tests/render.rs
+expression: "nawia_diagnostics::render_narrow(&file, &error, Color::Off, 40)"
+---
+error[E0304]: Array<Int> has no method called `lenght`
+
+  scores.nwa:3:18
+
+  2 |   let scores = [12, 7, 30]
+  3 |   let n = scores.lenght()
+    |                  ^^^^^^ not a method of Array<Int>
+
+  Methods belong to a type. This one has
+  no method with this name.
+
+  help: did you mean `length`?
+
+  3 |   let n = scores.length()
+    |                  ~~~~~~
+
+  help: if you meant the number of items,
+  write `length`, which every array has

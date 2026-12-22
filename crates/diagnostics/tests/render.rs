@@ -260,6 +260,21 @@ proptest! {
     }
 }
 
+/// On a phone, the words wrap sooner, and the code stays as it is.
+#[test]
+fn narrow_for_a_phone() {
+    let (file, error) = typo();
+    let error = error
+        .with_explanation("Methods belong to a type. This one has no method with this name.")
+        .with_help("if you meant the number of items, write `length`, which every array has");
+    assert_snapshot!(nawia_diagnostics::render_narrow(
+        &file,
+        &error,
+        Color::Off,
+        40
+    ));
+}
+
 /// A line with `count` numbers in an array, as a program might write it.
 fn wide_line(count: usize) -> String {
     let numbers: Vec<String> = (1..=count).map(|n| n.to_string()).collect();

@@ -55,6 +55,11 @@ fn a_message_has_its_places_help_and_text() {
         "{json}"
     );
     assert!(json.contains("print(\\\"żółw👩‍🚀\\\" + 1)"), "{json}");
+    // The same, for a phone.
+    assert!(
+        json.contains("\"narrow\":\"\\u001b[1;31merror[E0303]"),
+        "{json}"
+    );
 }
 
 #[test]

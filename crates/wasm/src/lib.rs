@@ -13,7 +13,7 @@ mod offsets;
 use std::ops::ControlFlow;
 
 use nawia_codegen::{Options, compile_with};
-use nawia_diagnostics::{Color, Diagnostic, Severity, SourceFile, render};
+use nawia_diagnostics::{Color, Diagnostic, Severity, SourceFile, render, render_narrow};
 use nawia_interp::{Ending, Host, panics};
 use nawia_types::Checked;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -27,6 +27,10 @@ pub const FILE_NAME: &str = "main.nwa";
 /// The terminal shows the first few other places of a message. An editor can
 /// show more, but thousands would make the page slow.
 const MAX_OTHERS: usize = 100;
+
+/// How wide the text of a message is on a phone: about what fits next to
+/// the indent in 360 pixels.
+const NARROW: usize = 40;
 
 fn check(source: &str) -> Checked {
     let parsed = nawia_syntax::parse(source);
@@ -221,6 +225,10 @@ fn message(file: &SourceFile, offsets: &Offsets, diagnostic: &Diagnostic) -> Str
     out.raw("help", &format!("[{}]", help.join(",")));
     // With colours, so that the page can show them as the terminal does.
     out.text("text", &render(file, diagnostic, Color::On));
+    out.text(
+        "narrow",
+        &render_narrow(file, diagnostic, Color::On, NARROW),
+    );
     out.finish()
 }
 

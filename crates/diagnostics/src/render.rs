@@ -47,6 +47,18 @@ const CUT: &str = "...";
 
 /// Renders one diagnostic. The text ends with a newline.
 pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> String {
+    render_narrow(file, diagnostic, color, TEXT_WIDTH)
+}
+
+/// The same, with the explanation and the `help:` lines wrapped to `width`
+/// columns, for a screen narrower than a terminal, such as a phone. Lines of
+/// code stay as they are, so that the marks below them still fit.
+pub fn render_narrow(
+    file: &SourceFile,
+    diagnostic: &Diagnostic,
+    color: Color,
+    width: usize,
+) -> String {
     let mut out = Output {
         text: String::new(),
         color,
@@ -98,7 +110,7 @@ pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> Strin
             let paragraph = visible(paragraph);
             let lines = match diagnostic.as_written {
                 true => vec![paragraph],
-                false => wrap(&paragraph, TEXT_WIDTH),
+                false => wrap(&paragraph, width),
             };
             for line in lines {
                 out.plain(&format!("  {line}"));
@@ -110,7 +122,7 @@ pub fn render(file: &SourceFile, diagnostic: &Diagnostic, color: Color) -> Strin
     for help in &diagnostic.help {
         out.end_line();
         let text = format!("help: {}", visible(&help.message));
-        for (i, line) in wrap(&text, TEXT_WIDTH).iter().enumerate() {
+        for (i, line) in wrap(&text, width).iter().enumerate() {
             out.plain("  ");
             match line.strip_prefix("help:") {
                 Some(rest) if i == 0 => {
