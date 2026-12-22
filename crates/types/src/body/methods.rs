@@ -32,6 +32,8 @@ fn foreign_method(name: &str) -> Option<&'static [&'static str]> {
         "strip" => &["trim"],
         "str" => &["to_string"],
         "flat_map" | "flatMap" => &["and_then"],
+        "to_int" | "to_i" | "parseInt" | "atoi" | "int" => &["parse_int"],
+        "to_float" | "to_f" | "parseFloat" | "atof" | "float" => &["parse_float"],
         _ => return None,
     })
 }
@@ -592,6 +594,18 @@ impl Body<'_> {
                     ));
             }
         } else if let Some(better) = foreign.or_else(|| similar(&name.text, names)) {
+            // Reading a number can fail, and that shows in the type. Without
+            // a word about it, the next message would be a surprise.
+            if ty == Type::String && better.starts_with("parse_") && foreign.is_some() {
+                let number = match better {
+                    "parse_int" => "Int",
+                    _ => "Float",
+                };
+                error = error.with_explanation(format!(
+                    "Not every text spells a number, so `{better}` gives an \
+                     Option<{number}>: `None` if the text isn't one."
+                ));
+            }
             error = errors::did_you_mean(error, name.span, better);
         } else if let Some(inner) = inner
             && methods_of(inner).any(|info| info.name == name.text)

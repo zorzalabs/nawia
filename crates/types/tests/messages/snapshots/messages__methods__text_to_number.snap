@@ -1,0 +1,46 @@
+---
+source: crates/types/tests/messages/methods.rs
+expression: "crate ::\nshow(&\n[body!(\"  let n = \\\"12\\\".to_int()\"), body!(\"  let x = \\\"1.5\\\".to_float()\"),\nbody!(\"  let n = 12.to_int()\"),])"
+---
+error[E0304]: String has no method called `to_int`
+
+  test.nwa:2:16
+
+  2 |   let n = "12".to_int()
+    |                ^^^^^^ not a method of String
+
+  Not every text spells a number, so `parse_int` gives an Option<Int>: `None`
+  if the text isn't one.
+
+  help: did you mean `parse_int`?
+
+  2 |   let n = "12".parse_int()
+    |                ~~~~~~~~~
+
+----------
+
+error[E0304]: String has no method called `to_float`
+
+  test.nwa:2:17
+
+  2 |   let x = "1.5".to_float()
+    |                 ^^^^^^^^ not a method of String
+
+  Not every text spells a number, so `parse_float` gives an Option<Float>:
+  `None` if the text isn't one.
+
+  help: did you mean `parse_float`?
+
+  2 |   let x = "1.5".parse_float()
+    |                 ~~~~~~~~~~~
+
+----------
+
+error[E0304]: Int has no method called `to_int`
+
+  test.nwa:2:14
+
+  2 |   let n = 12.to_int()
+    |              ^^^^^^ not a method of Int
+
+  help: its methods are `to_string`, `abs`, `pow` and `to_float`

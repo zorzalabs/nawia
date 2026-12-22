@@ -13,6 +13,11 @@ snapshots! {
         "fn f(double: fn(Int) -> Int) -> Int { 2.double() }\n",
         "fn f(b: Bool) -> Int { b.abs() }\n",
     ];
+    text_to_number: [
+        body!("  let n = \"12\".to_int()"),
+        body!("  let x = \"1.5\".to_float()"),
+        body!("  let n = 12.to_int()"),
+    ];
     without_parentheses: [
         "fn f(xs: Array<Int>) -> Int { xs.length }\n",
     ];
