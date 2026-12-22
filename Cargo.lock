@@ -590,6 +590,7 @@ dependencies = [
  "nawia-codegen",
  "nawia-diagnostics",
  "nawia-interp",
+ "nawia-lsp",
  "nawia-syntax",
  "nawia-types",
  "wasmtime",

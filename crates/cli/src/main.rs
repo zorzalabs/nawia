@@ -3,6 +3,7 @@
 mod build;
 mod debug;
 mod fmt;
+mod lsp;
 mod output;
 mod repl;
 mod run;
@@ -23,6 +24,7 @@ Usage: nawia run [--wasm] FILE
        nawia repl
        nawia check FILE
        nawia fmt [--check] FILE...
+       nawia lsp
        nawia [OPTION]
 
 Commands:
@@ -32,6 +34,8 @@ Commands:
   check FILE     Look for mistakes in a program, without running it
   fmt FILE...    Tidy up the layout of programs. With --check, change
                  nothing and only say which files are not tidy
+  lsp            Serve an editor: messages while you type, types on hover,
+                 completions. Editors start this on their own
 
 Options:
   -h, --help     Show this help
@@ -86,6 +90,7 @@ fn command() -> ExitCode {
         ["check", _] => return check(&args[1]),
         ["check", ..] => return fail("`check` needs one file\n\nhelp: nawia check FILE"),
         ["fmt", ..] => return fmt::fmt(&args[1..]),
+        ["lsp", ..] => return lsp::run(&args[1..]),
         // For working on the compiler, so the help doesn't mention it.
         ["debug", ..] => return debug::run(&args[1..]),
         [other, ..] => return unknown_command(other),
@@ -94,7 +99,7 @@ fn command() -> ExitCode {
 }
 
 /// The commands, for a guess at what a misspelled one should be.
-const COMMANDS: [&str; 5] = ["run", "build", "repl", "check", "fmt"];
+const COMMANDS: [&str; 6] = ["run", "build", "repl", "check", "fmt", "lsp"];
 
 /// Something that is neither a command nor an option.
 fn unknown_command(word: &str) -> ExitCode {
@@ -105,6 +110,7 @@ fn unknown_command(word: &str) -> ExitCode {
         "format" => Some("fmt"),
         "compile" => Some("build"),
         "lint" => Some("check"),
+        "server" | "language-server" | "langserver" => Some("lsp"),
         _ => None,
     };
     let guess = other_name.or_else(|| nawia_diagnostics::similar(word, COMMANDS));

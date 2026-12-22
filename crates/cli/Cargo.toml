@@ -13,6 +13,7 @@ workspace = true
 nawia-codegen = { version = "0.1.0", path = "../codegen" }
 nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
 nawia-interp = { version = "0.1.0", path = "../interp" }
+nawia-lsp = { version = "0.1.0", path = "../lsp" }
 nawia-syntax = { version = "0.1.0", path = "../syntax" }
 nawia-types = { version = "0.1.0", path = "../types" }
 # Runs compiled programs for `nawia run --wasm`. With the engine inside, a
