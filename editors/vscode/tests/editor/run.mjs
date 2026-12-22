@@ -4,12 +4,14 @@
 //
 //   VSCODE_VERSION  which one to download. The newest by default.
 //   NAWIA           the `nawia` to test with. `target/debug/nawia` by default.
+//   VSCODE_LOG      how much VS Code writes to its logs, such as `trace`. If
+//                   the tests fail, the logs are kept in `out/logs`.
 //   VSIX            a packaged extension. It is installed the way a person
 //                   installs it, and the tests run against that, and not
 //                   against the files in this folder.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +36,11 @@ const folder = realpathSync(mkdtempSync(join(tmpdir(), "nawia-")));
 const workspace = join(folder, "work");
 const profile = join(folder, "profile");
 mkdirSync(join(workspace, ".vscode"), { recursive: true });
-writeFileSync(join(workspace, ".vscode", "settings.json"), JSON.stringify({ "nawia.path": nawia }));
+const settings = { "nawia.path": nawia };
+const logging = process.env.VSCODE_LOG ? ["--log", process.env.VSCODE_LOG] : [];
+// With logs, what the editor and the server say to each other is in them.
+if (logging.length > 0) settings["nawia.trace.server"] = "verbose";
+writeFileSync(join(workspace, ".vscode", "settings.json"), JSON.stringify(settings));
 
 /// Installs the package into a folder of its own. The tests still need an
 /// extension "in development" to belong to, so they get an empty one.
@@ -64,11 +70,15 @@ try {
     vscodeExecutablePath,
     extensionDevelopmentPath: which.extensionDevelopmentPath,
     extensionTestsPath: join(extension, "out", "suite.js"),
-    launchArgs: [workspace, ...which.launchArgs, "--user-data-dir", profile],
+    launchArgs: [workspace, ...which.launchArgs, ...logging, "--user-data-dir", profile],
   });
 } catch (error) {
   console.error(String(error));
   code = 1;
+  // What VS Code itself has to say about it.
+  const logs = join(extension, "out", "logs");
+  rmSync(logs, { recursive: true, force: true });
+  if (existsSync(join(profile, "logs"))) cpSync(join(profile, "logs"), logs, { recursive: true });
 }
 try {
   rmSync(folder, { recursive: true, force: true, maxRetries: 5 });

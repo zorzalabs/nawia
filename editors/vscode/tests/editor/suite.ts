@@ -324,7 +324,12 @@ test("saving a file tidies it up", async () => {
     }
     saves += 1;
     assert.ok(await document.save());
-    return document.getText() === tidy.replace("3]\n", "3]\n\n");
+    if (document.getText() === tidy.replace("3]\n", "3]\n\n")) return true;
+    if (saves === 1) {
+      await vscode.commands.executeCommand("editor.action.formatDocument");
+      console.log(`        (the command Format Document gave ${JSON.stringify(document.getText())})`);
+    }
+    return false;
   });
   console.log(`        (tidy after ${saves} saves, ${Date.now() - opened} ms)`);
   assert.ok(!document.isDirty);

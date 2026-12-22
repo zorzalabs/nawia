@@ -77,6 +77,14 @@ jobs:
       # The tests download a VS Code of their own and install the package
       # into it, the way a person does. Linux needs a screen to show it on.
       - run: VSIX=$(ls *.vsix) ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:vsix
+        env:
+          VSCODE_LOG: trace
+      # If they fail, what VS Code wrote down says more than the tests can.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: vscode-logs-${{ matrix.os }}
+          path: editors/vscode/out/logs
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
