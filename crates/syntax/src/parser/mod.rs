@@ -171,6 +171,10 @@ struct Parser<'s> {
     in_guard: bool,
     /// The last `a ? b : c` that was read.
     ternary: Option<Span>,
+    /// Whether these are the values in the pattern of a variant.
+    in_variant: bool,
+    /// The `..` that was found among them.
+    rest: Option<Span>,
 
     /// How many `nested` calls we are in.
     depth: usize,
@@ -221,6 +225,8 @@ impl<'s> Parser<'s> {
             before_block: false,
             in_guard: false,
             ternary: None,
+            in_variant: false,
+            rest: None,
             depth: 0,
             height: 0,
             is_too_deep: false,

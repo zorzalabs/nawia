@@ -55,7 +55,7 @@ snapshots! {
         body!("  let x = f(1, , 2)"),
         body!("  x: Int = 5"),
         body!("  let in = 5"),
-        body!("  for x on xs { }"),
+        body!("  for x xs { }"),
         body!("  match x { 1 -> a, 2: b }"),
         body!("  draw(width: 3, height: 4)"),
         body!("  print(\"{price:.2}\")"),
@@ -122,6 +122,11 @@ snapshots! {
         body!("  if a === b { }"),
         body!("  let x = 2 ** 8"),
         body!("  let x = a ?? b"),
+        body!("  switch (x) {\n    1 => a(),\n    _ => b(),\n  }"),
+        body!("  try {\n    save(text)\n  } catch (error) {\n    print(error)\n  }"),
+        body!("  let p = new Point(1, 2)"),
+        body!("  let q = new Point { x: 1, y: 2 }"),
+        body!("  print(f\"hello {name}\")"),
     ];
     increment: [
         body!("  i++"),
@@ -183,6 +188,7 @@ snapshots! {
         body!("  match x { 1.5..2.5 => a, _ => b }"),
         body!("  match x { (a) => a }"),
         body!("  match x { a + 1 => a }"),
+        body!("  match shape { Circle(..) => 1, Square(side, ..) => 2 }"),
     ];
     struct_literals: [
         body!("  let p = Point { x, y: 1.0 }"),
@@ -196,6 +202,21 @@ snapshots! {
     ];
     foreign_for: [
         body!("  for (let i = 0; i < 10; i++) {\n    print(i)\n  }"),
+        body!("  for (name in names) { }"),
+        body!("  for key, value in ages.entries() { }"),
+        body!("  for (a, b, c) in xs { }"),
+    ];
+    misspelled_keywords: [
+        "fnn main() { }\n",
+        "strcut Point { x: Float }\n",
+        "enmu Color { Red, Green }\n",
+        body!("  lte x = 1\n  vra y = 2"),
+        body!("  whle x > 0 { x -= 1 }"),
+        body!("  fro name in names { print(name) }"),
+        body!("  for name on names { print(name) }"),
+        body!("  if x > 0 { a() } esle { b() }"),
+        body!("  let y = mtach x { 0 => a, _ => b }"),
+        body!("  retrun x + 1"),
     ];
     tuples: [
         body!("  let p = (1, 2)"),

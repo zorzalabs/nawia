@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/parser_errors.rs
-expression: "show(&\n[\"const SIZE = 3\\n\", \"function main() { }\\n\", \"def main():\\n  print(1)\\n\",\n\"pub fn main() { }\\n\", \"class Point { x: Float }\\n\", \"import math\\n\",\nbody!(\"  let mut x = 1\"), body!(\"  if a { } elif b { }\"),\nbody!(\"  if a === b { }\"), body!(\"  let x = 2 ** 8\"),\nbody!(\"  let x = a ?? b\"),])"
+expression: "show(&\n[\"const SIZE = 3\\n\", \"function main() { }\\n\", \"def main():\\n  print(1)\\n\",\n\"pub fn main() { }\\n\", \"class Point { x: Float }\\n\", \"import math\\n\",\nbody!(\"  let mut x = 1\"), body!(\"  if a { } elif b { }\"),\nbody!(\"  if a === b { }\"), body!(\"  let x = 2 ** 8\"),\nbody!(\"  let x = a ?? b\"),\nbody!(\"  switch (x) {\\n    1 => a(),\\n    _ => b(),\\n  }\"),\nbody!(\"  try {\\n    save(text)\\n  } catch (error) {\\n    print(error)\\n  }\"),\nbody!(\"  let p = new Point(1, 2)\"),\nbody!(\"  let q = new Point { x: 1, y: 2 }\"),\nbody!(\"  print(f\\\"hello {name}\\\")\"),])"
 ---
 error[E0111]: Nawia doesn't use `const`
 
@@ -123,6 +123,8 @@ error[E0111]: Nawia has no imports yet
   A program is one file. Everything in the standard library can be used right
   away.
 
+  help: remove this line
+
 ----------
 
 error[E0111]: a variable that can change starts with `var`
@@ -187,3 +189,79 @@ error[E0111]: Nawia has no operator `??`
 
   help: to replace a missing value, use `unwrap_or`, as in
   `name.unwrap_or("nobody")`
+
+----------
+
+error[E0111]: Nawia writes `switch` as `match`
+
+  test.nwa:2:3
+
+  2 |   switch (x) {
+    |   ^^^^^^ `switch` has no meaning here
+
+  help: write `match`
+
+  2 |   match (x) {
+    |   ~~~~~
+
+----------
+
+error[E0111]: Nawia has no `try` and `catch`
+
+  test.nwa:2:3
+
+  2 |   try {
+    |   ^^^ `try` has no meaning here
+
+  Nothing is thrown in Nawia, so there is nothing to catch. A function that
+  can fail returns a `Result`, which is `Ok(value)` or `Err(error)`.
+
+  help: use `match` to handle both cases, as in `match parse(text) { Ok(n) =>
+  ..., Err(e) => ... }`. Or write `?` after a call to hand its error to the
+  caller
+
+----------
+
+error[E0111]: Nawia doesn't use `new`
+
+  test.nwa:2:11
+
+  2 |   let p = new Point(1, 2)
+    |           ^^^ not needed
+
+  A struct is built from its name and its fields, as in `Point { x: 1, y: 2
+  }`. A variant is written like a call: `Circle(1.0)`.
+
+  help: if `Point` is a struct, write `Point { ... }` with a `name: value` for
+  each field. If it is a variant, only leave out the `new`
+
+----------
+
+error[E0111]: Nawia doesn't use `new`
+
+  test.nwa:2:11
+
+  2 |   let q = new Point { x: 1, y: 2 }
+    |           ^^^ not needed
+
+  A struct is built from its name and its fields, as in `Point { x: 1, y: 2
+  }`. A variant is written like a call: `Circle(1.0)`.
+
+  help: leave it out
+
+  2 |   let q = Point { x: 1, y: 2 }
+
+----------
+
+error[E0111]: a string needs no `f` in front of it
+
+  test.nwa:2:9
+
+  2 |   print(f"hello {name}")
+    |         ^ not needed
+
+  Every string can hold values between `{` and `}`.
+
+  help: leave it out
+
+  2 |   print("hello {name}")

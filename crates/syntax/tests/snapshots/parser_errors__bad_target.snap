@@ -12,6 +12,9 @@ error[E0118]: the result of a call can't get a new value
   Only a variable can change, or a field or an element of one: `x = 1`,
   `point.x = 1.0`, `names[0] = "Ada"`.
 
+  help: to compare the two sides, write `==`. To store the value on the right,
+  put a variable on the left
+
 ----------
 
 error[E0118]: the result of a calculation can't get a new value
@@ -23,6 +26,9 @@ error[E0118]: the result of a calculation can't get a new value
 
   Only a variable can change, or a field or an element of one: `x = 1`,
   `point.x = 1.0`, `names[0] = "Ada"`.
+
+  help: to compare the two sides, write `==`. To store the value on the right,
+  put a variable on the left
 
 ----------
 

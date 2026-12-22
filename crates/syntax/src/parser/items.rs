@@ -1,6 +1,6 @@
 //! Declarations, and the things they share: names, parameters and bodies.
 
-use nawia_diagnostics::{Edit, Span};
+use nawia_diagnostics::{Edit, Span, similar};
 
 use super::{BracePlace, Parser, brackets, errors};
 use crate::TokenKind;
@@ -25,6 +25,10 @@ const NEEDLESS_WORDS: &[&str] = &[
     "inline",
 ];
 const IMPORT_WORDS: &[&str] = &["import", "use", "using", "include", "require", "from"];
+/// The keywords that a statement or a declaration can start with.
+const FIRST_KEYWORDS: &[&str] = &[
+    "fn", "let", "var", "struct", "enum", "for", "while", "if", "match", "return",
+];
 /// Names that Nawia explains, unless the program declares them.
 pub(super) const EXPLAINED_NAMES: &[&str] = &["null", "nil", "undefined", "not"];
 
@@ -299,12 +303,16 @@ impl Parser<'_> {
             });
             fields.extend(list.into_iter().flatten());
             if is_empty {
-                self.report(errors::empty_declaration(
+                let error = errors::empty_declaration(
                     self.since(start),
                     "a struct needs at least one field",
-                    "A struct holds values. Without any, use the value `()`, or an enum whose \
-                     variants hold nothing.",
-                ));
+                    "A struct holds values, and each of them has a name and a type.",
+                );
+                let name = &name.text;
+                self.report(error.with_help(format!(
+                    "add a field, as in `struct {name} {{ name: String }}`. For a type that \
+                     holds nothing, write an enum with one variant: `enum {name} {{ {name} }}`"
+                )));
             }
         }
         self.report_untyped("field", untyped);
@@ -331,12 +339,16 @@ impl Parser<'_> {
             });
             variants.extend(list.into_iter().flatten());
             if is_empty {
-                self.report(errors::empty_declaration(
+                let error = errors::empty_declaration(
                     self.since(start),
                     "an enum needs at least one variant",
                     "A value of an enum is always one of its variants, so this one could never \
                      have a value.",
-                ));
+                );
+                let name = &name.text;
+                self.report(error.with_help(format!(
+                    "add the variants, as in `enum {name} {{ First, Second }}`"
+                )));
             }
         }
         Enum { name, variants }
@@ -509,6 +521,9 @@ impl Parser<'_> {
     /// statement. Each one is replaced by the token that was meant.
     pub(super) fn foreign_words(&mut self) {
         loop {
+            if self.misspelled_keyword(FIRST_KEYWORDS) {
+                return;
+            }
             let word = self.text();
             let span = self.span();
             let next_is_name = self.same_line(1)
@@ -552,7 +567,10 @@ impl Parser<'_> {
                 self.tokens[self.pos].kind = TokenKind::Fn;
                 return;
             }
-            if next_is_name && word == "switch" {
+            // `switch x {` and `switch (x) {`
+            let has_value =
+                next_is_name || self.same_line(1) && *self.peek_at(1) == TokenKind::LeftParen;
+            if word == "switch" && has_value && self.brace_on_line() {
                 let title = "Nawia writes `switch` as `match`";
                 self.report_habit(errors::foreign_word(span, word, title, "match"), word);
                 self.tokens[self.pos].kind = TokenKind::Match;
@@ -588,6 +606,94 @@ impl Parser<'_> {
             }
             self.needless_word("Everything in a program can be used everywhere in it.");
         }
+    }
+
+    /// Handles a word that is nearly a keyword, in a place where only that
+    /// keyword makes sense, as in `whle x > 0 {`. It is reported and then read
+    /// as the keyword. `keywords` are the ones that could stand here.
+    pub(super) fn misspelled_keyword(&mut self, keywords: &[&'static str]) -> bool {
+        if *self.peek() != TokenKind::Lower {
+            return false;
+        }
+        let word = self.text();
+        // These have a message of their own.
+        let is_foreign = [FUNCTION_WORDS, VARIABLE_WORDS, STRUCT_WORDS, IMPORT_WORDS]
+            .iter()
+            .any(|words| words.contains(&word));
+        if is_foreign || self.ordinary.contains(&word) {
+            return false;
+        }
+        let Some(keyword) = similar(word, keywords.iter().copied()) else {
+            return false;
+        };
+        let next_is_name = self.same_line(1)
+            && matches!(self.peek_at(1), TokenKind::Lower | TokenKind::Underscore);
+        // No correct code has a name directly in front of one of these.
+        let value_follows = self.same_line(1)
+            && matches!(
+                self.peek_at(1),
+                TokenKind::Lower
+                    | TokenKind::Upper
+                    | TokenKind::Int(_)
+                    | TokenKind::Float(_)
+                    | TokenKind::StringStart
+                    | TokenKind::True
+                    | TokenKind::False
+                    | TokenKind::Bang
+            );
+        let (kind, fits) = match keyword {
+            "fn" => (
+                TokenKind::Fn,
+                next_is_name && *self.peek_at(2) == TokenKind::LeftParen,
+            ),
+            "let" | "var" => (
+                match keyword {
+                    "let" => TokenKind::Let,
+                    _ => TokenKind::Var,
+                },
+                next_is_name && matches!(self.peek_at(2), TokenKind::Equal | TokenKind::Colon),
+            ),
+            "struct" | "enum" => (
+                match keyword {
+                    "struct" => TokenKind::Struct,
+                    _ => TokenKind::Enum,
+                },
+                self.same_line(1)
+                    && *self.peek_at(1) == TokenKind::Upper
+                    && *self.peek_at(2) == TokenKind::LeftBrace,
+            ),
+            "for" => (
+                TokenKind::For,
+                next_is_name && *self.peek_at(2) == TokenKind::In,
+            ),
+            "while" => (TokenKind::While, value_follows && self.brace_on_line()),
+            "if" => (TokenKind::If, value_follows && self.brace_on_line()),
+            "match" => (TokenKind::Match, value_follows && self.brace_on_line()),
+            "return" => (TokenKind::Return, value_follows),
+            "else" => (
+                TokenKind::Else,
+                self.same_line(1)
+                    && matches!(self.peek_at(1), TokenKind::LeftBrace | TokenKind::If),
+            ),
+            "in" => (
+                TokenKind::In,
+                self.same_line(1) && self.peek_at(1).starts_expression(),
+            ),
+            _ => return false,
+        };
+        if !fits {
+            return false;
+        }
+        self.report(errors::misspelled_keyword(self.span(), word, keyword));
+        self.tokens[self.pos].kind = kind;
+        true
+    }
+
+    /// Whether a `{` comes before the line ends.
+    pub(super) fn brace_on_line(&self) -> bool {
+        let rest = &self.tokens[self.pos + 1..];
+        (rest.iter().take_while(|token| !token.newline_before))
+            .any(|token| token.kind == TokenKind::LeftBrace)
     }
 
     /// Whether a word, a name, parentheses and a body come next. No correct code

@@ -110,6 +110,15 @@ impl Parser<'_> {
                 self.report(error.with_help(help));
                 PatternKind::Error
             }
+            // `Circle(..)` and `Circle(center, ..)`
+            TokenKind::DotDot
+                if self.in_variant
+                    && (self.peek_at(1).is_closer() || *self.peek_at(1) == TokenKind::Comma) =>
+            {
+                self.rest = Some(self.span());
+                self.bump();
+                PatternKind::Wildcard
+            }
             TokenKind::DotDot | TokenKind::DotDotEqual => {
                 self.open_range();
                 self.bump();
@@ -160,6 +169,20 @@ impl Parser<'_> {
         let error = errors::bad_pattern(self.since(start), title, "not both are numbers")
             .with_explanation("They have to be written as whole numbers, as in `1..10`.")
             .with_help("for anything else, use a condition: `n if n > least => ...`");
+        self.report(error);
+    }
+
+    /// Reports the `..` in `Circle(..)`.
+    fn rest_in_variant(&mut self, rest: Span, name: &str) {
+        let title = "`..` can't stand for the values of a variant";
+        let error = errors::bad_pattern(rest, title, "this skips values")
+            .with_explanation(
+                "A pattern for a variant has a place for each of its values. Only the pattern \
+                 for a struct can leave fields out with `..`, because they have names.",
+            )
+            .with_help(format!(
+                "write a `_` for each value that isn't needed, as in `{name}(_, _)` for two"
+            ));
         self.report(error);
     }
 
@@ -287,9 +310,20 @@ impl Parser<'_> {
         if *self.peek() == TokenKind::LeftParen {
             let start = self.span().start;
             let is_empty = self.peek_at(1).is_closer();
+            let outer = (
+                std::mem::replace(&mut self.in_variant, true),
+                self.rest.take(),
+            );
             args = self.list(false, "a pattern", None, Self::pattern);
+            let rest = std::mem::replace(&mut self.rest, outer.1);
+            self.in_variant = outer.0;
             if is_empty {
                 self.empty_parentheses(start);
+            }
+            // The checker can't count the values of this one.
+            if let Some(rest) = rest {
+                self.rest_in_variant(rest, &name.text);
+                return PatternKind::Error;
             }
         }
         PatternKind::Variant {

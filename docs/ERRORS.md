@@ -636,6 +636,28 @@ fn middle() -> Point {
 }
 ```
 
+### E0128: a misspelled keyword
+
+A word that has no meaning stands where only one keyword makes sense, and it looks almost like that keyword.
+
+```nawia
+fn main() {
+  var count = 3
+  whle count > 0 {
+    count -= 1
+  }
+}
+```
+
+```nawia
+fn main() {
+  var count = 3
+  while count > 0 {
+    count -= 1
+  }
+}
+```
+
 ## Names
 
 ### E0201: unknown name

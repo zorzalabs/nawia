@@ -50,8 +50,11 @@ error[E0119]: a function can't be declared inside a struct
   3 |   fn area() { }
     |   ^^ this has to stand on its own
 
-  A function whose first parameter is the struct can be called with a dot,
-  like a method: `fn area(shape: Shape)` as `shape.area()`.
+  A struct holds only values. A function whose first parameter is the struct
+  can still be called with a dot, like a method.
+
+  help: move it out of the struct and give it the struct as its first
+  parameter: `fn area(shape: Shape)`. Then `shape.area()` calls it
 
 ----------
 

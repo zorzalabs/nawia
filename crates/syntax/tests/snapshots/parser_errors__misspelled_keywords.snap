@@ -1,0 +1,155 @@
+---
+source: crates/syntax/tests/parser_errors.rs
+expression: "show(&\n[\"fnn main() { }\\n\", \"strcut Point { x: Float }\\n\",\n\"enmu Color { Red, Green }\\n\", body!(\"  lte x = 1\\n  vra y = 2\"),\nbody!(\"  whle x > 0 { x -= 1 }\"),\nbody!(\"  fro name in names { print(name) }\"),\nbody!(\"  for name on names { print(name) }\"),\nbody!(\"  if x > 0 { a() } esle { b() }\"),\nbody!(\"  let y = mtach x { 0 => a, _ => b }\"), body!(\"  retrun x + 1\"),])"
+---
+error[E0128]: this looks like a misspelled `fn`
+
+  test.nwa:1:1
+
+  1 | fnn main() { }
+    | ^^^ `fnn` has no meaning here
+
+  help: did you mean `fn`?
+
+  1 | fn main() { }
+    | ~~
+
+----------
+
+error[E0128]: this looks like a misspelled `struct`
+
+  test.nwa:1:1
+
+  1 | strcut Point { x: Float }
+    | ^^^^^^ `strcut` has no meaning here
+
+  help: did you mean `struct`?
+
+  1 | struct Point { x: Float }
+    | ~~~~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `enum`
+
+  test.nwa:1:1
+
+  1 | enmu Color { Red, Green }
+    | ^^^^ `enmu` has no meaning here
+
+  help: did you mean `enum`?
+
+  1 | enum Color { Red, Green }
+    | ~~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `let`
+
+  test.nwa:2:3
+
+  2 |   lte x = 1
+    |   ^^^ `lte` has no meaning here
+
+  help: did you mean `let`?
+
+  2 |   let x = 1
+    |   ~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `var`
+
+  test.nwa:3:3
+
+  3 |   vra y = 2
+    |   ^^^ `vra` has no meaning here
+
+  help: did you mean `var`?
+
+  3 |   var y = 2
+    |   ~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `while`
+
+  test.nwa:2:3
+
+  2 |   whle x > 0 { x -= 1 }
+    |   ^^^^ `whle` has no meaning here
+
+  help: did you mean `while`?
+
+  2 |   while x > 0 { x -= 1 }
+    |   ~~~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `for`
+
+  test.nwa:2:3
+
+  2 |   fro name in names { print(name) }
+    |   ^^^ `fro` has no meaning here
+
+  help: did you mean `for`?
+
+  2 |   for name in names { print(name) }
+    |   ~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `in`
+
+  test.nwa:2:12
+
+  2 |   for name on names { print(name) }
+    |            ^^ `on` has no meaning here
+
+  help: did you mean `in`?
+
+  2 |   for name in names { print(name) }
+    |            ~~
+
+----------
+
+error[E0128]: this looks like a misspelled `else`
+
+  test.nwa:2:20
+
+  2 |   if x > 0 { a() } esle { b() }
+    |                    ^^^^ `esle` has no meaning here
+
+  help: did you mean `else`?
+
+  2 |   if x > 0 { a() } else { b() }
+    |                    ~~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `match`
+
+  test.nwa:2:11
+
+  2 |   let y = mtach x { 0 => a, _ => b }
+    |           ^^^^^ `mtach` has no meaning here
+
+  help: did you mean `match`?
+
+  2 |   let y = match x { 0 => a, _ => b }
+    |           ~~~~~
+
+----------
+
+error[E0128]: this looks like a misspelled `return`
+
+  test.nwa:2:3
+
+  2 |   retrun x + 1
+    |   ^^^^^^ `retrun` has no meaning here
+
+  help: did you mean `return`?
+
+  2 |   return x + 1
+    |   ~~~~~~

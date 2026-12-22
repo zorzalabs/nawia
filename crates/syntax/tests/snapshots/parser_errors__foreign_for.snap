@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/parser_errors.rs
-expression: "show(& [body!(\"  for (let i = 0; i < 10; i++) {\\n    print(i)\\n  }\"),])"
+expression: "show(&\n[body!(\"  for (let i = 0; i < 10; i++) {\\n    print(i)\\n  }\"),\nbody!(\"  for (name in names) { }\"),\nbody!(\"  for key, value in ages.entries() { }\"),\nbody!(\"  for (a, b, c) in xs { }\"),])"
 ---
 error[E0126]: a `for` loop walks through something
 
@@ -9,5 +9,49 @@ error[E0126]: a `for` loop walks through something
   2 |   for (let i = 0; i < 10; i++) {
     |       ^^^^^^^^^^^^^^^^^^^^^^^^ this is how another language counts
 
-  Write `for i in 0..10 { ... }` to count, and `for name in names { ... }` to
-  walk through an array.
+  It takes one item after the other, and has no counter of its own.
+
+  help: to count, write `for i in 0..10 { ... }`. To walk through an array,
+  write `for name in names { ... }`
+
+----------
+
+error[E0126]: the start of a `for` loop has no parentheses
+
+  test.nwa:2:7
+
+  2 |   for (name in names) { }
+    |       ^ not needed
+
+  help: leave them out
+
+  2 |   for name in names { }
+
+----------
+
+error[E0126]: a `for` loop walks through something
+
+  test.nwa:2:7
+
+  2 |   for key, value in ages.entries() { }
+    |       ^^^^^^^^^^ two names need parentheses
+
+  With two names, a `for` loop walks through the entries of a map, as in `for
+  (name, age) in ages.entries()`.
+
+  help: add them
+
+  2 |   for (key, value) in ages.entries() { }
+    |       ~          ~
+
+----------
+
+error[E0126]: a `for` loop walks through something
+
+  test.nwa:2:7
+
+  2 |   for (a, b, c) in xs { }
+    |       ^^^^^^^^^ there have to be exactly two names
+
+  help: for the entries of a map, write `for (key, value) in map.entries()`.
+  For anything else, write one name without parentheses

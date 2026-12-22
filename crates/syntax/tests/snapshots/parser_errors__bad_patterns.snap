@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/parser_errors.rs
-expression: "show(&\n[body!(\"  match x { 1.5..2.5 => a, _ => b }\"),\nbody!(\"  match x { (a) => a }\"), body!(\"  match x { a + 1 => a }\"),])"
+expression: "show(&\n[body!(\"  match x { 1.5..2.5 => a, _ => b }\"),\nbody!(\"  match x { (a) => a }\"), body!(\"  match x { a + 1 => a }\"),\nbody!(\"  match shape { Circle(..) => 1, Square(side, ..) => 2 }\"),])"
 ---
 error[E0123]: a pattern can't be a Float
 
@@ -34,3 +34,33 @@ error[E0101]: `+` can't stand here
 
   2 |   match x { a + 1 => a }
     |               ^ `=>` should be here
+
+----------
+
+error[E0123]: `..` can't stand for the values of a variant
+
+  test.nwa:2:24
+
+  2 |   match shape { Circle(..) => 1, Square(side, ..) => 2 }
+    |                        ^^ this skips values
+
+  A pattern for a variant has a place for each of its values. Only the pattern
+  for a struct can leave fields out with `..`, because they have names.
+
+  help: write a `_` for each value that isn't needed, as in `Circle(_, _)` for
+  two
+
+----------
+
+error[E0123]: `..` can't stand for the values of a variant
+
+  test.nwa:2:47
+
+  2 |   match shape { Circle(..) => 1, Square(side, ..) => 2 }
+    |                                               ^^ this skips values
+
+  A pattern for a variant has a place for each of its values. Only the pattern
+  for a struct can leave fields out with `..`, because they have names.
+
+  help: write a `_` for each value that isn't needed, as in `Square(_, _)` for
+  two

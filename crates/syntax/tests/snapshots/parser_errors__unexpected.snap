@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/parser_errors.rs
-expression: "show(&\n[body!(\"  let x =\"), body!(\"  let x = 1 +\\n  let y = 2\"),\nbody!(\"  let x = f(1, , 2)\"), body!(\"  x: Int = 5\"), body!(\"  let in = 5\"),\nbody!(\"  for x on xs { }\"), body!(\"  match x { 1 -> a, 2: b }\"),\nbody!(\"  draw(width: 3, height: 4)\"), body!(\"  print(\\\"{price:.2}\\\")\"),\nbody!(\"  let f = fn x { x }\"), body!(\"  else { a() }\"), \"fn main { }\\n\",\n\"fn one() Int { 1 }\\n\",])"
+expression: "show(&\n[body!(\"  let x =\"), body!(\"  let x = 1 +\\n  let y = 2\"),\nbody!(\"  let x = f(1, , 2)\"), body!(\"  x: Int = 5\"), body!(\"  let in = 5\"),\nbody!(\"  for x xs { }\"), body!(\"  match x { 1 -> a, 2: b }\"),\nbody!(\"  draw(width: 3, height: 4)\"), body!(\"  print(\\\"{price:.2}\\\")\"),\nbody!(\"  let f = fn x { x }\"), body!(\"  else { a() }\"), \"fn main { }\\n\",\n\"fn one() Int { 1 }\\n\",])"
 ---
 error[E0101]: a value is missing after `=`
 
@@ -54,12 +54,17 @@ error[E0101]: `in` can't be a name
 
 ----------
 
-error[E0101]: the name `on` can't stand here
+error[E0101]: `in` is missing
 
-  test.nwa:2:9
+  test.nwa:2:8
 
-  2 |   for x on xs { }
-    |         ^^ `in` should be here
+  2 |   for x xs { }
+    |        ^ it should come here
+
+  help: add it
+
+  2 |   for x in xs { }
+    |         ~~~
 
 ----------
 

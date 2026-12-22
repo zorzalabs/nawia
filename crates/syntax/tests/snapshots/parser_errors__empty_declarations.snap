@@ -9,8 +9,10 @@ error[E0125]: a struct needs at least one field
   1 | struct Empty { }
     |              ^^^ there is nothing in here
 
-  A struct holds values. Without any, use the value `()`, or an enum whose
-  variants hold nothing.
+  A struct holds values, and each of them has a name and a type.
+
+  help: add a field, as in `struct Empty { name: String }`. For a type that
+  holds nothing, write an enum with one variant: `enum Empty { Empty }`
 
 ----------
 
@@ -23,6 +25,8 @@ error[E0125]: an enum needs at least one variant
 
   A value of an enum is always one of its variants, so this one could never
   have a value.
+
+  help: add the variants, as in `enum Never { First, Second }`
 
 ----------
 

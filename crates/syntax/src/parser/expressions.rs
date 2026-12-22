@@ -738,6 +738,16 @@ impl Parser<'_> {
     fn primary(&mut self) -> Expr {
         let token = self.span();
         let start = token.start;
+        // `mtach x { ... }`
+        if self.misspelled_keyword(&["if", "match", "return"]) {
+            return self.compound(start);
+        }
+        if let Some(call) = self.new_call() {
+            return call;
+        }
+        if self.needless_prefix() {
+            return self.primary();
+        }
         let kind = match self.peek() {
             &TokenKind::Int(value) => {
                 let text = self.text();
@@ -778,6 +788,52 @@ impl Parser<'_> {
             return ExprKind::Error(Vec::new());
         }
         ExprKind::Name(text.to_string())
+    }
+
+    /// Handles `new Point(1, 2)`. Whether `Point` is a struct or a variant is
+    /// not known here, so the message says what to write for each, and the
+    /// call itself is not looked at again. Its values still are.
+    fn new_call(&mut self) -> Option<Expr> {
+        let is_new = *self.peek() == TokenKind::Lower
+            && self.text() == "new"
+            && self.same_line(2)
+            && *self.peek_at(1) == TokenKind::Upper
+            && *self.peek_at(2) == TokenKind::LeftParen
+            && !self.ordinary.contains(&"new");
+        if !is_new {
+            return None;
+        }
+        let start = self.span();
+        let name = self.slice(self.tokens[self.pos + 1].span);
+        self.report_habit(errors::new_call(start, name), "new");
+        self.bump();
+        self.bump();
+        let args = self.list(false, "a value", None, Self::expr);
+        Some(error(args, self.since(start.start)))
+    }
+
+    /// Handles `new Point { x: 1 }` and `f"hello {name}"`: a word in front of
+    /// a value that other languages need there. Returns whether there was one.
+    fn needless_prefix(&mut self) -> bool {
+        if *self.peek() != TokenKind::Lower || !self.same_line(1) {
+            return false;
+        }
+        match (self.text(), self.peek_at(1)) {
+            ("new", TokenKind::Upper) => {
+                self.needless_word(
+                    "A struct is built from its name and its fields, as in \
+                     `Point { x: 1, y: 2 }`. A variant is written like a call: `Circle(1.0)`.",
+                );
+                true
+            }
+            // No space between the letter and the quote.
+            ("f", TokenKind::StringStart) if self.touches(1) => {
+                self.report_habit(errors::string_prefix(self.span(), "f"), "f\"");
+                self.bump();
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Reads a value that is made of other things.
@@ -1062,6 +1118,10 @@ impl Parser<'_> {
             branches.push((start, condition, body));
             if self.grow() {
                 return ExprKind::Error(Vec::new());
+            }
+            // `} esle {`
+            if !self.at_line_start() {
+                self.misspelled_keyword(&["else"]);
             }
             match self.peek() {
                 TokenKind::Else if *self.peek_at(1) == TokenKind::If => {

@@ -31,6 +31,7 @@ pub const PARSER_CODES: &[&str] = &[
     EMPTY_DECLARATION,
     FOREIGN_FOR,
     TUPLE,
+    MISSPELLED,
 ];
 
 pub(super) const UNEXPECTED: &str = "E0101";
@@ -60,6 +61,7 @@ const STRUCT_LITERAL: &str = "E0124";
 const EMPTY_DECLARATION: &str = "E0125";
 const FOREIGN_FOR: &str = "E0126";
 const TUPLE: &str = "E0127";
+const MISSPELLED: &str = "E0128";
 
 /// The spaces and tabs at the start of the line that an offset is on.
 pub(super) fn indentation(source: &str, offset: usize) -> &str {
@@ -442,6 +444,70 @@ pub(super) fn no_imports(span: Span, word: &str) -> Diagnostic {
     .with_explanation(
         "A program is one file. Everything in the standard library can be used right away.",
     )
+    .with_help("remove this line")
+}
+
+/// `whle x > 0 {`: a word that is nearly a keyword, where only that keyword
+/// makes sense.
+pub(super) fn misspelled_keyword(span: Span, word: &str, keyword: &str) -> Diagnostic {
+    Diagnostic::error(
+        MISSPELLED,
+        format!("this looks like a misspelled `{keyword}`"),
+        span,
+        format!("`{word}` has no meaning here"),
+    )
+    .with_fix(
+        format!("did you mean `{keyword}`?"),
+        vec![Edit::new(span, keyword)],
+    )
+}
+
+/// `try { ... } catch (e) { ... }`
+pub(super) fn try_catch(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        FOREIGN_WORD,
+        "Nawia has no `try` and `catch`",
+        span,
+        "`try` has no meaning here",
+    )
+    .with_explanation(
+        "Nothing is thrown in Nawia, so there is nothing to catch. A function that can fail \
+         returns a `Result`, which is `Ok(value)` or `Err(error)`.",
+    )
+    .with_help(
+        "use `match` to handle both cases, as in `match parse(text) { Ok(n) => ..., Err(e) => \
+         ... }`. Or write `?` after a call to hand its error to the caller",
+    )
+}
+
+/// `new Point(1, 2)`
+pub(super) fn new_call(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        FOREIGN_WORD,
+        "Nawia doesn't use `new`",
+        span,
+        "not needed",
+    )
+    .with_explanation(
+        "A struct is built from its name and its fields, as in `Point { x: 1, y: 2 }`. A \
+         variant is written like a call: `Circle(1.0)`.",
+    )
+    .with_help(format!(
+        "if `{name}` is a struct, write `{name} {{ ... }}` with a `name: value` for each field. \
+         If it is a variant, only leave out the `new`"
+    ))
+}
+
+/// `f"hello {name}"`
+pub(super) fn string_prefix(span: Span, letter: &str) -> Diagnostic {
+    Diagnostic::error(
+        FOREIGN_WORD,
+        format!("a string needs no `{letter}` in front of it"),
+        span,
+        "not needed",
+    )
+    .with_explanation("Every string can hold values between `{` and `}`.")
+    .with_fix("leave it out", vec![Edit::new(span, "")])
 }
 
 pub(super) fn power(span: Span) -> Diagnostic {
@@ -548,6 +614,10 @@ pub(super) fn bad_target(span: Span, what: &str) -> Diagnostic {
     .with_explanation(
         "Only a variable can change, or a field or an element of one: `x = 1`, `point.x = 1.0`, \
          `names[0] = \"Ada\"`.",
+    )
+    .with_help(
+        "to compare the two sides, write `==`. To store the value on the right, put a variable \
+         on the left",
     )
 }
 
@@ -746,6 +816,7 @@ pub(super) fn empty_declaration(span: Span, title: &str, why: &str) -> Diagnosti
         .with_explanation(why)
 }
 
+/// The names of a `for` loop are not one name, or two in parentheses.
 pub(super) fn foreign_for(span: Span, label: &str) -> Diagnostic {
     Diagnostic::error(
         FOREIGN_FOR,
@@ -753,9 +824,34 @@ pub(super) fn foreign_for(span: Span, label: &str) -> Diagnostic {
         span,
         label,
     )
-    .with_explanation(
-        "Write `for i in 0..10 { ... }` to count, and `for name in names { ... }` to walk \
-         through an array.",
+}
+
+/// `for (x in names)`
+pub(super) fn for_in_parentheses(open: Span, close: Span) -> Diagnostic {
+    Diagnostic::error(
+        FOREIGN_FOR,
+        "the start of a `for` loop has no parentheses",
+        open,
+        "not needed",
+    )
+    .with_fix(
+        "leave them out",
+        vec![Edit::new(open, ""), Edit::new(close, "")],
+    )
+}
+
+/// `for (i = 0; i < 10; i++)`
+pub(super) fn counting_for(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        FOREIGN_FOR,
+        "a `for` loop walks through something",
+        span,
+        "this is how another language counts",
+    )
+    .with_explanation("It takes one item after the other, and has no counter of its own.")
+    .with_help(
+        "to count, write `for i in 0..10 { ... }`. To walk through an array, write `for name \
+         in names { ... }`",
     )
 }
 
@@ -794,10 +890,15 @@ pub(super) fn declaration_inside(span: Span, what: &str, place: &str) -> Diagnos
         "this has to stand on its own",
     );
     match (what, place) {
-        ("a function", "a struct") => error.with_explanation(
-            "A function whose first parameter is the struct can be called with a dot, like a \
-             method: `fn area(shape: Shape)` as `shape.area()`.",
-        ),
+        ("a function", "a struct") => error
+            .with_explanation(
+                "A struct holds only values. A function whose first parameter is the struct \
+                 can still be called with a dot, like a method.",
+            )
+            .with_help(
+                "move it out of the struct and give it the struct as its first parameter: \
+                 `fn area(shape: Shape)`. Then `shape.area()` calls it",
+            ),
         ("a function", _) => {
             error.with_help("move it out, or make a closure: `let name = fn(x: Int) { ... }`")
         }

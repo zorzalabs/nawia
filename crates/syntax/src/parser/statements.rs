@@ -65,6 +65,9 @@ impl Parser<'_> {
                 p.misplaced_item("a function");
                 return error(p.since(start));
             }
+            if let Some(body) = p.try_and_catch() {
+                return body;
+            }
             match p.peek() {
                 TokenKind::Let | TokenKind::Var => p.let_statement("the name of a variable"),
                 TokenKind::While => p.while_statement(),
@@ -74,6 +77,51 @@ impl Parser<'_> {
                     p.assignment(start)
                 }
             }
+        })
+    }
+
+    /// Handles `try { ... } catch (e) { ... }`. The code in the `try` is read
+    /// as a block, so that mistakes in it still show up. The rest is skipped,
+    /// because it is about an error that nothing throws.
+    fn try_and_catch(&mut self) -> Option<Stmt> {
+        let is_try = *self.peek() == TokenKind::Lower
+            && self.text() == "try"
+            && self.same_line(1)
+            && *self.peek_at(1) == TokenKind::LeftBrace
+            && !self.ordinary.contains(&"try");
+        if !is_try {
+            return None;
+        }
+        let start = self.span();
+        self.report_habit(errors::try_catch(start), "try");
+        self.bump();
+        let body = self.block();
+        let span = self.since(start.start);
+        let is_part = |p: &Self| {
+            *p.peek() == TokenKind::Lower
+                && matches!(p.text(), "catch" | "except" | "finally" | "rescue")
+        };
+        while is_part(self) {
+            let part = self.span().start;
+            self.bump();
+            // `catch (e)`, `catch e`, `except Error as e:`
+            while !self.peek().is_closer()
+                && *self.peek() != TokenKind::LeftBrace
+                && !self.at_line_start()
+            {
+                self.skip_one();
+            }
+            if *self.peek() == TokenKind::LeftBrace && !self.at_line_start() {
+                self.skip_one();
+            }
+            self.muted.push(self.since(part));
+        }
+        Some(Stmt {
+            kind: StmtKind::Expr(Expr {
+                kind: ExprKind::Block(body),
+                span,
+            }),
+            span,
         })
     }
 
@@ -285,16 +333,14 @@ impl Parser<'_> {
             let open = self.span();
             let head = self.group(false, Self::for_head);
             let close = Span::new(self.previous_end() - 1, self.previous_end());
-            let error = errors::foreign_for(open, "no parentheses are needed here");
-            let edits = vec![Edit::new(open, ""), Edit::new(close, "")];
-            self.report_habit(error.with_fix("leave them out", edits), "parentheses");
+            self.report_habit(errors::for_in_parentheses(open, close), "parentheses");
             head
         } else {
             // `for (i = 0; i < 10; i++) { ... }`
             let start = self.span().start;
             self.skip_one();
             let head = self.since(start);
-            let error = errors::foreign_for(head, "this is how another language counts");
+            let error = errors::counting_for(head);
             self.report_instead(error, Some("counting".to_string()), head);
             let names = ForNames::One(Binding::Ignore(head));
             (names, Iterable::Value(self.error_expr()))
@@ -317,6 +363,32 @@ impl Parser<'_> {
         if *self.peek() == TokenKind::Lower && self.text() == "of" {
             self.report(errors::wrong_symbol(self.span(), "of", "in"));
             self.bump();
+        } else if *self.peek() == TokenKind::Lower
+            && self.same_line(1)
+            && self.peek_at(1).starts_expression()
+            && match self.peek_at(1) {
+                // `for x names {`
+                TokenKind::LeftBrace => false,
+                // `for x names[0] {` and `for x on [1, 2] {`
+                TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::Minus => {
+                    self.text().len() <= 3 && !self.touches(1)
+                }
+                _ => true,
+            }
+        {
+            // `for x on names`: a word in front of a value can only be a wrong
+            // `in` here.
+            let (word, span) = (self.text(), self.span());
+            self.report(errors::misspelled_keyword(span, word, "in"));
+            self.bump();
+        } else if self.peek().starts_expression()
+            && !self.at_line_start()
+            && *self.peek() != TokenKind::LeftBrace
+        {
+            // `for x names {`
+            let at = Span::at(self.span().start);
+            let error = errors::missing("`in`", None, self.previous_end());
+            self.report(error.with_fix("add it", vec![Edit::new(at, "in ")]));
         } else {
             let instead = [TokenKind::Colon, TokenKind::Equal];
             self.expect(&TokenKind::In, "in", "`in`", &instead);
@@ -359,9 +431,10 @@ impl Parser<'_> {
             (Some(first), Some(second), None) => ForNames::Entry(first, second),
             (first, ..) => {
                 let span = self.since(start);
-                self.report(errors::foreign_for(
-                    span,
-                    "there have to be exactly two names",
+                let error = errors::foreign_for(span, "there have to be exactly two names");
+                self.report(error.with_help(
+                    "for the entries of a map, write `for (key, value) in map.entries()`. For \
+                     anything else, write one name without parentheses",
                 ));
                 ForNames::One(first.unwrap_or(Binding::Ignore(span)))
             }
