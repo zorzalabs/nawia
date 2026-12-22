@@ -137,6 +137,20 @@ impl Body<'_> {
             Decider::Variable { code, ty, .. } if is_all_of(ty) => {
                 format!("`{code}` keeps its type, so give it {a_wanted}")
             }
+            Decider::Variable {
+                code,
+                ty,
+                is_whole: true,
+            } if is_whole(&self.unknowns.fill(ty)) => format!(
+                "`{code}` is {} and keeps this type. For values of another type, make a new \
+                 variable with `let`",
+                globals.one(&self.unknowns.fill(ty))
+            ),
+            Decider::ClosureParam if is_whole(wanted) => format!(
+                "write `{}`, or leave the type out. The code around the closure already says \
+                 what it is",
+                globals.show(wanted)
+            ),
             Decider::First {
                 what: what @ "items of an array",
             } => format!(

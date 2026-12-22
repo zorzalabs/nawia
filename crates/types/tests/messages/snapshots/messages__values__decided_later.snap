@@ -13,6 +13,9 @@ error[E0301]: this should be an Int, but it is a String
   4 |   xs = ["a"]
     |         ^^^ this is a String
 
+  help: `xs` is an Array<Int> and keeps this type. For values of another type,
+  make a new variable with `let`
+
 ----------
 
 error[E0318]: the type of this would never end

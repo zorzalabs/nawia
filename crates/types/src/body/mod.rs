@@ -87,6 +87,8 @@ pub(crate) enum Decider {
     First { what: &'static str },
     /// The other results of the same closure.
     ClosureResults,
+    /// The place that takes a closure, for the type of one of its parameters.
+    ClosureParam,
 }
 
 impl Why {

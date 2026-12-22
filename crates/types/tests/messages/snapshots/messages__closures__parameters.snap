@@ -53,6 +53,9 @@ error[E0301]: this should be an Int, but it is a String
 
   `map` on Array<Int> takes a function `fn(Int) -> _`.
 
+  help: write `Int`, or leave the type out. The code around the closure
+  already says what it is
+
 ----------
 
 error[E0306]: this closure should take 1 value, but it takes none

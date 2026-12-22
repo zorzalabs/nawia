@@ -143,7 +143,18 @@ pub(super) fn missing(wanted: &str, after: Option<&str>, at: usize) -> Diagnosti
         Some(after) => format!("{wanted} is missing after `{after}`"),
         None => format!("{wanted} is missing"),
     };
-    Diagnostic::error(UNEXPECTED, title, Span::at(at), "it should come here")
+    let error = Diagnostic::error(UNEXPECTED, title, Span::at(at), "it should come here");
+    const OPERATORS: [&str; 13] = [
+        "+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "&&", "||",
+    ];
+    match after {
+        // `1 +` at the end of a line: the value may be missing, or the
+        // operator may be one too many.
+        Some(after) if wanted == "a value" && OPERATORS.contains(&after) => error.with_help(
+            format!("write the value behind the `{after}`, or remove the `{after}`"),
+        ),
+        _ => error,
+    }
 }
 
 pub(super) fn unexpected(found: &str, wanted: &str, span: Span) -> Diagnostic {

@@ -70,7 +70,7 @@ impl Body<'_> {
                     if let (Some(wanted), Some(want), false) = (wanted, want, has_wrong_count) {
                         let want = Want {
                             ty: wanted.clone(),
-                            why: want.why.clone(),
+                            why: want.why.clone().decided_by(Decider::ClosureParam),
                         };
                         has_wrong_type |= !self.fit_type(&written, ty.span, &want);
                     }

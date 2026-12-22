@@ -18,6 +18,8 @@ error[E0101]: a value is missing after `+`
   2 |   let x = 1 +
     |              ^ it should come here
 
+  help: write the value behind the `+`, or remove the `+`
+
 ----------
 
 error[E0101]: `,` can't stand here
