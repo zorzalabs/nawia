@@ -60,6 +60,16 @@ function install(vscodeExecutablePath, vsix) {
   return { extensionDevelopmentPath: host, launchArgs: ["--extensions-dir", extensions] };
 }
 
+// On a CI machine nobody looks at the window, and Chromium then lets it
+// sleep. VS Code starts some of its parts only when the window is idle,
+// among them the one that picks the formatter for a save. A sleeping window
+// never gets there, so these switches keep it awake.
+const awake = [
+  "--disable-renderer-backgrounding",
+  "--disable-backgrounding-occluded-windows",
+  "--disable-background-timer-throttling",
+];
+
 let code = 0;
 try {
   const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env.VSCODE_VERSION ?? "stable");
@@ -70,7 +80,7 @@ try {
     vscodeExecutablePath,
     extensionDevelopmentPath: which.extensionDevelopmentPath,
     extensionTestsPath: join(extension, "out", "suite.js"),
-    launchArgs: [workspace, ...which.launchArgs, ...logging, "--user-data-dir", profile],
+    launchArgs: [workspace, ...which.launchArgs, ...logging, ...awake, "--user-data-dir", profile],
   });
 } catch (error) {
   console.error(String(error));
