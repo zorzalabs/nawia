@@ -67,6 +67,13 @@ impl Compiled {
     pub fn function(&self, index: u32) -> Option<Span> {
         self.places.get(&index).copied()
     }
+
+    /// Every function of the program with its number in the module, in no
+    /// order. A host that can't ask later, such as a browser that runs the
+    /// module in a worker, takes them along.
+    pub fn functions(&self) -> impl Iterator<Item = (u32, Span)> + '_ {
+        self.places.iter().map(|(&index, &span)| (index, span))
+    }
 }
 
 /// What a module should have on top of the program.

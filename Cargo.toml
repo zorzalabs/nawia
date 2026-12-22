@@ -20,3 +20,11 @@ all = { level = "warn", priority = -1 }
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# The compiler for the playground, built with `wasm-pack`. Every byte has to
+# be downloaded, so it is optimized for size: 505 KB with gzip instead of 644.
+[profile.web]
+inherits = "release"
+lto = true
+codegen-units = 1
+opt-level = "s"

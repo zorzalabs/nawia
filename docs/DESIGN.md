@@ -27,7 +27,7 @@ All stages are plain functions from data to data. Nothing outside the command li
 | `nawia-codegen` | WebAssembly backend |
 | `nawia-runtime` | the part of compiled programs that is written in Rust (§6). It never becomes part of the compiler |
 | `nawia` (in `crates/cli`) | the `nawia` command |
-| `nawia-wasm` (later) | browser bindings |
+| `nawia-wasm` (in `crates/wasm`) | the compiler for the playground: check, format, build and interpret, with messages as JSON |
 | `nawia-lsp` (later) | language server |
 
 Dependencies point one way, from the bottom of this table to the top. CI builds the library crates for `wasm32-unknown-unknown`, so nothing that can't run in a browser slips in.
@@ -345,4 +345,4 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). Planned: `wasm-bindgen` for the browser, `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. Planned: `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
