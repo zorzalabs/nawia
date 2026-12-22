@@ -409,7 +409,7 @@ After a dot come the fields, then the methods of the library, then every functio
 
 **Tidy on save** asks the server, which runs the formatter of `nawia fmt`. The extension turns it on for Nawia files, and a setting turns it off.
 
-**Tests** run in a VS Code that they download, with a profile of its own, so they need no editor on the computer and change no settings. CI packages the extension, installs the package as a person does, and runs the tests against that, on Linux, macOS and Windows. There is no test framework: a test is a name and a function.
+**Tests** run in a VS Code that they download, with a profile of its own, so they need no editor on the computer and change no settings. CI packages the extension, installs the package as a person does, and runs the tests against that, on Linux, macOS and Windows. There is no test framework: a test is a name and a function. If a run fails, the logs of VS Code are kept, and CI uploads them, because they say what the editor did when the tests can't.
 
 **Dependencies.** `vscode-languageclient` speaks the protocol on the editor's side, and is the only one that ships. `esbuild` puts it and our code into one file. The rest is for tests and packaging: `@vscode/test-electron`, `@vscode/vsce`, `typescript`, and `vscode-textmate` with `vscode-oniguruma`, the engine that VS Code itself colours with.
 
