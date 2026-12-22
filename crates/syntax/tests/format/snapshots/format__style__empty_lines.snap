@@ -1,0 +1,78 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"let width = 40\\nlet height = 20\\n\\n\\n\\nlet cells = width * height\\nstruct A { x: Int }\\nstruct B { y: Int }\\nfn one() -> Int { 1 }\\nfn main() {\\n  print(one())\\n}\\nfn two() -> Int { 2 }\\n\",\n\"fn main() {\\n\\n  let a = 1\\n\\n\\n\\n  let b = 2\\n  let c = 3\\n\\n}\\n\",\n\"fn f(x: Int) -> Int {\\n  match x {\\n\\n    0 => 1,\\n\\n\\n    _ => 2,\\n\\n  }\\n}\\n\",])"
+---
+let width = 40
+let height = 20
+
+
+
+let cells = width * height
+struct A { x: Int }
+struct B { y: Int }
+fn one() -> Int { 1 }
+fn main() {
+  print(one())
+}
+fn two() -> Int { 2 }
+
+----------
+
+let width = 40
+let height = 20
+
+let cells = width * height
+struct A { x: Int }
+struct B { y: Int }
+fn one() -> Int { 1 }
+
+fn main() {
+  print(one())
+}
+
+fn two() -> Int { 2 }
+
+==========
+
+fn main() {
+
+  let a = 1
+
+
+
+  let b = 2
+  let c = 3
+
+}
+
+----------
+
+fn main() {
+  let a = 1
+
+  let b = 2
+  let c = 3
+}
+
+==========
+
+fn f(x: Int) -> Int {
+  match x {
+
+    0 => 1,
+
+
+    _ => 2,
+
+  }
+}
+
+----------
+
+fn f(x: Int) -> Int {
+  match x {
+    0 => 1,
+
+    _ => 2,
+  }
+}

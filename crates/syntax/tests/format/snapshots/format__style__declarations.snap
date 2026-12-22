@@ -1,0 +1,72 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"struct Point{x:Float,y:Float}\\nenum Shape{Circle(Point,Float),Rect(Point,Point),Empty}\\n\",\n\"struct Player {\\n  name: String, score: Int }\\nenum Light {\\n  Red, Green\\n}\\n\",\n\"struct Settings { width: Int, height: Int, title: String, is_full_screen: Bool, volume: Float }\\n\",\n\"fn withdraw(account: Account, amount: Int, reason: String) -> Result<Account, BankError> {\\n  Ok(account)\\n}\\n\",\n\"fn f(\\n  a: Int) {}\\n\",])"
+---
+struct Point{x:Float,y:Float}
+enum Shape{Circle(Point,Float),Rect(Point,Point),Empty}
+
+----------
+
+struct Point { x: Float, y: Float }
+enum Shape { Circle(Point, Float), Rect(Point, Point), Empty }
+
+==========
+
+struct Player {
+  name: String, score: Int }
+enum Light {
+  Red, Green
+}
+
+----------
+
+struct Player {
+  name: String,
+  score: Int,
+}
+
+enum Light {
+  Red,
+  Green,
+}
+
+==========
+
+struct Settings { width: Int, height: Int, title: String, is_full_screen: Bool, volume: Float }
+
+----------
+
+struct Settings {
+  width: Int,
+  height: Int,
+  title: String,
+  is_full_screen: Bool,
+  volume: Float,
+}
+
+==========
+
+fn withdraw(account: Account, amount: Int, reason: String) -> Result<Account, BankError> {
+  Ok(account)
+}
+
+----------
+
+fn withdraw(
+  account: Account,
+  amount: Int,
+  reason: String,
+) -> Result<Account, BankError> {
+  Ok(account)
+}
+
+==========
+
+fn f(
+  a: Int) {}
+
+----------
+
+fn f(
+  a: Int,
+) {}

@@ -1,0 +1,43 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn   add(a:Int,b :Int)->Int{a+b}\\n\",\n\"fn main(){\\n        let x=1+2*3-(4/-5)\\n  var   y:Array<Int>=[ 1,2 , 3 ]\\ny[0]+=x%2\\n    print( \\\"{x}\\\" )\\n}\\n\",\n\"fn f(g:fn(Int,Int)->Int,h:fn())->Map<String,Array<Option<Int>>>{[:]}\\n\",\n\"fn f(a: Bool, b: Bool) -> Bool { !a&&!!b||a==b&&- -1< -2 }\\n\",])"
+---
+fn   add(a:Int,b :Int)->Int{a+b}
+
+----------
+
+fn add(a: Int, b: Int) -> Int { a + b }
+
+==========
+
+fn main(){
+        let x=1+2*3-(4/-5)
+  var   y:Array<Int>=[ 1,2 , 3 ]
+y[0]+=x%2
+    print( "{x}" )
+}
+
+----------
+
+fn main() {
+  let x = 1 + 2 * 3 - (4 / -5)
+  var y: Array<Int> = [1, 2, 3]
+  y[0] += x % 2
+  print("{x}")
+}
+
+==========
+
+fn f(g:fn(Int,Int)->Int,h:fn())->Map<String,Array<Option<Int>>>{[:]}
+
+----------
+
+fn f(g: fn(Int, Int) -> Int, h: fn()) -> Map<String, Array<Option<Int>>> { [:] }
+
+==========
+
+fn f(a: Bool, b: Bool) -> Bool { !a&&!!b||a==b&&- -1< -2 }
+
+----------
+
+fn f(a: Bool, b: Bool) -> Bool { !a && !!b || a == b && - -1 < -2 }

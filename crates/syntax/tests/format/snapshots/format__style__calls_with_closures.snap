@@ -1,0 +1,108 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn count_long(words: Array<String>) -> Int {\\n  var count = 0\\n  words.each(fn(w) {\\n    if w.length() > 8 { count += 1 }\\n  })\\n  count\\n}\\n\",\n\"fn main() {\\n  let total = numbers.fold(0, fn(sum, number) { sum + number * number + offset_of_the_number })\\n}\\n\",\n\"fn main() {\\n  run(first, fn() { print(1) }, fn() {\\n    print(2)\\n  })\\n}\\n\",\n\"fn main() {\\n  print([\\\"a very long piece of text\\\", \\\"another very long piece of text\\\", \\\"and one more\\\"])\\n  let p = Some(Point { x: 1.0000000000001, y: 2.0000000000002, z: 3.0000000000003, w: 4.0 })\\n}\\n\",\n\"fn main() {\\n  print(\\\"one long piece of text that can't be split, so it stays on its line as it is\\\")\\n}\\n\",\n\"fn main() {\\n  let x = wrap(match value {\\n    Some(n) => n\\n    None => 0\\n  })\\n}\\n\",])"
+---
+fn count_long(words: Array<String>) -> Int {
+  var count = 0
+  words.each(fn(w) {
+    if w.length() > 8 { count += 1 }
+  })
+  count
+}
+
+----------
+
+fn count_long(words: Array<String>) -> Int {
+  var count = 0
+  words.each(fn(w) {
+    if w.length() > 8 { count += 1 }
+  })
+  count
+}
+
+==========
+
+fn main() {
+  let total = numbers.fold(0, fn(sum, number) { sum + number * number + offset_of_the_number })
+}
+
+----------
+
+fn main() {
+  let total = numbers.fold(0, fn(sum, number) {
+    sum + number * number + offset_of_the_number
+  })
+}
+
+==========
+
+fn main() {
+  run(first, fn() { print(1) }, fn() {
+    print(2)
+  })
+}
+
+----------
+
+fn main() {
+  run(
+    first,
+    fn() { print(1) },
+    fn() {
+      print(2)
+    },
+  )
+}
+
+==========
+
+fn main() {
+  print(["a very long piece of text", "another very long piece of text", "and one more"])
+  let p = Some(Point { x: 1.0000000000001, y: 2.0000000000002, z: 3.0000000000003, w: 4.0 })
+}
+
+----------
+
+fn main() {
+  print([
+    "a very long piece of text",
+    "another very long piece of text",
+    "and one more",
+  ])
+  let p = Some(Point {
+    x: 1.0000000000001,
+    y: 2.0000000000002,
+    z: 3.0000000000003,
+    w: 4.0,
+  })
+}
+
+==========
+
+fn main() {
+  print("one long piece of text that can't be split, so it stays on its line as it is")
+}
+
+----------
+
+fn main() {
+  print("one long piece of text that can't be split, so it stays on its line as it is")
+}
+
+==========
+
+fn main() {
+  let x = wrap(match value {
+    Some(n) => n
+    None => 0
+  })
+}
+
+----------
+
+fn main() {
+  let x = wrap(match value {
+    Some(n) => n,
+    None => 0,
+  })
+}

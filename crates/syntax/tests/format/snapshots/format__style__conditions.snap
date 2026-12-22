@@ -1,0 +1,67 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn sign(n: Int) -> String {\\n  if n < 0 { \\\"minus\\\" } else if n == 0 { \\\"zero\\\" } else { \\\"plus\\\" }\\n}\\n\",\n\"fn sign(n: Int) -> String {\\n  if n < 0 { \\\"minus\\\" } else if n == 0 {\\n    \\\"zero\\\" } else { \\\"plus\\\" }\\n}\\n\",\n\"fn sign(n: Int) -> String {\\n  if n < 0 { \\\"a number below zero\\\" } else if n == 0 { \\\"exactly zero\\\" } else { \\\"above\\\" }\\n}\\n\",\n\"fn main() {\\n  if a {\\n  }\\n  else {\\n  }\\n  if p == Point { x: 1.0, y: 2.0 } { print(1) }\\n}\\n\",])"
+---
+fn sign(n: Int) -> String {
+  if n < 0 { "minus" } else if n == 0 { "zero" } else { "plus" }
+}
+
+----------
+
+fn sign(n: Int) -> String {
+  if n < 0 { "minus" } else if n == 0 { "zero" } else { "plus" }
+}
+
+==========
+
+fn sign(n: Int) -> String {
+  if n < 0 { "minus" } else if n == 0 {
+    "zero" } else { "plus" }
+}
+
+----------
+
+fn sign(n: Int) -> String {
+  if n < 0 {
+    "minus"
+  } else if n == 0 {
+    "zero"
+  } else {
+    "plus"
+  }
+}
+
+==========
+
+fn sign(n: Int) -> String {
+  if n < 0 { "a number below zero" } else if n == 0 { "exactly zero" } else { "above" }
+}
+
+----------
+
+fn sign(n: Int) -> String {
+  if n < 0 {
+    "a number below zero"
+  } else if n == 0 {
+    "exactly zero"
+  } else {
+    "above"
+  }
+}
+
+==========
+
+fn main() {
+  if a {
+  }
+  else {
+  }
+  if p == Point { x: 1.0, y: 2.0 } { print(1) }
+}
+
+----------
+
+fn main() {
+  if a {} else {}
+  if p == Point { x: 1.0, y: 2.0 } { print(1) }
+}

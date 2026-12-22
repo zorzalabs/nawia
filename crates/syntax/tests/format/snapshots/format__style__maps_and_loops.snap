@@ -1,0 +1,25 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn main() {\\n  var counts:Map<String,Int>=[:]\\n  for (name,age) in ages.entries() { print(\\\"{name} is {age}\\\") }\\n  for ( _ , v ) in m.entries() {\\n    print(v)\\n  }\\n  for _ in 0 .. 10 { tick() }\\n  for i in start+1 ..= end*2 { tick() }\\n}\\n\",])"
+---
+fn main() {
+  var counts:Map<String,Int>=[:]
+  for (name,age) in ages.entries() { print("{name} is {age}") }
+  for ( _ , v ) in m.entries() {
+    print(v)
+  }
+  for _ in 0 .. 10 { tick() }
+  for i in start+1 ..= end*2 { tick() }
+}
+
+----------
+
+fn main() {
+  var counts: Map<String, Int> = [:]
+  for (name, age) in ages.entries() { print("{name} is {age}") }
+  for (_, v) in m.entries() {
+    print(v)
+  }
+  for _ in 0..10 { tick() }
+  for i in start + 1..=end * 2 { tick() }
+}

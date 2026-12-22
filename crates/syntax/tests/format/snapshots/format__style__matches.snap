@@ -1,0 +1,91 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn describe(n: Int) -> String {\\n  match n { 0 => \\\"zero\\\", 1|2|3 => \\\"a few\\\"\\n    4..=99 => \\\"many\\\"\\n    n if n<0 => \\\"less than nothing\\\", _ => \\\"too many to count\\\" }\\n}\\n\",\n\"fn area(s: Shape) -> Float {\\n  match s {\\n    Circle(_,r) => { pi * r * r }\\n    Rect(a, b) => {\\n      let w = b.x - a.x\\n      w * (b.y - a.y)\\n    },\\n    Shape.Empty => 0.0\\n  }\\n}\\n\",\n\"fn f(p: Point, o: Option<Option<Int>>) {\\n  match p { Point{x:0,y} => 1, Point { x , .. } => 2, Point{..} => 3 }\\n  match o { Some(Some(- 1)) | Some(None) => 1, Some(Some(1 .. 10)) => 2, _ => 3 }\\n  match n {}\\n}\\n\",\n\"fn f(m: Move) -> Int {\\n  match m {\\n    VeryLongVariantNumberOne(steps) | VeryLongVariantNumberTwo(steps) | VeryLongVariantNumberThree(steps) => steps,\\n    _ => 0,\\n  }\\n}\\n\",])"
+---
+fn describe(n: Int) -> String {
+  match n { 0 => "zero", 1|2|3 => "a few"
+    4..=99 => "many"
+    n if n<0 => "less than nothing", _ => "too many to count" }
+}
+
+----------
+
+fn describe(n: Int) -> String {
+  match n {
+    0 => "zero",
+    1 | 2 | 3 => "a few",
+    4..=99 => "many",
+    n if n < 0 => "less than nothing",
+    _ => "too many to count",
+  }
+}
+
+==========
+
+fn area(s: Shape) -> Float {
+  match s {
+    Circle(_,r) => { pi * r * r }
+    Rect(a, b) => {
+      let w = b.x - a.x
+      w * (b.y - a.y)
+    },
+    Shape.Empty => 0.0
+  }
+}
+
+----------
+
+fn area(s: Shape) -> Float {
+  match s {
+    Circle(_, r) => { pi * r * r }
+    Rect(a, b) => {
+      let w = b.x - a.x
+      w * (b.y - a.y)
+    }
+    Shape.Empty => 0.0,
+  }
+}
+
+==========
+
+fn f(p: Point, o: Option<Option<Int>>) {
+  match p { Point{x:0,y} => 1, Point { x , .. } => 2, Point{..} => 3 }
+  match o { Some(Some(- 1)) | Some(None) => 1, Some(Some(1 .. 10)) => 2, _ => 3 }
+  match n {}
+}
+
+----------
+
+fn f(p: Point, o: Option<Option<Int>>) {
+  match p {
+    Point { x: 0, y } => 1,
+    Point { x, .. } => 2,
+    Point { .. } => 3,
+  }
+  match o {
+    Some(Some(-1)) | Some(None) => 1,
+    Some(Some(1..10)) => 2,
+    _ => 3,
+  }
+  match n {}
+}
+
+==========
+
+fn f(m: Move) -> Int {
+  match m {
+    VeryLongVariantNumberOne(steps) | VeryLongVariantNumberTwo(steps) | VeryLongVariantNumberThree(steps) => steps,
+    _ => 0,
+  }
+}
+
+----------
+
+fn f(m: Move) -> Int {
+  match m {
+    VeryLongVariantNumberOne(steps)
+      | VeryLongVariantNumberTwo(steps)
+      | VeryLongVariantNumberThree(steps) => steps,
+    _ => 0,
+  }
+}

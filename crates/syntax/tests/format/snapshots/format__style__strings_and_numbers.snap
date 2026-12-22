@@ -1,0 +1,37 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"let a = 1_000_000\\nlet b = 0xFF\\nlet c = 0b1010\\nlet d = 2.5E-3\\nlet e = 1e9\\nlet f = -9223372036854775808\\nlet g = 007\\n\",\n\"fn main() {\\n  print(\\\"hello {  names.join( \\\", \\\" )  }, you are {names.length()+1} people\\\")\\n  print(\\\"tab\\\\tquote\\\\\\\" brace \\\\{ \\\\u{1F480}   spaces   stay\\\")\\n  print(\\\"{if a {1} else {2}} and {xs.map(fn(x){x*2})}\\\")\\n}\\n\",])"
+---
+let a = 1_000_000
+let b = 0xFF
+let c = 0b1010
+let d = 2.5E-3
+let e = 1e9
+let f = -9223372036854775808
+let g = 007
+
+----------
+
+let a = 1_000_000
+let b = 0xFF
+let c = 0b1010
+let d = 2.5E-3
+let e = 1e9
+let f = -9223372036854775808
+let g = 007
+
+==========
+
+fn main() {
+  print("hello {  names.join( ", " )  }, you are {names.length()+1} people")
+  print("tab\tquote\" brace \{ \u{1F480}   spaces   stay")
+  print("{if a {1} else {2}} and {xs.map(fn(x){x*2})}")
+}
+
+----------
+
+fn main() {
+  print("hello {names.join(", ")}, you are {names.length() + 1} people")
+  print("tab\tquote\" brace \{ \u{1F480}   spaces   stay")
+  print("{if a { 1 } else { 2 }} and {xs.map(fn(x) { x * 2 })}")
+}

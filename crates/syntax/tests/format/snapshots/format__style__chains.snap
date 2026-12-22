@@ -1,0 +1,66 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn adults(people: Array<Person>) -> Array<String> {\\n  people\\n    .filter(fn(p) { p.age >= 18 })\\n    .map(fn(p) { p.name })\\n}\\n\",\n\"fn adults(people: Array<Person>) -> Array<String> {\\n  people.filter(fn(p) { p.age >= 18 }).map(fn(p) { p.name })\\n}\\n\",\n\"fn main() {\\n  let names = people.filter(fn(person) { person.age >= 18 }).map(fn(person) { person.name }).sorted()\\n  let n = game.board.cells[0][1].neighbours().length()\\n  let first = text.trim().split(\\\",\\\").first()?.parse_int()?\\n}\\n\",\n\"fn main() {\\n  let x = config.\\n    server.port\\n  let y = open(\\\"Weles\\\")\\n    .deposit(50).deposit(20)\\n}\\n\",])"
+---
+fn adults(people: Array<Person>) -> Array<String> {
+  people
+    .filter(fn(p) { p.age >= 18 })
+    .map(fn(p) { p.name })
+}
+
+----------
+
+fn adults(people: Array<Person>) -> Array<String> {
+  people
+    .filter(fn(p) { p.age >= 18 })
+    .map(fn(p) { p.name })
+}
+
+==========
+
+fn adults(people: Array<Person>) -> Array<String> {
+  people.filter(fn(p) { p.age >= 18 }).map(fn(p) { p.name })
+}
+
+----------
+
+fn adults(people: Array<Person>) -> Array<String> {
+  people.filter(fn(p) { p.age >= 18 }).map(fn(p) { p.name })
+}
+
+==========
+
+fn main() {
+  let names = people.filter(fn(person) { person.age >= 18 }).map(fn(person) { person.name }).sorted()
+  let n = game.board.cells[0][1].neighbours().length()
+  let first = text.trim().split(",").first()?.parse_int()?
+}
+
+----------
+
+fn main() {
+  let names = people
+    .filter(fn(person) { person.age >= 18 })
+    .map(fn(person) { person.name })
+    .sorted()
+  let n = game.board.cells[0][1].neighbours().length()
+  let first = text.trim().split(",").first()?.parse_int()?
+}
+
+==========
+
+fn main() {
+  let x = config.
+    server.port
+  let y = open("Weles")
+    .deposit(50).deposit(20)
+}
+
+----------
+
+fn main() {
+  let x = config.server.port
+  let y = open("Weles")
+    .deposit(50)
+    .deposit(20)
+}

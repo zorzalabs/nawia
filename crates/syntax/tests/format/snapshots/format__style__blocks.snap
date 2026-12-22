@@ -1,0 +1,80 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn one() -> Int { 1 }\\nfn two() -> Int {\\n  2\\n}\\nfn nothing() { }\\nfn also_nothing() {\\n}\\n\",\n\"fn main() {\\n  for i in 0..3 { print(3 - i) }\\n  for i in 0..=3 {\\n    print(i)\\n  }\\n  while true { break }\\n}\\n\",\n\"fn main() { let x = 1\\n  print(x) }\\n\",\n\"fn describe(shape: Shape, scale: Float, name: String) -> String { \\\"{name}: {area(shape) * scale}\\\" }\\n\",\n\"fn main() {\\n  let double = fn(x: Int) -> Int { x * 2 }\\n  let nothing = fn() {}\\n  let block = { 1 }\\n}\\n\",])"
+---
+fn one() -> Int { 1 }
+fn two() -> Int {
+  2
+}
+fn nothing() { }
+fn also_nothing() {
+}
+
+----------
+
+fn one() -> Int { 1 }
+
+fn two() -> Int {
+  2
+}
+
+fn nothing() {}
+fn also_nothing() {}
+
+==========
+
+fn main() {
+  for i in 0..3 { print(3 - i) }
+  for i in 0..=3 {
+    print(i)
+  }
+  while true { break }
+}
+
+----------
+
+fn main() {
+  for i in 0..3 { print(3 - i) }
+  for i in 0..=3 {
+    print(i)
+  }
+  while true { break }
+}
+
+==========
+
+fn main() { let x = 1
+  print(x) }
+
+----------
+
+fn main() {
+  let x = 1
+  print(x)
+}
+
+==========
+
+fn describe(shape: Shape, scale: Float, name: String) -> String { "{name}: {area(shape) * scale}" }
+
+----------
+
+fn describe(shape: Shape, scale: Float, name: String) -> String {
+  "{name}: {area(shape) * scale}"
+}
+
+==========
+
+fn main() {
+  let double = fn(x: Int) -> Int { x * 2 }
+  let nothing = fn() {}
+  let block = { 1 }
+}
+
+----------
+
+fn main() {
+  let double = fn(x: Int) -> Int { x * 2 }
+  let nothing = fn() {}
+  let block = { 1 }
+}

@@ -1,0 +1,87 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn main() {\\n  let total = first_price * first_count + second_price * second_count + third_price * third_count\\n  let ok = is_ready && (has_started || can_start_now) && !is_finished && number_of_players > 1\\n}\\n\",\n\"fn main() {\\n  if is_ready && has_started && number_of_players > 1 && number_of_players < most_players { start() }\\n  while position < length_of_the_text && text_as_characters[position] != closing_quote {\\n    position += 1\\n  }\\n}\\n\",\n\"fn main() {\\n  let x = a +\\n    b\\n  let y = a\\n    + b\\n}\\n\",\n\"fn main() {\\n  for word in text.to_lower().split(\\\" \\\").filter(fn(w) { !w.is_empty() }).map(fn(w) { w.trim() }) {\\n    print(word)\\n  }\\n  if words\\n    .filter(is_long).length() > 3 { print(1) }\\n}\\n\",])"
+---
+fn main() {
+  let total = first_price * first_count + second_price * second_count + third_price * third_count
+  let ok = is_ready && (has_started || can_start_now) && !is_finished && number_of_players > 1
+}
+
+----------
+
+fn main() {
+  let total = first_price * first_count +
+    second_price * second_count +
+    third_price * third_count
+  let ok = is_ready &&
+    (has_started || can_start_now) &&
+    !is_finished &&
+    number_of_players > 1
+}
+
+==========
+
+fn main() {
+  if is_ready && has_started && number_of_players > 1 && number_of_players < most_players { start() }
+  while position < length_of_the_text && text_as_characters[position] != closing_quote {
+    position += 1
+  }
+}
+
+----------
+
+fn main() {
+  if is_ready &&
+      has_started &&
+      number_of_players > 1 &&
+      number_of_players < most_players {
+    start()
+  }
+  while position < length_of_the_text &&
+      text_as_characters[position] != closing_quote {
+    position += 1
+  }
+}
+
+==========
+
+fn main() {
+  let x = a +
+    b
+  let y = a
+    + b
+}
+
+----------
+
+fn main() {
+  let x = a + b
+  let y = a + b
+}
+
+==========
+
+fn main() {
+  for word in text.to_lower().split(" ").filter(fn(w) { !w.is_empty() }).map(fn(w) { w.trim() }) {
+    print(word)
+  }
+  if words
+    .filter(is_long).length() > 3 { print(1) }
+}
+
+----------
+
+fn main() {
+  for word in text
+      .to_lower()
+      .split(" ")
+      .filter(fn(w) { !w.is_empty() })
+      .map(fn(w) { w.trim() }) {
+    print(word)
+  }
+  if words
+      .filter(is_long)
+      .length() > 3 {
+    print(1)
+  }
+}

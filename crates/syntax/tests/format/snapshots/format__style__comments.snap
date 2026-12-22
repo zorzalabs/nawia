@@ -1,0 +1,182 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"// The start.\\n\\n/// Adds.\\nfn add(a: Int, b: Int) -> Int {\\n  // First this.\\n  let sum = a + b // the sum\\n  sum   // done\\n}\\n// The end.\\n\",\n\"fn copies() {\\n  let before = [1, 2, 3]\\n  var after = before\\n  after.push(4)\\n  print(before) // [1, 2, 3]\\n  print(after) // [1, 2, 3, 4]\\n\\n  print(1) // alone\\n}\\n\",\n\"let xs = [\\n  1, // one\\n  // before two\\n  2,\\n  3\\n  // the end\\n]\\nenum Shape {\\n  /// Round.\\n  Circle(Float), // r\\n  Square(Float),\\n}\\n\",\n\"fn main() {\\n  let total = add(1, // the first\\n    2)\\n  f(// why\\n  )\\n}\\n\",\n\"fn main() { // start\\n  if a { // then\\n    b()\\n  } else {\\n    // nothing to do\\n  }\\n  // the end\\n}\\n\",\n\"fn main() {\\n  let ok = a && // because\\n    b\\n  let x = match y { // look\\n    1 => 2, // two\\n    // otherwise\\n    _ => 3\\n  }\\n}\\n\",\n\"fn main() {\\n  people\\n    // only adults\\n    .filter(is_adult)\\n    .map(name) // their names\\n}\\n\",\n\"//no space\\n////four\\n///doc\\nlet x = 1 //x\\n\",])"
+---
+// The start.
+
+/// Adds.
+fn add(a: Int, b: Int) -> Int {
+  // First this.
+  let sum = a + b // the sum
+  sum   // done
+}
+// The end.
+
+----------
+
+// The start.
+
+/// Adds.
+fn add(a: Int, b: Int) -> Int {
+  // First this.
+  let sum = a + b  // the sum
+  sum              // done
+}
+// The end.
+
+==========
+
+fn copies() {
+  let before = [1, 2, 3]
+  var after = before
+  after.push(4)
+  print(before) // [1, 2, 3]
+  print(after) // [1, 2, 3, 4]
+
+  print(1) // alone
+}
+
+----------
+
+fn copies() {
+  let before = [1, 2, 3]
+  var after = before
+  after.push(4)
+  print(before)  // [1, 2, 3]
+  print(after)   // [1, 2, 3, 4]
+
+  print(1)  // alone
+}
+
+==========
+
+let xs = [
+  1, // one
+  // before two
+  2,
+  3
+  // the end
+]
+enum Shape {
+  /// Round.
+  Circle(Float), // r
+  Square(Float),
+}
+
+----------
+
+let xs = [
+  1,  // one
+  // before two
+  2,
+  3,
+  // the end
+]
+
+enum Shape {
+  /// Round.
+  Circle(Float),  // r
+  Square(Float),
+}
+
+==========
+
+fn main() {
+  let total = add(1, // the first
+    2)
+  f(// why
+  )
+}
+
+----------
+
+fn main() {
+  let total = add(
+    1,  // the first
+    2,
+  )
+  f(
+    // why
+  )
+}
+
+==========
+
+fn main() { // start
+  if a { // then
+    b()
+  } else {
+    // nothing to do
+  }
+  // the end
+}
+
+----------
+
+fn main() {
+  // start
+  if a {
+    // then
+    b()
+  } else {
+    // nothing to do
+  }
+  // the end
+}
+
+==========
+
+fn main() {
+  let ok = a && // because
+    b
+  let x = match y { // look
+    1 => 2, // two
+    // otherwise
+    _ => 3
+  }
+}
+
+----------
+
+fn main() {
+  // because
+  let ok = a && b
+  let x = match y {
+    // look
+    1 => 2,  // two
+    // otherwise
+    _ => 3,
+  }
+}
+
+==========
+
+fn main() {
+  people
+    // only adults
+    .filter(is_adult)
+    .map(name) // their names
+}
+
+----------
+
+fn main() {
+  people
+    // only adults
+    .filter(is_adult)
+    .map(name)  // their names
+}
+
+==========
+
+//no space
+////four
+///doc
+let x = 1 //x
+
+----------
+
+//no space
+////four
+///doc
+let x = 1  //x

@@ -1,0 +1,112 @@
+---
+source: crates/syntax/tests/format/style.rs
+expression: "show(&\n[\"fn main() {\\n  let xs = [1,\\n    2,\\n    3]\\n  print(max(1,\\n  2))\\n}\\n\",\n\"fn main() {\\n  let names = [\\\"Mokosz\\\", \\\"Weles\\\", \\\"Perun\\\", \\\"Swarog\\\", \\\"Dadzbog\\\", \\\"Strzybog\\\", \\\"Chors\\\"]\\n  let total = add_all_of_them(first_number, second_number, third_number, fourth_number)\\n}\\n\",\n\"fn main() {\\n  let xs = [\\n    1, 2,\\n    3]\\n  let p = Point {\\n    x: 1.0, y: 2.0 }\\n  let q = Point { x: 1.0,\\n    y: 2.0 }\\n}\\n\",\n\"fn main() {\\n  let empty = [ ]\\n  let none = [ : ]\\n  let ages = [\\\"Ada\\\":36,\\\"Alan\\\" : 41]\\n  let unit = ( )\\n  f( )\\n}\\n\",\n\"let primes = [\\n  2, 3,\\n\\n\\n  5,\\n  7\\n]\\n\",])"
+---
+fn main() {
+  let xs = [1,
+    2,
+    3]
+  print(max(1,
+  2))
+}
+
+----------
+
+fn main() {
+  let xs = [1, 2, 3]
+  print(max(1, 2))
+}
+
+==========
+
+fn main() {
+  let names = ["Mokosz", "Weles", "Perun", "Swarog", "Dadzbog", "Strzybog", "Chors"]
+  let total = add_all_of_them(first_number, second_number, third_number, fourth_number)
+}
+
+----------
+
+fn main() {
+  let names = [
+    "Mokosz",
+    "Weles",
+    "Perun",
+    "Swarog",
+    "Dadzbog",
+    "Strzybog",
+    "Chors",
+  ]
+  let total = add_all_of_them(
+    first_number,
+    second_number,
+    third_number,
+    fourth_number,
+  )
+}
+
+==========
+
+fn main() {
+  let xs = [
+    1, 2,
+    3]
+  let p = Point {
+    x: 1.0, y: 2.0 }
+  let q = Point { x: 1.0,
+    y: 2.0 }
+}
+
+----------
+
+fn main() {
+  let xs = [
+    1,
+    2,
+    3,
+  ]
+  let p = Point {
+    x: 1.0,
+    y: 2.0,
+  }
+  let q = Point { x: 1.0, y: 2.0 }
+}
+
+==========
+
+fn main() {
+  let empty = [ ]
+  let none = [ : ]
+  let ages = ["Ada":36,"Alan" : 41]
+  let unit = ( )
+  f( )
+}
+
+----------
+
+fn main() {
+  let empty = []
+  let none = [:]
+  let ages = ["Ada": 36, "Alan": 41]
+  let unit = ()
+  f()
+}
+
+==========
+
+let primes = [
+  2, 3,
+
+
+  5,
+  7
+]
+
+----------
+
+let primes = [
+  2,
+  3,
+
+  5,
+  7,
+]
