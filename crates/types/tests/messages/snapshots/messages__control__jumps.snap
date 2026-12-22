@@ -19,3 +19,5 @@ error[E0208]: `continue` works only in a loop
 
   3 |   continue
     |   ^^^^^^^^ there is no loop around this
+
+  help: leave it out. To leave the function, write `return`

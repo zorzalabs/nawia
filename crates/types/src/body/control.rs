@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::ast::{self, Binding, ForNames, Iterable};
 
-use super::{Body, Variable, VariableKind, Want, Why};
+use super::{Body, Decider, Variable, VariableKind, Want, Why};
 use crate::infer::Origin;
 use crate::tree::{Block, Expr, ExprKind, Stmt, StmtKind};
 use crate::{Type, errors};
@@ -341,7 +341,15 @@ impl Body<'_> {
             None => {
                 if self.unknowns.unify(&Type::Unit, &want.ty, span).is_err() {
                     let wanted = self.globals.one(&self.unknowns.fill(&want.ty));
-                    let error = errors::return_without_value(span, &wanted);
+                    let ty = match &want.why.decider {
+                        Decider::Result { ty, .. } => self.globals.show(ty),
+                        _ => String::new(),
+                    };
+                    let function = match &want.why.decider {
+                        Decider::Result { function, .. } => Some((function.as_str(), ty.as_str())),
+                        _ => None,
+                    };
+                    let error = errors::return_without_value(span, &wanted, function);
                     self.reports.add(match want.why.span {
                         Some(span) => error.with_label(span, want.why.text.as_str()),
                         None => error,

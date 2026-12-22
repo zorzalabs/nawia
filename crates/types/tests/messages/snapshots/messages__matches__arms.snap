@@ -12,6 +12,9 @@ error[E0301]: this should be a Float, but it is a String
   6 |     Square(r) => "a",
     |                  ^^^ this is a String
 
+  help: if `f` should return a String, change its result type to `String`. If
+  not, return a Float here
+
 ----------
 
 error[E0301]: this should be a Bool, but it is a Float
@@ -22,6 +25,11 @@ error[E0301]: this should be a Bool, but it is a Float
     |                  ^ this is a Float
 
   The condition of a `match` arm has to be a Bool.
+
+  help: compare it with something
+
+  6 |     Square(r) if r != 0.0 => r,
+    |                   ~~~~~~~
 
 ----------
 

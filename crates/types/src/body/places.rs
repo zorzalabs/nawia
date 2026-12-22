@@ -4,7 +4,7 @@ use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::ast;
 
 use super::operators::Side;
-use super::{Body, VariableKind, Want, Why};
+use super::{Body, Decider, VariableKind, Want, Why};
 use crate::built_in::BuiltIn;
 use crate::tree::{Place, StepKind, StmtKind};
 use crate::{Type, errors};
@@ -41,7 +41,13 @@ impl Body<'_> {
         let one = self.globals.one(&self.unknowns.fill(&place.ty));
         let want = Want {
             ty: place.ty.clone(),
-            why: Why::new(declared, format!("`{}` is {one}", self.code(place.span))),
+            why: Why::new(declared, format!("`{}` is {one}", self.code(place.span))).decided_by(
+                Decider::Variable {
+                    code: self.code(place.span).to_string(),
+                    ty: place.ty.clone(),
+                    is_whole: place.steps.is_empty(),
+                },
+            ),
         };
         let value = self.expr(value, Some(&want));
         Some(StmtKind::Assign { place, op, value })

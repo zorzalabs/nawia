@@ -140,6 +140,9 @@ error[E0201]: there is nothing called `y` here
   2 | y
     | ^ not a known name
 
+  help: if it is new, declare it first: `let y = ...`. If it belongs to
+  another function, pass it in as a parameter
+
 [1, 2, 1] : Array<Int>
 ";
     assert_eq!(session(input), wanted);

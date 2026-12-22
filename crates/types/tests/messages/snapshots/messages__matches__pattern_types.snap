@@ -11,6 +11,9 @@ error[E0402]: this pattern is for an Int, but the value is a Shape
   6 |     5 => 1.0,
     |     ^ this can never fit
 
+  help: a pattern for a Shape is one of its variants: `Circle`, `Square` and
+  `Empty`
+
 ----------
 
 error[E0402]: `Red` is a variant of Color, but the value is a Shape
@@ -21,6 +24,9 @@ error[E0402]: `Red` is a variant of Color, but the value is a Shape
     |         - this is a Shape
   6 |     Red => 1.0,
     |     ^^^ this can never fit
+
+  help: a pattern for a Shape is one of its variants: `Circle`, `Square` and
+  `Empty`
 
 ----------
 
@@ -61,6 +67,9 @@ error[E0402]: this pattern is for a Color, but the value is a Shape
   6 |     Color.Red => 1.0,
     |     ^^^^^^^^^ this can never fit
 
+  help: a pattern for a Shape is one of its variants: `Circle`, `Square` and
+  `Empty`
+
 ----------
 
 error[E0402]: this pattern is for a Point, but the value is a Shape
@@ -71,6 +80,9 @@ error[E0402]: this pattern is for a Point, but the value is a Shape
     |         - this is a Shape
   6 |     Point { x, y } => 1.0,
     |     ^^^^^ this can never fit
+
+  help: a pattern for a Shape is one of its variants: `Circle`, `Square` and
+  `Empty`
 
 ----------
 

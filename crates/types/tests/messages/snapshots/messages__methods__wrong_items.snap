@@ -41,6 +41,8 @@ error[E0319]: `max` doesn't work on a String
 
   It works on two Ints or two Floats.
 
+  help: Strings can be compared with `<` and `>`: `if a > b { a } else { b }`
+
 ----------
 
 error[E0314]: functions can't be compared
@@ -52,3 +54,6 @@ error[E0314]: functions can't be compared
 
   There is no way to find out whether two functions always do the same. So
   `==` and `!=` work only on values without functions in them.
+
+  help: compare something that tells them apart, such as a name or a number
+  that you keep next to each function

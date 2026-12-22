@@ -20,6 +20,10 @@ error[E0308]: Int takes no types in `< >`
   1 | struct A { x: Array, y: Int<Int>, z: Result<Int> }
     |                         ^^^^^^^^ too many types
 
+  help: write only `Int`
+
+  1 | struct A { x: Array, y: Int, z: Result<Int> }
+
 ----------
 
 error[E0308]: Result takes 2 types in `< >`, but this has 1
@@ -42,3 +46,7 @@ error[E0308]: B takes no types in `< >`
     |               ^^^^^^ too many types
 
   Only built-in types such as `Array<Int>` take other types in this version.
+
+  help: write only `B`
+
+  1 | struct A { x: B }

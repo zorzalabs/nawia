@@ -508,8 +508,13 @@ impl Body<'_> {
             Needs::Numbers => {
                 if !works_on(ast::BinaryOp::Subtract, &ty) {
                     let error = errors::wrong_items(self.code(span), span, &one);
-                    self.reports
-                        .add(error.with_explanation("It works on two Ints or two Floats."));
+                    let error = error.with_explanation("It works on two Ints or two Floats.");
+                    self.reports.add(match ty {
+                        Type::String => error.with_help(
+                            "Strings can be compared with `<` and `>`: `if a > b { a } else { b }`",
+                        ),
+                        _ => error,
+                    });
                 }
             }
         }
@@ -564,6 +569,10 @@ impl Body<'_> {
                         "There is a function called `{}`, but its first parameter has \
                          another type.",
                         name.text
+                    ))
+                    .with_help(format!(
+                        "use it on {one}, or write a function with another name for {}",
+                        globals.one(&ty)
                     ));
             }
         } else if let Some(better) = foreign.or_else(|| similar(&name.text, names)) {
@@ -575,6 +584,12 @@ impl Body<'_> {
                 "{} has this method. Get the value out first, with `match`, `?` or `map`",
                 globals.show(inner)
             ));
+        } else if !methods.is_empty() && methods.len() <= 6 {
+            let methods: Vec<String> = methods.iter().map(|name| format!("`{name}`")).collect();
+            error = error.with_help(match &methods[..] {
+                [only] => format!("its only method is {only}"),
+                methods => format!("its methods are {}", errors::listed(methods)),
+            });
         }
         self.reports.join(format!("{shown}.{}", name.text), error);
     }

@@ -102,6 +102,8 @@ impl Body<'_> {
         let locals = self.scopes.iter().flat_map(|scope| scope.keys());
         let names = (locals.chain(globals.values.keys())).map(String::as_str);
         let names = names.chain(BuiltIn::NAMES.iter().copied()).chain(["pi"]);
+        // A misspelled keyword that stands alone looks like a name.
+        let names = names.chain(["true", "false", "return", "break", "continue"]);
         let error = errors::unknown_name(span, name);
         if globals.session_variables.contains(name) {
             return self
@@ -113,7 +115,10 @@ impl Body<'_> {
             .or_else(|| similar(name, names))
         {
             Some(better) => errors::did_you_mean(error, span, better),
-            None => error,
+            None => error.with_help(format!(
+                "if it is new, declare it first: `let {name} = ...`. If it belongs to another \
+                 function, pass it in as a parameter"
+            )),
         };
         self.reports.join(name, error);
     }

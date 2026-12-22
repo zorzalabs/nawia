@@ -1,6 +1,6 @@
 ---
 source: crates/types/tests/messages/calls.rs
-expression: "crate ::\nshow(&\n[&[GCD, \"fn f() -> Int {\\n  gcd(1, \\\"2\\\")\\n}\\n\"].concat(),\n\"fn apply(f: fn(Int) -> Int) -> Int {\\n  f(true)\\n}\\n\",\n&[GCD, \"fn f() -> String {\\n  gcd(1, 2)\\n}\\n\"].concat(),\n&[GCD,\n\"fn f() -> Int {\\n  let g: fn(Int) -> Int = gcd\\n  g(1)\\n}\\n\"].concat(),])"
+expression: "crate ::\nshow(&\n[&[GCD, \"fn f() -> Int {\\n  gcd(1, \\\"2\\\")\\n}\\n\"].concat(),\n\"fn apply(f: fn(Int) -> Int) -> Int {\\n  f(true)\\n}\\n\",\n&[GCD, \"fn f() -> String {\\n  gcd(1, 2)\\n}\\n\"].concat(),\n&[GCD,\n\"fn f() -> Int {\\n  let g: fn(Int) -> Int = gcd\\n  g(1)\\n}\\n\"].concat(),\n\"fn greet(name: String) {\\n  print(name)\\n}\\nfn f() {\\n  greet([\\\"Ada\\\"])\\n}\\n\",])"
 ---
 error[E0301]: this should be an Int, but it is a String
 
@@ -54,3 +54,22 @@ error[E0301]: this should be a function `fn(Int) -> Int`, but it is a function `
     |          --------------   ^^^ this is a function `fn(Int, Int) -> Int`
     |          |
     |          the type fn(Int) -> Int is written here
+
+  help: if `g` should hold a function `fn(Int, Int) -> Int`, change the type
+  to `fn(Int, Int) -> Int`. If it should hold a function `fn(Int) -> Int`,
+  give it one here
+
+----------
+
+error[E0301]: this should be a String, but it is an Array<String>
+
+  test.nwa:5:9
+
+  1 | fn greet(name: String) {
+    |                ------ `greet` takes a String here
+  ...
+  5 |   greet(["Ada"])
+    |         ^^^^^^^ this is an Array<String>
+
+  help: if `greet` should take an Array<String> here, change the type of its
+  parameter `name` to `Array<String>`. If not, pass a String

@@ -178,9 +178,35 @@ impl Body<'_> {
             Type::Option(_) => error.with_help("for the value in an Option, write `Some(...)`"),
             Type::Result(..) => error.with_help("for the value in a Result, write `Ok(...)`"),
             Type::Float => error.with_help("a Float can't be matched. Use `if` to compare it"),
-            _ => error,
+            ty => match self.patterns_for(&ty) {
+                Some(help) => error.with_help(help),
+                None => error,
+            },
         });
         false
+    }
+
+    /// Which patterns fit a value of this type, as advice.
+    fn patterns_for(&self, ty: &Type) -> Option<String> {
+        let globals = self.globals;
+        let name = globals.show(ty);
+        Some(match ty {
+            Type::Enum(id) => {
+                let variants: Vec<String> = (globals.variant_names(Owner::Enum(*id)).iter())
+                    .map(|name| format!("`{name}`"))
+                    .collect();
+                format!(
+                    "a pattern for {} is one of its variants: {}",
+                    globals.one(ty),
+                    errors::listed(&variants)
+                )
+            }
+            Type::Struct(_) => format!("write a pattern with its fields: `{name} {{ ... }}`"),
+            Type::Int => "write a number or a range, as in `0` or `1..10`".to_string(),
+            Type::String => "write a text in quotes, as in `\"yes\"`".to_string(),
+            Type::Bool => "write `true` or `false`".to_string(),
+            _ => return None,
+        })
     }
 
     /// Checks the patterns in one that makes no sense. Their names still count
@@ -263,8 +289,13 @@ impl Body<'_> {
             let of_value = globals.one(&self.unknowns.fill(&want.ty));
             let other = globals.owner_name(other.owner);
             let error = errors::variant_of_other(name.span, &name.text, other, &of_value);
-            self.reports.add(match want.why.span {
+            let error = match want.why.span {
                 Some(span) => error.with_label(span, want.why.text.as_str()),
+                None => error,
+            };
+            let wanted = self.unknowns.fill(&want.ty);
+            self.reports.add(match self.patterns_for(&wanted) {
+                Some(help) => error.with_help(help),
                 None => error,
             });
         } else {
@@ -664,6 +695,12 @@ impl Body<'_> {
                         self.with_meant_variant(warning, arm, ty)
                     }
                     _ => warning,
+                };
+                let warning = match (warning.help.is_empty(), all) {
+                    (false, _) => warning,
+                    (true, true) => warning
+                        .with_help("remove this arm, or move it above the one that covers it"),
+                    (true, false) => warning.with_help("remove this side of the `|`"),
                 };
                 self.reports.add(warning);
             }

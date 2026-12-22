@@ -13,6 +13,9 @@ error[E0303]: `+=` doesn't work on an Int and a Float
 
   Types never convert by themselves, not even numbers.
 
+  help: `x` is an Int and stays one. Make it a Float from the start, or use an
+  Int on the right
+
 ----------
 
 error[E0303]: `*=` doesn't work on a Float and an Int

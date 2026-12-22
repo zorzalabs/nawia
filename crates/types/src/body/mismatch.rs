@@ -2,7 +2,7 @@
 
 use nawia_diagnostics::{Edit, Span};
 
-use super::{Body, Want};
+use super::{Body, Decider, Want};
 use crate::infer::Clash;
 use crate::tree::{Expr, ExprKind};
 use crate::{Type, errors};
@@ -63,8 +63,95 @@ impl Body<'_> {
             && !(self.is_in_constant() && edits.iter().any(is_call))
         {
             error = error.with_fix(message, edits);
+        } else if let Some(advice) = self.advice(value, want, &found, &wanted) {
+            error = error.with_help(advice);
         }
         self.reports.add(error);
+    }
+
+    /// What to do about a value that has the wrong type and can't be turned
+    /// into the right one. Often it isn't clear which side is wrong: the value,
+    /// or the code that says what it should be. Then each of the two likely
+    /// meanings gets its fix.
+    fn advice(&self, value: &Expr, want: &Want, found: &Type, wanted: &Type) -> Option<String> {
+        let globals = self.globals;
+        let (a_found, a_wanted) = (globals.one(found), globals.one(wanted));
+        // Whether the type of the value can be written in the other place.
+        let can_be_written = *found != Type::Unit && is_whole(found);
+        let found_type = globals.show(found);
+        // Whether the whole type of that place is in question, and not a part
+        // of it, as for the `1` in `let x: Option<String> = Some(1)`.
+        let is_all_of = |ty: &Type| self.unknowns.fill(ty) == *wanted;
+        if want.why.is_branch {
+            return Some(match can_be_written {
+                true => format!(
+                    "all branches have to give the same type. Change this one to give \
+                     {a_wanted}, or the first one to give {a_found}"
+                ),
+                false => {
+                    format!("all branches have to give the same type, so give {a_wanted} here too")
+                }
+            });
+        }
+        Some(match &want.why.decider {
+            Decider::Written { name, ty } if can_be_written && is_all_of(ty) => {
+                let is_text_for_number = matches!(value.kind, ExprKind::String(_))
+                    && matches!(wanted, Type::Int | Type::Float);
+                match is_text_for_number {
+                    true => format!(
+                        "if `{name}` should hold text, change the type to `String`. If it \
+                         should hold a number, write the number without quotes"
+                    ),
+                    false => format!(
+                        "if `{name}` should hold {a_found}, change the type to `{found_type}`. \
+                         If it should hold {a_wanted}, give it one here"
+                    ),
+                }
+            }
+            Decider::Result { function, ty }
+                if can_be_written && is_all_of(ty) && function != "main" =>
+            {
+                format!(
+                    "if `{function}` should return {a_found}, change its result type to \
+                     `{found_type}`. If not, return {a_wanted} here"
+                )
+            }
+            Decider::Param { function, name, ty } if can_be_written && is_all_of(ty) => format!(
+                "if `{function}` should take {a_found} here, change the type of its parameter \
+                 `{name}` to `{found_type}`. If not, pass {a_wanted}"
+            ),
+            Decider::Field { name, of, ty } if can_be_written && is_all_of(ty) => format!(
+                "if `{name}` should hold {a_found}, change its type in `{of}` to \
+                 `{found_type}`. If not, give it {a_wanted} here"
+            ),
+            Decider::Written { name, .. } => {
+                format!("give it {a_wanted} here, or change the type that is written for `{name}`")
+            }
+            Decider::Variable {
+                code,
+                ty,
+                is_whole: true,
+            } if can_be_written && is_all_of(ty) => {
+                format!("`{code}` keeps its type. For {a_found}, make a new variable with `let`")
+            }
+            Decider::Variable { code, ty, .. } if is_all_of(ty) => {
+                format!("`{code}` keeps its type, so give it {a_wanted}")
+            }
+            Decider::First {
+                what: what @ "items of an array",
+            } => format!(
+                "all {what} have the same type, so make this one {a_wanted} too. For values \
+                 of different kinds, make an enum with one variant for each kind"
+            ),
+            Decider::First { what } => {
+                format!("all {what} have the same type, so make this one {a_wanted} too")
+            }
+            Decider::ClosureResults if can_be_written => format!(
+                "change this to give {a_wanted}, or the other results of the closure to give \
+                 {a_found}"
+            ),
+            _ => return None,
+        })
     }
 
     /// A way to turn a value into one of another type.
@@ -136,6 +223,11 @@ impl Body<'_> {
                 let message = "compare it with something".to_string();
                 (message, vec![Edit::new(end, " != 0")])
             }
+            (Type::Float, Type::Bool) => {
+                let end = Span::at(value.span.end);
+                let message = "compare it with something".to_string();
+                (message, vec![Edit::new(end, " != 0.0")])
+            }
             (Type::String | Type::Array(_), Type::Bool) => {
                 let mut edits = self.call_after(value, "is_empty");
                 edits.insert(0, Edit::new(Span::at(value.span.start), "!"));
@@ -183,6 +275,12 @@ impl Body<'_> {
             false => vec![Edit::new(end, format!(".{method}()"))],
         }
     }
+}
+
+/// Whether every part of a type is known, so that it can be written down.
+fn is_whole(ty: &Type) -> bool {
+    !matches!(ty, Type::Unknown(_) | Type::Error | Type::Never)
+        && ty.parts().into_iter().all(is_whole)
 }
 
 /// The edits that turn `x` into `Some(x)`.

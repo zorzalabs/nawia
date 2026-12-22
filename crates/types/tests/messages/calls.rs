@@ -13,6 +13,7 @@ snapshots! {
         "fn apply(f: fn(Int) -> Int) -> Int {\n  f(true)\n}\n",
         &[GCD, "fn f() -> String {\n  gcd(1, 2)\n}\n"].concat(),
         &[GCD, "fn f() -> Int {\n  let g: fn(Int) -> Int = gcd\n  g(1)\n}\n"].concat(),
+        "fn greet(name: String) {\n  print(name)\n}\nfn f() {\n  greet([\"Ada\"])\n}\n",
     ];
     wrong_count: [
         &[GCD, "fn f() -> Int {\n  gcd(1)\n}\n"].concat(),

@@ -11,6 +11,9 @@ error[E0307]: this can't be called, because it is an Int
   3 |   x(2)
     |   ^ this is not a function
 
+  help: to multiply, write a `*` in front of the `(`. To use only the value,
+  leave out the `( )` and what is in them
+
 ----------
 
 error[E0307]: this can't be called, because it is an Int
@@ -25,6 +28,9 @@ error[E0307]: this can't be called, because it is an Int
   There is also a function called `size`, but the variable hides it. Give one
   of them another name.
 
+  help: to multiply, write a `*` in front of the `(`. To use only the value,
+  leave out the `( )` and what is in them
+
 ----------
 
 error[E0307]: this can't be called, because it is a String
@@ -33,3 +39,5 @@ error[E0307]: this can't be called, because it is a String
 
   2 |   "a"(2)
     |   ^^^ this is not a function
+
+  help: to use the value, leave out the `( )` and what is in them

@@ -11,6 +11,8 @@ error[E0301]: this should be an Int, but it is a String
     |          |
     |          the type Option<Int> is written here
 
+  help: give it an Int here, or change the type that is written for `x`
+
 ----------
 
 error[E0301]: this should be a String, but it is an Int

@@ -66,3 +66,6 @@ error[E0303]: `==` doesn't work on an Int and a String
     |           this is an Int
 
   Both sides need to have the same type.
+
+  help: `to_string()` turns a number into text, and `parse_int()` reads a
+  number from text

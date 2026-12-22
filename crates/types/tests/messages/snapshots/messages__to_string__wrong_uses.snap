@@ -26,6 +26,8 @@ error[E0306]: `to_string` takes no values, but gets 1
   8 | fn f(p: P) { print(p.to_string(1)) }
     |                                ^ this one is too much
 
+  help: leave it out
+
 ----------
 
 error[E0302]: which `to_string` is this?

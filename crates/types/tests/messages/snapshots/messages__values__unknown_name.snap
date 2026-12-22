@@ -36,3 +36,6 @@ error[E0201]: there is nothing called `banana` here
 
   3 |   let y = banana
     |           ^^^^^^ not a known name
+
+  help: if it is new, declare it first: `let banana = ...`. If it belongs to
+  another function, pass it in as a parameter

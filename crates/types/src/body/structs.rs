@@ -3,7 +3,7 @@
 use nawia_diagnostics::{Edit, Span};
 use nawia_syntax::ast::{self, Name};
 
-use super::{Body, Want, Why};
+use super::{Body, Decider, Want, Why};
 use crate::built_in::methods_of;
 use crate::declarations::Declared;
 use crate::tree::{Expr, ExprKind, StepKind};
@@ -66,7 +66,11 @@ impl Body<'_> {
             let text = format!("`{}` is {}", known.name, globals.one(&known.ty));
             let want = Want {
                 ty: known.ty.clone(),
-                why: Why::new(known.span, text),
+                why: Why::new(known.span, text).decided_by(Decider::Field {
+                    name: known.name.clone(),
+                    of: declared.name.clone(),
+                    ty: known.ty.clone(),
+                }),
             };
             values.push((index, self.expr(value, Some(&want))));
         }

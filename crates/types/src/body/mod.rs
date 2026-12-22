@@ -53,6 +53,40 @@ pub(crate) struct Why {
     pub text: String,
     /// Whether the first branch of an `if` or `match` decided it.
     pub is_branch: bool,
+    pub decider: Decider,
+}
+
+/// The kind of code that decided which type is needed. If a value doesn't
+/// fit, this says what else could change: the value is not always the side
+/// that is wrong.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum Decider {
+    /// Nothing that the writer could change, or nothing we know about.
+    #[default]
+    Other,
+    /// The type that is written for a new name, as in `let x: Int`.
+    Written { name: String, ty: Type },
+    /// The result type of a function.
+    Result { function: String, ty: Type },
+    /// The type of a parameter of a function of the program.
+    Param {
+        function: String,
+        name: String,
+        ty: Type,
+    },
+    /// The type of a field, for a value in `Point { x: 1.0 }`.
+    Field { name: String, of: String, ty: Type },
+    /// A variable or a part of one that gets a new value. `is_whole` says
+    /// that it is the variable itself.
+    Variable {
+        code: String,
+        ty: Type,
+        is_whole: bool,
+    },
+    /// The first of the items of an array, or of the keys or values of a map.
+    First { what: &'static str },
+    /// The other results of the same closure.
+    ClosureResults,
 }
 
 impl Why {
@@ -61,6 +95,7 @@ impl Why {
             span: Some(span),
             text: text.into(),
             is_branch: false,
+            decider: Decider::Other,
         }
     }
 
@@ -70,7 +105,13 @@ impl Why {
             span: None,
             text: text.into(),
             is_branch: false,
+            decider: Decider::Other,
         }
+    }
+
+    pub fn decided_by(mut self, decider: Decider) -> Self {
+        self.decider = decider;
+        self
     }
 }
 
@@ -84,7 +125,7 @@ enum Later {
         ty: Type,
     },
     /// Whether it is fine that nobody uses this value.
-    Unused(unused::Unused),
+    Unused(Box<unused::Unused>),
     /// Whether values of this type can be compared with `==`.
     Compare { span: Span, ty: Type },
     /// Whether a `match` covers everything.
@@ -226,6 +267,10 @@ impl<'a> Body<'a> {
                         span,
                         format!("`{}` says it returns {result}", signature.name),
                     )
+                    .decided_by(Decider::Result {
+                        function: signature.name.clone(),
+                        ty: signature.result.clone(),
+                    })
                 }
                 None => Why::new(
                     signature.span,
@@ -271,7 +316,11 @@ impl<'a> Body<'a> {
             why: Why::new(
                 span,
                 format!("the type {} is written here", self.globals.show(&info.ty)),
-            ),
+            )
+            .decided_by(Decider::Written {
+                name: info.name.clone(),
+                ty: info.ty.clone(),
+            }),
         });
         let mut value = self.expr(&item.value, want.as_ref());
         self.check_later();

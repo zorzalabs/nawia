@@ -55,3 +55,6 @@ error[E0301]: this should be a Float, but it is a Point
     |                  -----   ^^^^^^ this is a Point
     |                  |
     |                  `f` says it returns a Float
+
+  help: if `f` should return a Point, change its result type to `Point`. If
+  not, return a Float here

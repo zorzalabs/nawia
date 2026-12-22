@@ -11,3 +11,6 @@ error[E0208]: `break` works only in a loop
 
   There is a loop further out, but a closure is a function of its own, and
   can't control the code that calls it.
+
+  help: `return` ends this call of the closure. To stop early, use a `for`
+  loop instead of the closure

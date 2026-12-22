@@ -11,6 +11,9 @@ error[E0301]: this should be an Int, but it is a String
   2 |   "one"
     |   ^^^^^ this is a String
 
+  help: if `one` should return a String, change its result type to `String`.
+  If not, return an Int here
+
 ----------
 
 error[E0301]: this block should give an Int, but it ends without a value

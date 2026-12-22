@@ -1,6 +1,6 @@
 ---
 source: crates/types/tests/messages/structs.rs
-expression: "crate ::\nshow(&\n[points!(\"fn f() -> Point { Point { x: 1.0, y: 2 } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0 } }\"),\npoints!(\"fn f() -> Line { Line { form: f().from, to: f().to } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0, y: 2.0, x: 3.0 } }\"),\npoints!(\"fn f() -> Point { Pont { x: 1.0, y: 2.0 } }\"),\n\"enum Shape { Circle }\\nfn f() -> Shape { Shape { size: 1 } }\\n\",])"
+expression: "crate ::\nshow(&\n[points!(\"fn f() -> Point { Point { x: 1.0, y: 2 } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0 } }\"),\npoints!(\"fn f() -> Line { Line { form: f().from, to: f().to } }\"),\npoints!(\"fn f() -> Point { Point { x: 1.0, y: 2.0, x: 3.0 } }\"),\npoints!(\"fn f() -> Point { Pont { x: 1.0, y: 2.0 } }\"),\n\"enum Shape { Circle }\\nfn f() -> Shape { Shape { size: 1 } }\\n\",\npoints!(\"fn f() -> Point { Point { x: 1.0, y: [2.0] } }\"),])"
 ---
 error[E0301]: this should be a Float, but it is an Int
 
@@ -30,6 +30,8 @@ error[E0309]: a field of this Point has no value
     |                   ^^^^^ missing: `y`
 
   Every field needs a value. If one can be missing, make it an `Option`.
+
+  help: add `y: ...` between the braces
 
 ----------
 
@@ -82,3 +84,18 @@ error[E0309]: Shape is an enum, so it has no fields
     |                   ^^^^^ only structs are built like this
 
   help: write one of its variants, with its values in `( )` if it has any
+
+----------
+
+error[E0301]: this should be a Float, but it is an Array<Float>
+
+  test.nwa:3:38
+
+  1 | struct Point { x: Float, y: Float }
+    |                          - `y` is a Float
+  2 | struct Line { from: Point, to: Point }
+  3 | fn f() -> Point { Point { x: 1.0, y: [2.0] } }
+    |                                      ^^^^^ this is an Array<Float>
+
+  help: if `y` should hold an Array<Float>, change its type in `Point` to
+  `Array<Float>`. If not, give it a Float here

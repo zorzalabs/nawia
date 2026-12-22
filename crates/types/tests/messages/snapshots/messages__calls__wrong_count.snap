@@ -12,6 +12,8 @@ error[E0306]: `gcd` takes 2 values, but gets 1
   5 |   gcd(1)
     |        ^ missing: `b` (an Int)
 
+  help: add a value for `b` (an Int)
+
 ----------
 
 error[E0306]: `gcd` takes 2 values, but gets none
@@ -24,6 +26,8 @@ error[E0306]: `gcd` takes 2 values, but gets none
   5 |   gcd()
     |       ^ missing: `a` (an Int) and `b` (an Int)
 
+  help: add a value for `a` (an Int) and for `b` (an Int)
+
 ----------
 
 error[E0306]: `gcd` takes 2 values, but gets 4
@@ -35,6 +39,8 @@ error[E0306]: `gcd` takes 2 values, but gets 4
   ...
   5 |   gcd(1, 2, 3, 4)
     |             ^^^^ these are too much
+
+  help: leave them out
 
 ----------
 

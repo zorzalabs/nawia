@@ -3,7 +3,7 @@
 use nawia_diagnostics::Span;
 use nawia_syntax::ast;
 
-use super::{Body, Want, Why};
+use super::{Body, Decider, Want, Why};
 use crate::built_in::BuiltIn;
 use crate::declarations::TO_STRING;
 use crate::tree::{Expr, ExprKind};
@@ -98,7 +98,11 @@ impl Body<'_> {
                 let text = format!("`{}` takes {one} here", signature.name);
                 Want {
                     ty: param.ty.clone(),
-                    why: Why::new(param.ty_span, text),
+                    why: Why::new(param.ty_span, text).decided_by(Decider::Param {
+                        function: signature.name.clone(),
+                        name: param.name.clone(),
+                        ty: param.ty.clone(),
+                    }),
                 }
             })
             .collect();

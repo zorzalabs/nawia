@@ -21,6 +21,7 @@ snapshots! {
         points!("fn f() -> Point { Point { x: 1.0, y: 2.0, x: 3.0 } }"),
         points!("fn f() -> Point { Pont { x: 1.0, y: 2.0 } }"),
         "enum Shape { Circle }\nfn f() -> Shape { Shape { size: 1 } }\n",
+        points!("fn f() -> Point { Point { x: 1.0, y: [2.0] } }"),
     ];
     fields: [
         points!("fn f(p: Point) -> Float { p.z }"),

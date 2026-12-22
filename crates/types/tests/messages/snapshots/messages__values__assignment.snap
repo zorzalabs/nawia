@@ -10,3 +10,5 @@ error[E0301]: this should be an Int, but it is a String
     |       - `x` is an Int
   3 |   x = "two"
     |       ^^^^^ this is a String
+
+  help: `x` keeps its type. For a String, make a new variable with `let`

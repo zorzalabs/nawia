@@ -25,6 +25,8 @@ error[E0306]: this closure should take 1 value, but it takes 2
 
   `map` on Array<Int> takes a function `fn(Int) -> _`.
 
+  help: write it with 1 parameter, as in `fn(x) { ... }`
+
 ----------
 
 error[E0306]: this closure should take 2 values, but it takes none
@@ -35,6 +37,8 @@ error[E0306]: this closure should take 2 values, but it takes none
     |                        ^^^^ these are its parameters
 
   `fold` on Array<Int> takes a function `fn(_, Int) -> _`.
+
+  help: write it with 2 parameters, as in `fn(a, b) { ... }`
 
 ----------
 
@@ -61,6 +65,8 @@ error[E0306]: this closure should take 1 value, but it takes none
   3 |   f(fn() { 1 })
     |     ^^^^ these are its parameters
 
+  help: write it with 1 parameter, as in `fn(x) { ... }`
+
 ----------
 
 error[E0301]: this should be an Int, but it is a function `fn(_) -> _`
@@ -71,3 +77,5 @@ error[E0301]: this should be an Int, but it is a function `fn(_) -> _`
     |          ---   ^^^^^^^^^^^ this is a function `fn(_) -> _`
     |          |
     |          the type Int is written here
+
+  help: give it an Int here, or change the type that is written for `x`

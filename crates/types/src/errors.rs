@@ -206,11 +206,16 @@ pub(crate) fn type_arguments(
         false => "too many types",
     };
     let error = Diagnostic::error(TYPE_ARGUMENTS, title, span, label);
+    // The `<...>` behind the name.
+    let extra = Span::new((span.start + name.len()).min(span.end), span.end);
+    let leave_out = vec![Edit::new(extra, "")];
     match (name, wanted) {
-        (_, 0) if !is_built_in => error.with_explanation(
-            "Only built-in types such as `Array<Int>` take other types in this version.",
-        ),
-        (_, 0) => error,
+        (_, 0) if !is_built_in => error
+            .with_explanation(
+                "Only built-in types such as `Array<Int>` take other types in this version.",
+            )
+            .with_fix(format!("write only `{name}`"), leave_out),
+        (_, 0) => error.with_fix(format!("write only `{name}`"), leave_out),
         ("Result", _) => error.with_help(
             "write the type of the value and the type of the error: `Result<Int, String>`",
         ),
@@ -355,6 +360,7 @@ pub(crate) fn endless_type(span: Span) -> Diagnostic {
         "An array can't be one of its own items, and the same goes for other values. Such a \
          type would be `Array<Array<Array<...` without an end.",
     )
+    .with_help("give the new value a variable of its own, with `let`")
 }
 
 fn unknown_part(span: Span, title: &str, label: &str, example: &str) -> Diagnostic {
@@ -492,6 +498,10 @@ pub(crate) fn compare_functions(span: Span, one: &str) -> Diagnostic {
         "There is no way to find out whether two functions always do the same. So `==` and \
          `!=` work only on values without functions in them.",
     )
+    .with_help(
+        "compare something that tells them apart, such as a name or a number that you keep \
+         next to each function",
+    )
 }
 
 pub(crate) fn change_of_loop(name: &str, span: Span, declared: Span) -> Diagnostic {
@@ -517,13 +527,26 @@ pub(crate) fn if_without_else(keyword: Span, wanted: &str) -> Diagnostic {
     .with_help("add an `else { ... }` with a value for that case")
 }
 
-pub(crate) fn return_without_value(span: Span, wanted: &str) -> Diagnostic {
-    Diagnostic::error(
+/// `function` is the function that it is in, and how its result type is
+/// written. `None` in a closure.
+pub(crate) fn return_without_value(
+    span: Span,
+    wanted: &str,
+    function: Option<(&str, &str)>,
+) -> Diagnostic {
+    let error = Diagnostic::error(
         MISMATCH,
         format!("this should return {wanted}, but it returns nothing"),
         span,
         "a value is missing here",
-    )
+    );
+    error.with_help(match function {
+        Some((name, ty)) => format!(
+            "write the value after `return`. If `{name}` should return nothing, remove the \
+             `-> {ty}` from its first line"
+        ),
+        None => "write the value after `return`".to_string(),
+    })
 }
 
 pub(crate) fn outside_of_loop(word: &str, span: Span, is_in_closure: bool) -> Diagnostic {
@@ -534,12 +557,17 @@ pub(crate) fn outside_of_loop(word: &str, span: Span, is_in_closure: bool) -> Di
         "there is no loop around this",
     );
     match (is_in_closure, word) {
-        (true, _) => error.with_explanation(
-            "There is a loop further out, but a closure is a function of its own, and can't \
-             control the code that calls it.",
-        ),
+        (true, _) => error
+            .with_explanation(
+                "There is a loop further out, but a closure is a function of its own, and can't \
+                 control the code that calls it.",
+            )
+            .with_help(
+                "`return` ends this call of the closure. To stop early, use a `for` loop \
+                 instead of the closure",
+            ),
         (false, "break") => error.with_help("to leave the function, write `return`"),
-        _ => error,
+        _ => error.with_help("leave it out. To leave the function, write `return`"),
     }
 }
 
@@ -573,16 +601,39 @@ pub(crate) fn wrong_count(
         ([], false) => "something is missing here".to_string(),
         (missing, false) => format!("missing: {}", missing.join(" and ")),
     };
-    Diagnostic::error(WRONG_COUNT, title, span, label)
+    let error = Diagnostic::error(WRONG_COUNT, title, span, label);
+    // `Empty(1)` for a variant that holds nothing.
+    let is_variant = name
+        .trim_matches('`')
+        .starts_with(|c: char| c.is_ascii_uppercase());
+    match (missing, found > wanted) {
+        (_, true) if wanted == 0 && is_variant => error.with_help(format!("write only {name}")),
+        (_, true) if found - wanted == 1 => error.with_help("leave it out"),
+        (_, true) => error.with_help("leave them out"),
+        ([], false) => error,
+        // A parameter with a name is shown as `name` (a Type).
+        ([first, ..], false) if first.starts_with('`') => {
+            error.with_help(format!("add a value for {}", missing.join(" and for ")))
+        }
+        (missing, false) => error.with_help(format!("add {}", missing.join(" and "))),
+    }
 }
 
 pub(crate) fn not_a_function(span: Span, one: &str) -> Diagnostic {
-    Diagnostic::error(
+    let error = Diagnostic::error(
         NOT_A_FUNCTION,
         format!("this can't be called, because it is {one}"),
         span,
         "this is not a function",
-    )
+    );
+    match one {
+        // `2(x + 1)` is how maths writes a product.
+        "an Int" | "a Float" => error.with_help(
+            "to multiply, write a `*` in front of the `(`. To use only the value, leave out \
+             the `( )` and what is in them",
+        ),
+        _ => error.with_help("to use the value, leave out the `( )` and what is in them"),
+    }
 }
 
 // Structs and arrays.
@@ -630,6 +681,14 @@ pub(crate) fn missing_fields(of: &str, span: Span, missing: &[&str]) -> Diagnost
         format!("missing: {names}"),
     )
     .with_explanation("Every field needs a value. If one can be missing, make it an `Option`.")
+    .with_help(format!(
+        "add {} between the braces",
+        listed(
+            &(missing.iter())
+                .map(|name| format!("`{name}: ...`"))
+                .collect::<Vec<_>>()
+        )
+    ))
 }
 
 pub(crate) fn not_a_struct(span: Span, name: &str) -> Diagnostic {
@@ -689,6 +748,9 @@ pub(crate) fn struct_has_no_variants(span: Span, name: &str) -> Diagnostic {
         span,
         "only enums have variants",
     )
+    .with_help(format!(
+        "to build a {name}, write `{name} {{ ... }}` with a value for each field"
+    ))
 }
 
 pub(crate) fn several_variants(span: Span, name: &str, number: usize) -> Diagnostic {
@@ -872,6 +934,16 @@ pub(crate) fn closure_count(span: Span, wanted: usize, found: usize) -> Diagnost
         span,
         "these are its parameters",
     )
+    .with_help(format!(
+        "write it with {}, as in `fn({}) {{ ... }}`",
+        count(wanted, "parameter"),
+        match wanted {
+            0 => "",
+            1 => "x",
+            2 => "a, b",
+            _ => "a, b, ...",
+        }
+    ))
 }
 
 pub(crate) fn untyped_param(span: Span, name: &str) -> Diagnostic {
@@ -942,7 +1014,7 @@ pub(crate) fn wrong_pattern_count(
         0 => "none".to_string(),
         _ => found.to_string(),
     };
-    Diagnostic::error(
+    let error = Diagnostic::error(
         PATTERN_COUNT,
         format!(
             "`{name}` holds {}, but the pattern has {found_text}",
@@ -953,7 +1025,17 @@ pub(crate) fn wrong_pattern_count(
             true => "something is missing here",
             false => "there are too many here",
         },
-    )
+    );
+    match (wanted, found) {
+        // The caller has a fix for a pattern without any values.
+        (_, 0) => error,
+        (0, _) => error.with_help(format!("write only `{name}`")),
+        _ => error.with_help(format!(
+            "write one pattern for each value. A `_` stands for a value that isn't needed: \
+             `{name}({})`",
+            vec!["_"; wanted].join(", ")
+        )),
+    }
 }
 
 pub(crate) fn name_twice_in_pattern(name: &str, span: Span, first: Span) -> Diagnostic {
@@ -1113,11 +1195,12 @@ pub(crate) fn useless_arm(span: Span, is_whole: bool, is_empty: bool) -> Diagnos
             false => "the patterns before it cover this already",
         },
     );
-    match is_empty {
-        true => warning.with_explanation(
-            "A range with `..` stops before its last number. To include that, write `..=`.",
-        ),
-        false => warning,
+    match (is_empty, is_whole) {
+        (true, _) => warning
+            .with_explanation("A range with `..` stops before its last number.")
+            .with_help("to include the last number, write `..=`"),
+        // The caller may know more about why.
+        (false, _) => warning,
     }
 }
 
@@ -1192,6 +1275,10 @@ pub(crate) fn unreachable(span: Span, end: Span, why: &str) -> Diagnostic {
         "the program never gets here",
     )
     .with_label(end, why)
+    .with_help(match why.contains("loop") {
+        true => "remove this code, or give the loop a `break`",
+        false => "remove this code, or move it to a place where it can run",
+    })
 }
 
 // Constants.
@@ -1237,6 +1324,7 @@ pub(crate) fn constant_by_zero(span: Span) -> Diagnostic {
         span,
         "there is no such number",
     )
+    .with_help("divide by a number that is not zero")
 }
 
 pub(crate) fn constant_too_big(span: Span) -> Diagnostic {

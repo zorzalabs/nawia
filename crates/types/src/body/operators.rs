@@ -215,6 +215,38 @@ impl Body<'_> {
         {
             error = error.with_fix(message, self.call_after(value, method));
         }
+        let has_fix = !error.help.is_empty();
+        let is_comparison = matches!(op, BinaryOp::Equal | BinaryOp::NotEqual);
+        if has_fix {
+            // The fix says it all.
+        } else if is_number(&left_type) && is_number(&right_type) && left.value.is_none() {
+            // `count += 1.5`
+            error = error.with_help(format!(
+                "`{}` is {} and stays one. Make it {} from the start, or use {} on the right",
+                self.code(left.span),
+                globals.one(&left_type),
+                globals.one(&right_type),
+                globals.one(&left_type),
+            ));
+        } else if is_number(&left_type) && is_number(&right_type) {
+            error = error.with_help(
+                "write both sides with the same type. A whole number becomes a Float with \
+                 `.0`, as in `2.0`",
+            );
+        } else if left_type == Type::Bool && right_type == Type::Bool {
+            error = error.with_help(
+                "to ask whether both are true, write `&&`. To ask whether one of them is, \
+                 write `||`",
+            );
+        } else if is_comparison
+            && (is_number(&left_type) && is_text(&right_type)
+                || is_text(&left_type) && is_number(&right_type))
+        {
+            error = error.with_help(
+                "`to_string()` turns a number into text, and `parse_int()` reads a number \
+                 from text",
+            );
+        }
         if left_type != right_type {
             let explanation = match is_number(&left_type) && is_number(&right_type) {
                 true => "Types never convert by themselves, not even numbers.",

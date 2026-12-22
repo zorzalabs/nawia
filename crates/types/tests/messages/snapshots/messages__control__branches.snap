@@ -11,6 +11,9 @@ error[E0301]: this should be an Int, but it is a String
     |                     |
     |                     the first branch gives an Int
 
+  help: all branches have to give the same type. Change this one to give an
+  Int, or the first one to give a String
+
 ----------
 
 error[E0301]: this should be an Int, but it is a Float
@@ -37,6 +40,9 @@ error[E0301]: this should be an Int, but it is a String
     |          ---                                              ^^^^^ this is a String
     |          |
     |          the type Int is written here
+
+  help: if `x` should hold text, change the type to `String`. If it should
+  hold a number, write the number without quotes
 
 ----------
 

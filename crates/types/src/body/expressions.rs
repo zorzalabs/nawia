@@ -3,7 +3,7 @@
 use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, StringPart};
 
-use super::{Body, Later, Want, Why};
+use super::{Body, Decider, Later, Want, Why};
 use crate::built_in::Needs;
 use crate::declarations::TO_STRING;
 use crate::infer::Origin;
@@ -172,7 +172,10 @@ impl Body<'_> {
                         let one = self.globals.one(&self.unknowns.fill(&ty));
                         item_want = Some(Want {
                             ty: item_type.clone(),
-                            why: Why::new(item.span, format!("the first item is {one}")),
+                            why: Why::new(item.span, format!("the first item is {one}"))
+                                .decided_by(Decider::First {
+                                    what: "items of an array",
+                                }),
                         });
                     }
                     value
@@ -258,7 +261,14 @@ impl Body<'_> {
             let one = self.globals.one(&self.unknowns.fill(&found));
             *want = Some(Want {
                 ty: ty.clone(),
-                why: Why::new(part.span, format!("the first {what} is {one}")),
+                why: Why::new(part.span, format!("the first {what} is {one}")).decided_by(
+                    Decider::First {
+                        what: match what {
+                            "key" => "keys of a map",
+                            _ => "values of a map",
+                        },
+                    },
+                ),
             });
         }
         value

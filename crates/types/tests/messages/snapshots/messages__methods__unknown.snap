@@ -55,6 +55,8 @@ error[E0304]: Float has no method called `double`
   There is a function called `double`, but its first parameter has another
   type.
 
+  help: use it on an Int, or write a function with another name for a Float
+
 ----------
 
 error[E0304]: Int has no method called `duoble`
@@ -88,3 +90,5 @@ error[E0304]: Bool has no method called `abs`
 
   1 | fn f(b: Bool) -> Int { b.abs() }
     |                          ^^^ not a method of Bool
+
+  help: its only method is `to_string`

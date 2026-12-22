@@ -42,3 +42,5 @@ error[E0301]: this should be a Float, but it is a String
   ...
   5 |   l.from.x = "a"
     |              ^^^ this is a String
+
+  help: `l.from.x` keeps its type, so give it a Float

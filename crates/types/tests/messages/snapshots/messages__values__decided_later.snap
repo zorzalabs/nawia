@@ -24,3 +24,5 @@ error[E0318]: the type of this would never end
 
   An array can't be one of its own items, and the same goes for other values.
   Such a type would be `Array<Array<Array<...` without an end.
+
+  help: give the new value a variable of its own, with `let`

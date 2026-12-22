@@ -55,6 +55,8 @@ error[E0301]: this should be an Int, but it is a String
   3 |   xs[0][0] = "a"
     |              ^^^ this is a String
 
+  help: `xs[0][0]` keeps its type, so give it an Int
+
 ----------
 
 error[E0207]: `xs` can't change, because it was made with `let`

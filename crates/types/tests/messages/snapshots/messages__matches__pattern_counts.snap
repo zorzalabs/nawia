@@ -12,6 +12,9 @@ error[E0403]: `Circle` holds 2 values, but the pattern has 1
   6 |     Circle(r) => 1.0,
     |     ^^^^^^^^^ something is missing here
 
+  help: write one pattern for each value. A `_` stands for a value that isn't
+  needed: `Circle(_, _)`
+
 ----------
 
 error[E0403]: `Circle` holds 2 values, but the pattern has none
@@ -40,3 +43,5 @@ error[E0403]: `Empty` holds no values, but the pattern has 1
   ...
   6 |     Empty(_) => 1.0,
     |     ^^^^^^^^ there are too many here
+
+  help: write only `Empty`

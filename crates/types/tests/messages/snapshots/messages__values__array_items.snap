@@ -10,3 +10,6 @@ error[E0301]: this should be an Int, but it is a String
     |             -  ^^^^^ this is a String
     |             |
     |             the first item is an Int
+
+  help: all items of an array have the same type, so make this one an Int too.
+  For values of different kinds, make an enum with one variant for each kind

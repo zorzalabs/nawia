@@ -1,0 +1,43 @@
+---
+source: crates/types/tests/messages/values.rs
+expression: "crate ::\nshow(&\n[body!(\"  let ready = ture\"), body!(\"  while true {\\n    brek\\n  }\"),\nbody!(\"  retrun\"),])"
+---
+error[E0201]: there is nothing called `ture` here
+
+  test.nwa:2:15
+
+  2 |   let ready = ture
+    |               ^^^^ not a known name
+
+  help: did you mean `true`?
+
+  2 |   let ready = true
+    |               ~~~~
+
+----------
+
+error[E0201]: there is nothing called `brek` here
+
+  test.nwa:3:5
+
+  3 |     brek
+    |     ^^^^ not a known name
+
+  help: did you mean `break`?
+
+  3 |     break
+    |     ~~~~~
+
+----------
+
+error[E0201]: there is nothing called `retrun` here
+
+  test.nwa:2:3
+
+  2 |   retrun
+    |   ^^^^^^ not a known name
+
+  help: did you mean `return`?
+
+  2 |   return
+    |   ~~~~~~

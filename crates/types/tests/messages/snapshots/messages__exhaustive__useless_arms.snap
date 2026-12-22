@@ -11,6 +11,8 @@ warning[W0005]: this arm can never run
   8 |     Bool(_) => 1,
     |     ^^^^^^^ the patterns before it cover this already
 
+  help: remove this arm, or move it above the one that covers it
+
 ----------
 
 warning[W0005]: this arm can never run
@@ -36,6 +38,8 @@ warning[W0005]: this arm can never run
   7 |     5 => 1,
     |     ^ the patterns before it cover this already
 
+  help: remove this arm, or move it above the one that covers it
+
 ----------
 
 warning[W0005]: this side of the `|` can never fit
@@ -44,6 +48,8 @@ warning[W0005]: this side of the `|` can never fit
 
   7 |     2 | 3 => 1,
     |     ^ the patterns before it cover this already
+
+  help: remove this side of the `|`
 
 ----------
 
@@ -54,5 +60,6 @@ warning[W0005]: this arm can never run
   6 |     1..1 => 1,
     |     ^^^^ there is no number in this range
 
-  A range with `..` stops before its last number. To include that, write
-  `..=`.
+  A range with `..` stops before its last number.
+
+  help: to include the last number, write `..=`

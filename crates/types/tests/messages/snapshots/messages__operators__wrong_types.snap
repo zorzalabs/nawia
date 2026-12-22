@@ -11,6 +11,9 @@ error[E0303]: `+` doesn't work on Bool
 
   `+` adds two numbers, or joins two Strings.
 
+  help: to ask whether both are true, write `&&`. To ask whether one of them
+  is, write `||`
+
 ----------
 
 error[E0303]: `+` doesn't work on Array<Int>

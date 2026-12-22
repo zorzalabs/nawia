@@ -6,7 +6,7 @@ use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, Binding};
 
 use super::unused::{Place, starts_like_a_rest};
-use super::{Body, Variable, VariableKind, Want, Why};
+use super::{Body, Decider, Variable, VariableKind, Want, Why};
 use crate::declarations::words;
 use crate::tree::{Block, Stmt, StmtKind};
 use crate::{LocalId, Type, errors};
@@ -157,9 +157,16 @@ impl Body<'_> {
         let want = ty.map(|ty| {
             let wanted = self.globals.read_type(ty, &mut self.reports);
             let text = format!("the type {} is written here", self.globals.show(&wanted));
+            let why = Why::new(ty.span, text);
             Want {
+                why: match name {
+                    Binding::Name(name) => why.decided_by(Decider::Written {
+                        name: name.text.clone(),
+                        ty: wanted.clone(),
+                    }),
+                    Binding::Ignore(_) => why,
+                },
                 ty: wanted,
-                why: Why::new(ty.span, text),
             }
         });
         // The name is not there yet, so `let x = x` means an `x` from outside.

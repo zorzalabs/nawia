@@ -11,6 +11,9 @@ error[E0301]: this should be an Int, but it is a String
   2 |   return "one"
     |          ^^^^^ this is a String
 
+  help: if `one` should return a String, change its result type to `String`.
+  If not, return an Int here
+
 ----------
 
 error[E0301]: this should return an Int, but it returns nothing
@@ -21,3 +24,6 @@ error[E0301]: this should return an Int, but it returns nothing
     |             --- `one` says it returns an Int
   2 |   return
     |   ^^^^^^ a value is missing here
+
+  help: write the value after `return`. If `one` should return nothing, remove
+  the `-> Int` from its first line

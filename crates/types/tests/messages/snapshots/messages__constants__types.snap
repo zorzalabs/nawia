@@ -11,6 +11,9 @@ error[E0301]: this should be a String, but it is an Int
     |        |
     |        the type String is written here
 
+  help: if `a` should hold an Int, change the type to `Int`. If it should hold
+  a String, give it one here
+
 ----------
 
 error[E0303]: `+` doesn't work on an Int and a Float
@@ -23,6 +26,9 @@ error[E0303]: `+` doesn't work on an Int and a Float
     |         this is an Int
 
   Types never convert by themselves, not even numbers.
+
+  help: write both sides with the same type. A whole number becomes a Float
+  with `.0`, as in `2.0`
 
 ----------
 
@@ -59,6 +65,9 @@ error[E0307]: this can't be called, because it is an Int
 
   2 | fn f() { a(2) }
     |          ^ this is not a function
+
+  help: to multiply, write a `*` in front of the `(`. To use only the value,
+  leave out the `( )` and what is in them
 
 ----------
 

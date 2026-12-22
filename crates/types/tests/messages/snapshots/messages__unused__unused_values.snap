@@ -9,6 +9,9 @@ warning[W0001]: this value is never used
   5 |   count()
     |   ^^^^^^^ this is an Int, and it goes nowhere
 
+  help: to use it, give it a name with `let`. If only what the code does
+  matters, write `let _ = ...`
+
 ----------
 
 warning[W0001]: this value is never used

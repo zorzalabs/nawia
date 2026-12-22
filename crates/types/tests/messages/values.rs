@@ -8,6 +8,11 @@ snapshots! {
         body!("  println"),
         body!("  let first = [1]\n  let y = banana"),
     ];
+    misspelled_keyword_as_a_name: [
+        body!("  let ready = ture"),
+        body!("  while true {\n    brek\n  }"),
+        body!("  retrun"),
+    ];
     unknown_name_many_times: [
         "fn a() {\n  let total = 1\n  let x = [totl, totl]\n  let y = totl\n}\n\
          fn b() -> Int {\n  totl\n}\n",

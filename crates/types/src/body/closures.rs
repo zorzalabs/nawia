@@ -6,7 +6,7 @@ use std::rc::Rc;
 use nawia_diagnostics::Span;
 use nawia_syntax::ast::{self, Name};
 
-use super::{Body, Frame, Variable, VariableKind, Want, Why};
+use super::{Body, Decider, Frame, Variable, VariableKind, Want, Why};
 use crate::infer::Origin;
 use crate::tree::{Closure, Expr, ExprKind};
 use crate::{LocalId, Type, errors};
@@ -105,7 +105,8 @@ impl Body<'_> {
             },
             _ => Want {
                 ty: self.unknowns.fresh(Origin::Other, span),
-                why: Why::general("All results of a closure have the same type."),
+                why: Why::general("All results of a closure have the same type.")
+                    .decided_by(Decider::ClosureResults),
             },
         };
         self.frame().result = result.clone();

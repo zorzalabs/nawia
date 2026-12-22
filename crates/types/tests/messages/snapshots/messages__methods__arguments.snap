@@ -35,6 +35,8 @@ error[E0306]: `split` takes 1 value, but gets none
   2 |   let xs = "a b".split()
     |                        ^ missing: a String
 
+  help: add a String
+
 ----------
 
 error[E0306]: `slice` takes 2 values, but gets 1
@@ -43,6 +45,8 @@ error[E0306]: `slice` takes 2 values, but gets 1
 
   2 |   let x = "abc".slice(1)
     |                        ^ missing: an Int
+
+  help: add an Int
 
 ----------
 
@@ -83,6 +87,8 @@ error[E0306]: `print` takes 1 value, but gets 2
 
   2 |   print(1, 2)
     |            ^ this one is too much
+
+  help: leave it out
 
 ----------
 

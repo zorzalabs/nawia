@@ -11,6 +11,8 @@ warning[W0004]: this code can never run
   3 |   print(2)
     |   ^^^^^^^^ the program never gets here
 
+  help: remove this code, or move it to a place where it can run
+
 ----------
 
 warning[W0004]: this code can never run
@@ -25,6 +27,8 @@ warning[W0004]: this code can never run
   7 |   3
     |   ^ the program never gets here
 
+  help: remove this code, or move it to a place where it can run
+
 ----------
 
 warning[W0004]: this code can never run
@@ -35,6 +39,8 @@ warning[W0004]: this code can never run
     |     ----- because this never goes on to the next line
   4 |     print(1)
     |     ^^^^^^^^ the program never gets here
+
+  help: remove this code, or move it to a place where it can run
 
 ----------
 
@@ -48,6 +54,8 @@ warning[W0004]: this code can never run
   5 |   print(2)
     |   ^^^^^^^^ the program never gets here
 
+  help: remove this code, or give the loop a `break`
+
 ----------
 
 warning[W0004]: this code can never run
@@ -59,3 +67,5 @@ warning[W0004]: this code can never run
   ...
   5 |   2
     |   ^ the program never gets here
+
+  help: remove this code, or give the loop a `break`

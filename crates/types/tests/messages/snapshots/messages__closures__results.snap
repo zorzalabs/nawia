@@ -45,6 +45,9 @@ error[E0301]: this should be an Int, but it is a String
 
   All results of a closure have the same type.
 
+  help: change this to give an Int, or the other results of the closure to
+  give a String
+
 ----------
 
 error[E0303]: `+` doesn't work on a String and an Int

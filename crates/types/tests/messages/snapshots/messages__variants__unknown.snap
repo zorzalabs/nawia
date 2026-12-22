@@ -56,6 +56,8 @@ error[E0203]: Point is a struct, so it has no variants
   3 | fn f() -> Point { Point.Empty }
     |                   ^^^^^ only enums have variants
 
+  help: to build a Point, write `Point { ... }` with a value for each field
+
 ----------
 
 error[E0201]: there is nothing called `empty` here

@@ -90,7 +90,7 @@ impl Body<'_> {
             }
             _ => None,
         };
-        self.later.push(Later::Unused(Unused {
+        self.later.push(Later::Unused(Box::new(Unused {
             span: value.span,
             ty: typed.ty.clone(),
             place,
@@ -98,7 +98,7 @@ impl Body<'_> {
             guess,
             result,
             unchanged,
-        }));
+        })));
         if place != Place::Arm {
             return typed;
         }
@@ -195,6 +195,12 @@ impl Body<'_> {
             message = message.with_label(*span, text.as_str());
         }
         message = self.with_guess(message, unused, &ty);
+        if message.help.is_empty() && !is_important {
+            message = message.with_help(
+                "to use it, give it a name with `let`. If only what the code does matters, \
+                 write `let _ = ...`",
+            );
+        }
         if is_important {
             let edits = match unused.place {
                 Place::Arm => vec![

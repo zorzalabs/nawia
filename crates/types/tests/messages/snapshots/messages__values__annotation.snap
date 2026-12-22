@@ -11,6 +11,9 @@ error[E0301]: this should be an Int, but it is a String
     |          |
     |          the type Int is written here
 
+  help: if `x` should hold text, change the type to `String`. If it should
+  hold a number, write the number without quotes
+
 ----------
 
 error[E0301]: this should be a Float, but it is an Int
@@ -118,6 +121,9 @@ error[E0301]: this should be an Int, but it is a function `fn()`
     |          |
     |          the type Int is written here
 
+  help: if `x` should hold a function `fn()`, change the type to `fn()`. If it
+  should hold an Int, give it one here
+
 ----------
 
 error[E0301]: this block should give an Int, but it ends without a value
@@ -144,3 +150,5 @@ error[E0301]: this should be an Int, but it is `()`
     |          the type Int is written here
 
   `()` is what code gives that has nothing to return.
+
+  help: give it an Int here, or change the type that is written for `x`
