@@ -48,6 +48,42 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --exclude nawia --target wasm32-unknown-unknown --locked
 
+  editor:
+    name: VS Code extension (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # The extension talks to the real `nawia lsp`.
+      - run: cargo build -p nawia --locked
+        working-directory: .
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - run: npm run test:grammar
+      - run: npm run package
+      # The tests download a VS Code of their own and install the package
+      # into it, the way a person does. Linux needs a screen to show it on.
+      - run: VSIX=$(ls *.vsix) ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:vsix
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: vscode-extension
+          path: editors/vscode/*.vsix
+          if-no-files-found: error
+
   runtime:
     name: The runtime fits its source
     runs-on: ubuntu-latest
