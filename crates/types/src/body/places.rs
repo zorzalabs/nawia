@@ -79,6 +79,7 @@ impl Body<'_> {
                 };
                 self.capture(local);
                 self.change_of_variable(local.0, span);
+                self.note_variable(span, local);
                 Some(Place {
                     local,
                     steps: Vec::new(),

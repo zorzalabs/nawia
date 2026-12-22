@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use nawia_diagnostics::{Diagnostic, Severity};
+use nawia_diagnostics::{Diagnostic, Severity, Span};
+
+use crate::notes::{Notes, Use, What};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Reports {
@@ -11,9 +13,21 @@ pub(crate) struct Reports {
     pub count: usize,
     /// For each mistake that can show up in many places, its message.
     joined: HashMap<(&'static str, String), usize>,
+    /// What an editor wants to know. Without an editor, nobody asks, and
+    /// nothing is written down. The notes travel with the messages because
+    /// both are found at the same places.
+    pub notes: Option<Notes>,
 }
 
 impl Reports {
+    /// Takes note of what a name stands for, if an editor wants to know.
+    pub fn note(&mut self, span: Span, what: What) {
+        // A name that is missing has no place to point at.
+        if let Some(notes) = self.notes.as_mut().filter(|_| !span.is_empty()) {
+            notes.uses.push(Use { span, what });
+        }
+    }
+
     pub fn add(&mut self, diagnostic: Diagnostic) {
         self.count += usize::from(diagnostic.severity == Severity::Error);
         self.list.push(diagnostic);

@@ -36,6 +36,7 @@ use nawia_syntax::ast;
 use crate::built_in::Needs;
 use crate::declarations::Globals;
 use crate::infer::Unknowns;
+use crate::notes::{self, CURSOR, Cursor, What};
 use crate::reports::Reports;
 use crate::{ConstantId, FunctionId, LocalId, Options, Type, tree};
 
@@ -223,6 +224,10 @@ pub(crate) struct Body<'a> {
     options: Options,
     /// Like [`Globals::lost`], but only for this function.
     lost: HashSet<String>,
+    /// How many notes for an editor there were before this function.
+    notes_before: usize,
+    /// Whether this function has the editor's cursor in it.
+    has_cursor: bool,
 }
 
 impl<'a> Body<'a> {
@@ -231,6 +236,8 @@ impl<'a> Body<'a> {
             globals,
             source,
             reports_before: reports.count,
+            notes_before: reports.notes.as_ref().map_or(0, |notes| notes.uses.len()),
+            has_cursor: false,
             reports,
             unknowns: Unknowns::default(),
             variables: Vec::new(),
@@ -255,6 +262,7 @@ impl<'a> Body<'a> {
             .map(|param| {
                 let (ty, kind) = (param.ty.clone(), VariableKind::Param);
                 let id = self.add_variable(Variable::new(&param.name, param.span, ty, kind));
+                self.note_variable(param.span, id);
                 // A repeated parameter is already reported.
                 self.scopes[0].entry(param.name.clone()).or_insert(id);
                 id
@@ -298,6 +306,7 @@ impl<'a> Body<'a> {
         self.check_later();
         self.finish_block(&mut body);
         self.check_variables();
+        self.settle_notes();
         let function = tree::Function {
             name: signature.name.clone(),
             span: signature.span,
@@ -327,6 +336,7 @@ impl<'a> Body<'a> {
         let mut value = self.expr(&item.value, want.as_ref());
         self.check_later();
         self.finish_expr(&mut value);
+        self.settle_notes();
         (value, self.reports)
     }
 
@@ -362,5 +372,84 @@ impl<'a> Body<'a> {
     /// The code of a span.
     fn code(&self, span: Span) -> &'a str {
         self.source.get(span.start..span.end).unwrap_or("")
+    }
+}
+
+// Notes for an editor, see [`crate::notes`].
+impl Body<'_> {
+    /// Takes note of what the name at `span` stands for.
+    fn note(&mut self, span: Span, what: What) {
+        self.reports.note(span, what);
+    }
+
+    /// Takes note that the name at `span` stands for a variable.
+    fn note_variable(&mut self, span: Span, id: LocalId) {
+        if self.reports.notes.is_some() {
+            let variable = self.variable_note(id);
+            self.note(span, What::Variable(variable));
+        }
+    }
+
+    fn variable_note(&self, id: LocalId) -> notes::Variable {
+        let variable = &self.variables[id.0];
+        notes::Variable {
+            name: variable.name.clone(),
+            declared: variable.span,
+            ty: variable.ty.clone(),
+            kind: match variable.kind {
+                VariableKind::Let(_) => notes::VariableKind::Let,
+                VariableKind::Var(_) => notes::VariableKind::Var,
+                VariableKind::Param => notes::VariableKind::Param,
+                VariableKind::Loop => notes::VariableKind::Loop,
+                VariableKind::Pattern | VariableKind::ShortField => notes::VariableKind::Pattern,
+            },
+        }
+    }
+
+    /// If the editor's cursor stands where this name is: takes note of the
+    /// variables that can be seen from here. Returns whether it is there.
+    fn cursor_at_name(&mut self, name: &str) -> bool {
+        if name != CURSOR || self.reports.notes.is_none() {
+            return false;
+        }
+        let mut variables: Vec<notes::Variable> = Vec::new();
+        // From the inside out, so that the nearest one of a name is taken.
+        for scope in self.scopes.iter().rev() {
+            let mut ids: Vec<LocalId> = scope.values().copied().collect();
+            ids.sort_by_key(|id| id.0);
+            ids.dedup();
+            for id in ids {
+                let variable = self.variable_note(id);
+                if variables.iter().all(|known| known.name != variable.name) {
+                    variables.push(variable);
+                }
+            }
+        }
+        self.set_cursor(Cursor::Name(variables));
+        true
+    }
+
+    /// If the editor's cursor stands after a dot, where this name is: takes
+    /// note of the type before the dot. Returns whether it is there.
+    fn cursor_after_dot(&mut self, name: &str, base: &Type) -> bool {
+        if name != CURSOR || self.reports.notes.is_none() {
+            return false;
+        }
+        self.set_cursor(Cursor::AfterDot(base.clone()));
+        true
+    }
+
+    fn set_cursor(&mut self, cursor: Cursor) {
+        self.has_cursor = true;
+        if let Some(notes) = &mut self.reports.notes {
+            notes.cursor = Some(cursor);
+        }
+    }
+
+    /// Fills in the types that are known only now, at the end of a function.
+    fn settle_notes(&mut self) {
+        if let Some(notes) = &mut self.reports.notes {
+            notes.settle(self.notes_before, self.has_cursor, &self.unknowns);
+        }
     }
 }

@@ -9,6 +9,7 @@ use super::{Body, Decider, Later, Want, Why};
 use crate::built_in::{BuiltIn, MethodInfo, Needs, methods_of};
 use crate::declarations::TO_STRING;
 use crate::infer::Origin;
+use crate::notes::What;
 use crate::tree::{Expr, ExprKind, Place, Step, StepKind};
 use crate::{FunctionId, Type, errors};
 use nawia_diagnostics::similar;
@@ -49,6 +50,9 @@ impl Body<'_> {
     ) -> Expr {
         let base = self.expr(base, None);
         let ty = self.look(&base.ty);
+        if self.cursor_after_dot(&name.text, &ty) {
+            return self.broken_call(args, span);
+        }
         if matches!(ty, Type::Unknown(_)) {
             self.need_type(&ty);
         }
@@ -60,22 +64,27 @@ impl Body<'_> {
         if let Type::Struct(id) = ty {
             let fields = &self.globals.structs[id.0].fields;
             if let Some(index) = fields.iter().position(|field| field.name == name.text) {
+                self.note(name.span, What::Field(id, index));
                 return self.call_field(base, (index, name), args, span);
             }
         }
         if name.text == TO_STRING
             && let Some(id) = self.globals.own_to_string(&ty)
         {
+            self.note(name.span, What::Function(id));
             return self.call_function_on(id, base, args, span);
         }
         if let Some(info) = methods_of(&ty).find(|info| info.name == name.text) {
+            self.note(name.span, What::Method(info.method, ty.clone()));
             return self.call_method(info, base, args, name.span, span);
         }
         if let Some(id) = self.function_for(&name.text, &ty) {
+            self.note(name.span, What::Function(id));
             return self.call_function_on(id, base, args, span);
         }
         let is_hidden = self.globals.function_called(&name.text).is_some();
         if let Some(function) = BuiltIn::called(&name.text).filter(|_| !is_hidden) {
+            self.note(name.span, What::BuiltIn(function));
             return self.call_built_in(function, Some(base), args, name.span, span);
         }
         self.report_unknown_method(&base, &ty, name);
@@ -107,6 +116,7 @@ impl Body<'_> {
         if matches!(ty, Type::Unknown(_)) {
             self.need_type(&ty);
         } else if let Some(id) = self.globals.own_to_string(&ty) {
+            self.note(name_span, What::Function(id));
             return Some(self.call_function_on(id, value, rest, span));
         } else if !ty.is_settled() {
             // The others have only the method.
@@ -131,6 +141,7 @@ impl Body<'_> {
             return Some(self.error(span));
         };
         let param = globals.functions[id.0].params[0].ty.clone();
+        self.note(span, What::Function(id));
         Some(Expr {
             kind: ExprKind::Function(id),
             ty: Type::Function(vec![param], Box::new(Type::String)),

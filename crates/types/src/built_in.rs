@@ -411,7 +411,7 @@ impl MethodInfo {
 }
 
 /// Reads a type that is written in Nawia.
-fn written_type(code: &str) -> ast::Type {
+pub(crate) fn written_type(code: &str) -> ast::Type {
     let mut parsed = parse(&format!("let a: {code} = 0"));
     match parsed.program.items.pop().map(|item| item.kind) {
         Some(ItemKind::Constant(ast::Constant { ty: Some(ty), .. })) => ty,

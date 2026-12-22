@@ -8,6 +8,7 @@ mod entry;
 mod errors;
 mod exhaustive;
 mod infer;
+pub mod notes;
 mod reports;
 mod session;
 pub mod tree;
@@ -22,6 +23,7 @@ pub use built_in::{BuiltIn, METHODS, Method, MethodInfo, NAMES, NameInfo};
 use constants::Numbers;
 use declarations::Globals;
 pub use errors::CHECKER_CODES;
+use notes::{Analysis, Notes};
 use reports::Reports;
 pub use session::{Added, Code, Session};
 use tree::{Constant, Expr, Program};
@@ -57,7 +59,59 @@ impl Default for Options {
 
 /// Checks a program. `parsed` is the tree of `source`.
 pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
+    let work = work(source, parsed, options, Reports::default());
+    let (diagnostics, has_errors) = join(parsed.diagnostics.clone(), work.reports);
+    let globals = work.globals;
+    let constants = (globals.constants.into_iter().zip(work.values)).map(|(info, value)| {
+        Some(Constant {
+            name: info.name,
+            span: info.span,
+            value: value?,
+        })
+    });
+    let program = match has_errors {
+        true => None,
+        // Without errors, every constant has a value.
+        false => constants.collect::<Option<_>>().map(|constants| Program {
+            structs: globals.structs,
+            enums: globals.enums,
+            functions: work.functions,
+            constants,
+            constant_order: work.order,
+            main: work.main,
+        }),
+    };
+    Checked {
+        diagnostics,
+        program,
+    }
+}
+
+/// Checks a program for an editor. The messages are those of [`check`]. On
+/// top of them come notes about what each name stands for, which are there
+/// for a broken program too. If the source has a
+/// [`CURSOR`](notes::CURSOR), the notes also say what can be written there.
+pub fn analyze(source: &str, parsed: &Parsed, options: Options) -> Analysis {
     let mut reports = Reports::default();
+    reports.notes = Some(Notes::default());
+    let mut work = work(source, parsed, options, reports);
+    let notes = work.reports.notes.take().unwrap_or_default();
+    let (diagnostics, _) = join(parsed.diagnostics.clone(), work.reports);
+    Analysis::new(diagnostics, notes, work.globals)
+}
+
+/// What the checker has when it is done with a program.
+struct Work {
+    globals: Globals,
+    reports: Reports,
+    functions: Vec<tree::Function>,
+    /// The value of each constant that could be checked.
+    values: Vec<Option<Expr>>,
+    order: Vec<ConstantId>,
+    main: Option<FunctionId>,
+}
+
+fn work(source: &str, parsed: &Parsed, options: Options, mut reports: Reports) -> Work {
     let mut globals = Globals::new();
     let found = &parsed.diagnostics;
     globals.collect(source, &parsed.program, found, &mut reports);
@@ -96,29 +150,13 @@ pub fn check(source: &str, parsed: &Parsed, options: Options) -> Checked {
     if options.needs_main && main.is_none() && !has_errors {
         entry::report_missing(&globals, source, &mut reports);
     }
-    let (diagnostics, has_errors) = join(parsed.diagnostics.clone(), reports);
-    let constants = (globals.constants.into_iter().zip(values)).map(|(info, value)| {
-        Some(Constant {
-            name: info.name,
-            span: info.span,
-            value: value?,
-        })
-    });
-    let program = match has_errors {
-        true => None,
-        // Without errors, every constant has a value.
-        false => constants.collect::<Option<_>>().map(|constants| Program {
-            structs: globals.structs,
-            enums: globals.enums,
-            functions,
-            constants,
-            constant_order: order,
-            main,
-        }),
-    };
-    Checked {
-        diagnostics,
-        program,
+    Work {
+        globals,
+        reports,
+        functions,
+        values,
+        order,
+        main,
     }
 }
 

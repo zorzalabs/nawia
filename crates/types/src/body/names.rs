@@ -6,6 +6,7 @@ use nawia_syntax::ast::Name;
 use super::{Body, Variable};
 use crate::built_in::BuiltIn;
 use crate::declarations::Value;
+use crate::notes::What;
 use crate::tree::{Expr, ExprKind};
 use crate::{LocalId, Type, errors};
 use nawia_diagnostics::similar;
@@ -31,6 +32,7 @@ impl Body<'_> {
             return None;
         }
         let id = self.add_variable(variable);
+        self.note_variable(name.span, id);
         let scope = self.scopes.last_mut().expect("code is always in a scope");
         if let Some(&first) = scope.get(&name.text) {
             let first = self.variables[first.0].span;
@@ -57,6 +59,7 @@ impl Body<'_> {
         let (kind, ty) = if let Some(id) = self.find_variable(name) {
             self.capture(id);
             self.variables[id.0].is_used = true;
+            self.note_variable(span, id);
             (ExprKind::Local(id), self.variables[id.0].ty.clone())
         } else if let Some(value) = self.globals.values.get(name) {
             match *value {
@@ -65,16 +68,20 @@ impl Body<'_> {
                     let params = signature.params.iter().map(|param| param.ty.clone());
                     let result = Box::new(signature.result.clone());
                     let ty = Type::Function(params.collect(), result);
+                    self.note(span, What::Function(id));
                     (ExprKind::Function(id), ty)
                 }
                 Value::Constant(id) => {
                     let ty = self.globals.constants[id.0].ty.clone();
+                    self.note(span, What::Constant(id));
                     (ExprKind::Constant(id), ty)
                 }
             }
         } else if let Some(function) = BuiltIn::called(name) {
+            self.note(span, What::BuiltIn(function));
             return self.built_in_value(function, span);
         } else if name == "pi" {
+            self.note(span, What::Pi);
             (ExprKind::Float(std::f64::consts::PI), Type::Float)
         } else {
             self.report_unknown_name(name, span);
@@ -84,6 +91,9 @@ impl Body<'_> {
     }
 
     pub(super) fn report_unknown_name(&mut self, name: &str, span: Span) {
+        if self.cursor_at_name(name) {
+            return;
+        }
         let globals = self.globals;
         let is_explained = globals.lost.contains(name)
             || self.lost.contains(name)

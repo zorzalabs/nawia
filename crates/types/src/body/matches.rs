@@ -11,6 +11,7 @@ use super::{Body, Later, Variable, VariableKind, Want, Why};
 use crate::declarations::{Owner, VariantRef};
 use crate::exhaustive::{Example, Table};
 use crate::infer::Origin;
+use crate::notes::What;
 use crate::tree::{Arm, Expr, ExprKind, Pattern};
 use crate::{LocalId, Type, errors};
 
@@ -158,6 +159,7 @@ impl Body<'_> {
         names: &mut Names,
     ) -> Pattern {
         let id = self.add_variable(Variable::new(&name.text, name.span, want.ty.clone(), kind));
+        self.note_variable(name.span, id);
         names.push((name, id));
         Pattern::Name(id)
     }
@@ -252,6 +254,7 @@ impl Body<'_> {
         let Some(variant) = variant else {
             return self.broken_patterns(args.iter(), names);
         };
+        self.note_variant(enum_name, name, variant);
         let (wants, result) = self.pattern_types(variant, want, span);
         if !self.fit_pattern(&result, span, want) {
             return self.broken_patterns(args.iter(), names);
@@ -407,7 +410,14 @@ impl Body<'_> {
                 }
             };
             let pattern = match pattern {
-                Some(pattern) => self.pattern(pattern, &want, names),
+                Some(pattern) => {
+                    if let Some(index) = index {
+                        self.note(field.span, What::Field(id, index));
+                    }
+                    self.pattern(pattern, &want, names)
+                }
+                // The name is the field and a new variable at once. An
+                // editor shows the variable, which has the same type.
                 None => self.pattern_name(field.clone(), VariableKind::ShortField, &want, names),
             };
             let Some(index) = index else {

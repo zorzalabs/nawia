@@ -7,6 +7,7 @@ use super::calls::Callee;
 use super::{Body, Want, Why};
 use crate::declarations::{Declared, Owner, VariantRef};
 use crate::infer::Origin;
+use crate::notes::What;
 use crate::tree::{Expr, ExprKind};
 use crate::{Type, errors};
 use nawia_diagnostics::similar;
@@ -41,6 +42,7 @@ impl Body<'_> {
         let Some(variant) = self.find_variant(enum_name, name, want) else {
             return self.error(span);
         };
+        self.note_variant(enum_name, name, variant);
         let (params, result) = self.variant_types(variant, want, span);
         let params: Vec<Type> = params.into_iter().map(|param| param.ty).collect();
         let (kind, ty) = match params.is_empty() {
@@ -74,6 +76,7 @@ impl Body<'_> {
         let Some(variant) = self.find_variant(enum_name, name, want) else {
             return self.broken_call(args, span);
         };
+        self.note_variant(enum_name, name, variant);
         let (params, ty) = self.variant_types(variant, want, span);
         if params.is_empty() && args.is_empty() {
             let parentheses = Span::new(callee_span.end, span.end);
@@ -93,6 +96,24 @@ impl Body<'_> {
             },
             ty,
             span,
+        }
+    }
+
+    /// Takes note of what the names of a variant stand for, for an editor.
+    pub(super) fn note_variant(
+        &mut self,
+        enum_name: Option<&Name>,
+        name: &Name,
+        variant: VariantRef,
+    ) {
+        self.note(name.span, What::Variant(variant.owner, variant.index));
+        if let Some(enum_name) = enum_name {
+            let what = match variant.owner {
+                Owner::Option => What::BuiltInType("Option"),
+                Owner::Result => What::BuiltInType("Result"),
+                Owner::Enum(id) => What::Enum(id),
+            };
+            self.note(enum_name.span, what);
         }
     }
 

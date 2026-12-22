@@ -7,6 +7,7 @@ use nawia_diagnostics::{Diagnostic, Edit, Span};
 use nawia_syntax::ast;
 
 use crate::built_in::methods_of;
+use crate::notes::What;
 use crate::reports::Reports;
 use crate::tree::{Enum, Field, Struct, Variant};
 use crate::types::BUILT_IN;
@@ -64,9 +65,12 @@ pub(crate) struct Param {
 
 /// What a variant belongs to.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Owner {
+pub enum Owner {
+    /// `Some` and `None`.
     Option,
+    /// `Ok` and `Err`.
     Result,
+    /// An enum of the program.
     Enum(EnumId),
 }
 
@@ -162,6 +166,7 @@ impl Globals {
                         to_string: None,
                     });
                     let id = StructId(globals.structs.len() - 1);
+                    reports.note(item.name.span, What::Struct(id));
                     (&item.name, Declared::Struct(id))
                 }
                 ast::ItemKind::Enum(item) => {
@@ -172,6 +177,7 @@ impl Globals {
                         to_string: None,
                     });
                     let id = EnumId(globals.enums.len() - 1);
+                    reports.note(item.name.span, What::Enum(id));
                     (&item.name, Declared::Enum(id))
                 }
                 _ => continue,
@@ -188,6 +194,9 @@ impl Globals {
             match &item.kind {
                 ast::ItemKind::Struct(item) => {
                     globals.structs[structs].fields = globals.fields(&item.fields, reports);
+                    for (index, field) in item.fields.iter().enumerate() {
+                        reports.note(field.name.span, What::Field(StructId(structs), index));
+                    }
                     fields_of.push(&item.fields[..]);
                     structs += 1;
                 }
@@ -198,12 +207,17 @@ impl Globals {
                         types.map(|ty| ty.span).collect()
                     });
                     globals.type_spans.push(spans.collect());
-                    globals.name_variants(Owner::Enum(EnumId(enums)));
+                    let owner = Owner::Enum(EnumId(enums));
+                    for (index, variant) in item.variants.iter().enumerate() {
+                        reports.note(variant.name.span, What::Variant(owner, index));
+                    }
+                    globals.name_variants(owner);
                     enums += 1;
                 }
                 ast::ItemKind::Function(item) => {
                     let id = FunctionId(globals.functions.len());
                     let signature = globals.signature(item, reports);
+                    reports.note(item.name.span, What::Function(id));
                     let is_to_string = signature.name == TO_STRING;
                     match is_to_string {
                         true => globals.declare_to_string(id, &signature, reports),
@@ -219,6 +233,7 @@ impl Globals {
                 }
                 ast::ItemKind::Constant(item) => {
                     let id = ConstantId(globals.constants.len());
+                    reports.note(item.name.span, What::Constant(id));
                     globals.constants.push(ConstantInfo {
                         name: item.name.text.clone(),
                         span: item.name.span,
@@ -487,6 +502,15 @@ impl Globals {
             return Type::Error;
         }
         let mut next = || Box::new(types.remove(0));
+        reports.note(
+            name.span,
+            match (built_in, declared) {
+                (Some((known, _)), _) => What::BuiltInType(known),
+                (None, Some(&Declared::Struct(id))) => What::Struct(id),
+                (None, Some(&Declared::Enum(id))) => What::Enum(id),
+                (None, None) => unreachable!("an unknown type is reported above"),
+            },
+        );
         match (name.text.as_str(), declared) {
             ("Int", _) => Type::Int,
             ("Float", _) => Type::Float,

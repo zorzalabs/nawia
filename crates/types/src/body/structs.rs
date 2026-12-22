@@ -6,6 +6,7 @@ use nawia_syntax::ast::{self, Name};
 use super::{Body, Decider, Want, Why};
 use crate::built_in::methods_of;
 use crate::declarations::Declared;
+use crate::notes::What;
 use crate::tree::{Expr, ExprKind, StepKind};
 use crate::{StructId, Type, errors};
 use nawia_diagnostics::similar;
@@ -62,6 +63,7 @@ impl Body<'_> {
                 continue;
             }
             first_spans[index] = Some(field.span);
+            self.note(field.span, What::Field(id, index));
             let known = &declared.fields[index];
             let text = format!("`{}` is {}", known.name, globals.one(&known.ty));
             let want = Want {
@@ -97,8 +99,12 @@ impl Body<'_> {
             return None;
         }
         match self.globals.type_called(&name.text) {
-            Some(Declared::Struct(id)) => Some(id),
-            Some(Declared::Enum(_)) => {
+            Some(Declared::Struct(id)) => {
+                self.note(name.span, What::Struct(id));
+                Some(id)
+            }
+            Some(Declared::Enum(id)) => {
+                self.note(name.span, What::Enum(id));
                 self.reports
                     .add(errors::not_a_struct(name.span, &name.text));
                 None
@@ -135,7 +141,7 @@ impl Body<'_> {
     /// The number and the type of a field, or an error if there is none.
     fn find_field(&mut self, base: &Type, name: &Name) -> Option<(usize, Type)> {
         let base = self.look(base);
-        if base.is_settled() || name.is_missing() {
+        if self.cursor_after_dot(&name.text, &base) || base.is_settled() || name.is_missing() {
             return None;
         }
         if matches!(base, Type::Unknown(_)) {
@@ -147,16 +153,23 @@ impl Body<'_> {
         if let Type::Struct(id) = base {
             let fields = &globals.structs[id.0].fields;
             if let Some(index) = fields.iter().position(|field| field.name == name.text) {
+                self.note(name.span, What::Field(id, index));
                 return Some((index, fields[index].ty.clone()));
             }
             names.extend(fields.iter().map(|field| field.name.as_str()));
         }
         if let Type::MapEntry(key, value) = &base {
-            match name.text.as_str() {
-                "key" => return Some((0, (**key).clone())),
-                "value" => return Some((1, (**value).clone())),
-                _ => names.extend(["key", "value"]),
+            let index = match name.text.as_str() {
+                "key" => Some(0),
+                "value" => Some(1),
+                _ => None,
+            };
+            if let Some(index) = index {
+                self.note(name.span, What::EntryPart(base.clone(), index));
+                let part = [key, value][index];
+                return Some((index, (**part).clone()));
             }
+            names.extend(["key", "value"]);
         }
         self.report_unknown_field(name, base, names);
         None

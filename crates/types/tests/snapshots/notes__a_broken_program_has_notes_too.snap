@@ -1,0 +1,25 @@
+---
+source: crates/types/tests/notes.rs
+expression: show(source)
+---
+  1:8  Point      struct Point
+ 1:16  x          Point.x: Float
+ 1:19  Float      built-in type Float
+  2:4  main       fn main()
+  3:7  p          Let p: Point, declared at 3:7
+ 3:11  Point      struct Point
+ 3:19  x          Point.x: Float
+  4:7  q          Let q: _, declared at 4:7
+ 4:11  p          Let p: Point, declared at 3:7
+ 4:13  x          Point.x: Float
+  5:3  print      built-in print
+  5:9  p          Let p: Point, declared at 3:7
+  6:7  n          Let n: Int, declared at 6:7
+ 6:10  Int        built-in type Int
+ 6:16  p          Let p: Point, declared at 3:7
+  8:4  other      fn other(p: Point) -> _
+ 8:10  p          Param p: Point, declared at 8:10
+ 8:13  Point      struct Point
+ 8:33  p          Param p: Point, declared at 8:10
+ 8:35  x          Point.x: Float
+ 8:37  sqrt       Float.sqrt: fn() -> Float

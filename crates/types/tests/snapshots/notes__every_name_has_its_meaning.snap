@@ -1,0 +1,95 @@
+---
+source: crates/types/tests/notes.rs
+expression: show(SHAPES)
+---
+  1:8  Point      struct Point
+ 1:16  x          Point.x: Float
+ 1:19  Float      built-in type Float
+ 1:26  y          Point.y: Float
+ 1:29  Float      built-in type Float
+  3:6  Shape      enum Shape
+ 3:14  Circle     Shape.Circle(Point, Float), declared at 3:14
+ 3:21  Point      struct Point
+ 3:28  Float      built-in type Float
+ 3:36  Empty      Shape.Empty(), declared at 3:36
+  5:5  unit       let unit: Float
+  7:4  area       fn area(shape: Shape) -> Float
+  7:9  shape      Param shape: Shape, declared at 7:9
+ 7:16  Shape      enum Shape
+ 7:26  Float      built-in type Float
+  8:9  shape      Param shape: Shape, declared at 7:9
+  9:5  Circle     Shape.Circle(Point, Float), declared at 3:14
+ 9:15  r          Pattern r: Float, declared at 9:15
+ 9:21  pi         built-in pi
+ 9:26  r          Pattern r: Float, declared at 9:15
+ 9:30  r          Pattern r: Float, declared at 9:15
+ 9:34  unit       let unit: Float
+ 10:5  Shape      enum Shape
+10:11  Empty      Shape.Empty(), declared at 3:36
+ 14:4  to_string  fn to_string(point: Point) -> String
+14:14  point      Param point: Point, declared at 14:14
+14:21  Point      struct Point
+14:31  String     built-in type String
+14:43  point      Param point: Point, declared at 14:14
+14:49  x          Point.x: Float
+14:54  point      Param point: Point, declared at 14:14
+14:60  y          Point.y: Float
+ 16:4  main       fn main()
+ 17:7  origin     Let origin: Point, declared at 17:7
+17:16  Point      struct Point
+17:24  x          Point.x: Float
+17:32  y          Point.y: Float
+ 18:7  shapes     Var shapes: Array<Shape>, declared at 18:7
+18:17  Circle     Shape.Circle(Point, Float), declared at 3:14
+18:24  origin     Let origin: Point, declared at 17:7
+ 19:3  shapes     Var shapes: Array<Shape>, declared at 18:7
+19:10  push       Array<Shape>.push: fn(Shape)
+19:15  Empty      Shape.Empty(), declared at 3:36
+ 20:7  total      Var total: Float, declared at 20:7
+ 21:7  shape      Loop shape: Shape, declared at 21:7
+21:16  shapes     Var shapes: Array<Shape>, declared at 18:7
+ 22:5  total      Var total: Float, declared at 20:7
+22:14  shape      Loop shape: Shape, declared at 21:7
+22:20  area       fn area(shape: Shape) -> Float
+ 24:7  sizes      Let sizes: Map<String, Int>, declared at 24:7
+ 25:8  name       Loop name: String, declared at 25:8
+25:14  size       Loop size: Int, declared at 25:14
+25:23  sizes      Let sizes: Map<String, Int>, declared at 24:7
+25:29  entries    Map<String, Int>.entries: fn() -> Array<MapEntry<String, Int>>
+ 26:5  print      built-in print
+26:13  name       Loop name: String, declared at 25:8
+26:21  size       Loop size: Int, declared at 25:14
+ 28:7  first      Let first: String, declared at 28:7
+28:15  sizes      Let sizes: Map<String, Int>, declared at 24:7
+28:21  entries    Map<String, Int>.entries: fn() -> Array<MapEntry<String, Int>>
+28:34  key        MapEntry<String, Int>.key
+ 29:7  twice      Let twice: Array<Float>, declared at 29:7
+29:15  shapes     Var shapes: Array<Shape>, declared at 18:7
+29:22  map        Array<Shape>.map: fn(fn(Shape) -> U) -> Array<U>
+29:29  s          Param s: Shape, declared at 29:29
+29:34  area       fn area(shape: Shape) -> Float
+29:39  s          Param s: Shape, declared at 29:29
+ 30:3  print      built-in print
+ 30:9  origin     Let origin: Point, declared at 17:7
+30:16  to_string  fn to_string(point: Point) -> String
+ 31:9  origin     Let origin: Point, declared at 17:7
+ 32:5  Point      struct Point
+32:13  x          Pattern x: Float, declared at 32:13
+32:16  y          Point.y: Float
+32:19  up         Pattern up: Float, declared at 32:19
+32:27  print      built-in print
+32:33  max        built-in max
+32:37  total      Var total: Float, declared at 20:7
+32:44  x          Pattern x: Float, declared at 32:13
+32:48  up         Pattern up: Float, declared at 32:19
+32:52  round      Float.round: fn() -> Float
+32:60  to_string  Float.to_string: fn() -> String
+32:74  first      Let first: String, declared at 28:7
+ 34:7  maybe      Let maybe: Option<Int>, declared at 34:7
+34:14  Option     built-in type Option
+34:21  Int        built-in type Int
+34:28  Some       Option.Some(T), declared at the library
+34:33  twice      Let twice: Array<Float>, declared at 29:7
+34:39  length     Array<Float>.length: fn() -> Int
+ 35:3  print      built-in print
+ 35:9  maybe      Let maybe: Option<Int>, declared at 34:7

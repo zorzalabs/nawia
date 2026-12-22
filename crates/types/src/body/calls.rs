@@ -6,6 +6,7 @@ use nawia_syntax::ast;
 use super::{Body, Decider, Want, Why};
 use crate::built_in::BuiltIn;
 use crate::declarations::TO_STRING;
+use crate::notes::What;
 use crate::tree::{Expr, ExprKind};
 use crate::{FunctionId, Type, errors};
 
@@ -42,9 +43,13 @@ impl Body<'_> {
                     return call;
                 }
                 match self.globals.function_called(name) {
-                    Some(id) => self.call_function(id, args, span),
+                    Some(id) => {
+                        self.note(callee.span, What::Function(id));
+                        self.call_function(id, args, span)
+                    }
                     None => {
                         if let Some(function) = BuiltIn::called(name) {
+                            self.note(callee.span, What::BuiltIn(function));
                             return self.call_built_in(function, None, args, callee.span, span);
                         }
                         let values: Vec<Expr> =
