@@ -1,0 +1,31 @@
+---
+source: crates/lsp/tests/protocol/complete.rs
+expression: show(&items)
+---
+all          kind 2 Array<Int>.all(fn(Int) -> Bool) -> Bool      Whether the function says `true` for every item.
+any          kind 2 Array<Int>.any(fn(Int) -> Bool) -> Bool      Whether the function says `true` for at least one item.
+clear        kind 2 Array<Int>.clear()                           Takes out all items.
+concat       kind 2 Array<Int>.concat(Array<Int>) -> Array<Int>  A new array with the items of both.
+contains     kind 2 Array<Int>.contains(Int) -> Bool             Whether an item is equal to this one.
+each         kind 2 Array<Int>.each(fn(Int))                     Calls the function with each item.
+filter       kind 2 Array<Int>.filter(fn(Int) -> Bool) -> Array<Int> A new array with the items for which the function says `true`.
+find         kind 2 Array<Int>.find(fn(Int) -> Bool) -> Option<Int> The first item for which the function says `true`, or `None`.
+first        kind 2 Array<Int>.first() -> Option<Int>            The first item, or `None` if the array is empty.
+fold         kind 2 Array<Int>.fold(U, fn(U, Int) -> U) -> U     Starts with a value and lets the function combine it with each item in turn.
+get          kind 2 Array<Int>.get(Int) -> Option<Int>           The item at this position, or `None` if there is none.
+index_of     kind 2 Array<Int>.index_of(Int) -> Option<Int>      The position of the first item that is equal to this one, or `None`.
+insert       kind 2 Array<Int>.insert(Int, Int)                  Puts an item at this position. The items behind it move one step back.
+is_empty     kind 2 Array<Int>.is_empty() -> Bool                Whether the array has no items.
+join         kind 2 Array<Int>.join(String) -> String            All the texts in a row, with this text between them.
+last         kind 2 Array<Int>.last() -> Option<Int>             The last item, or `None` if the array is empty.
+length       kind 2 Array<Int>.length() -> Int                   How many items the array has.
+map          kind 2 Array<Int>.map(fn(Int) -> U) -> Array<U>     A new array with the result of the function for each item.
+pop          kind 2 Array<Int>.pop() -> Option<Int>              Takes the last item off and returns it, or `None` if the array is empty.
+push         kind 2 Array<Int>.push(Int)                         Adds an item at the end.
+remove       kind 2 Array<Int>.remove(Int)                       Takes out the item at this position. Panics if there is none.
+reversed     kind 2 Array<Int>.reversed() -> Array<Int>          A new array with the items in the opposite order.
+slice        kind 2 Array<Int>.slice(Int, Int) -> Array<Int>     The items from the first position up to the second one, which is not included.
+sorted       kind 2 Array<Int>.sorted() -> Array<Int>            A new array with the items from small to big. Equal items stay in their order.
+sorted_by    kind 2 Array<Int>.sorted_by(fn(Int, Int) -> Bool) -> Array<Int> A new array in the order of the function, which says whether its first item has to come before its second one.
+to_string    kind 2 Array<Int>.to_string() -> String             The value as text, the way `print` shows it.
+total        kind 3 fn total(numbers: Array<Int>) -> Int

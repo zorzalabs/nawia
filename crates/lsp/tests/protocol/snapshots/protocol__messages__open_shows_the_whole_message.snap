@@ -1,0 +1,10 @@
+---
+source: crates/lsp/tests/protocol/messages.rs
+expression: "show(SCORES, &diagnostics)"
+---
+error[E0304] at 2:17-2:23 `lenght`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0304-unknown-method
+  | Array<Int> has no method called `lenght`
+  | not a method of Array<Int>
+  |
+  | help: did you mean `length`?

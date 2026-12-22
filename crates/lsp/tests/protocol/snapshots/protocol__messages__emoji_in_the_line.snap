@@ -1,0 +1,18 @@
+---
+source: crates/lsp/tests/protocol/messages.rs
+expression: "show(text, &diagnostics)"
+---
+error[E0010] at 1:6-1:9 `żół`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0010-a-letter-that-names-cant-use
+  | names can only use the letters a to z
+  | `żół` can't be in a name
+  |
+  | Capital letters, digits and `_` are fine too. Strings and comments can hold any text.
+  |
+  | help: write it as `zolw`
+error[E0201] at 1:22-1:25 `nic`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0201-unknown-name
+  | there is nothing called `nic` here
+  | not a known name
+  |
+  | help: if it is new, declare it first: `let nic = ...`. If it belongs to another function, pass it in as a parameter

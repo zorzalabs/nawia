@@ -1,0 +1,13 @@
+---
+source: crates/lsp/tests/protocol/names.rs
+expression: out
+---
+Point (kind 23, 1 line): struct Point { x: Float, y: Float }
+  x (kind 8, 1 line): x: Float
+  y (kind 8, 1 line): y: Float
+Shape (kind 10, 1 line): enum Shape { Circle(Point, Float), Empty }
+  Circle (kind 22, 1 line): Circle(Point, Float)
+  Empty (kind 22, 1 line): Empty
+scale (kind 14, 1 line): let scale = 2.0
+area (kind 12, 6 lines): fn area(shape: Shape) -> Float {
+main (kind 12, 14 lines): fn main() {

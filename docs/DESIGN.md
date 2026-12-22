@@ -28,7 +28,7 @@ All stages are plain functions from data to data. Nothing outside the command li
 | `nawia-runtime` | the part of compiled programs that is written in Rust (§6). It never becomes part of the compiler |
 | `nawia` (in `crates/cli`) | the `nawia` command |
 | `nawia-wasm` (in `crates/wasm`) | the compiler for the playground: check, format, build and interpret, with messages as JSON |
-| `nawia-lsp` (later) | language server |
+| `nawia-lsp` (in `crates/lsp`) | the language server for editors, as a function from messages to messages |
 
 Dependencies point one way, from the bottom of this table to the top. CI builds the library crates for `wasm32-unknown-unknown`, so nothing that can't run in a browser slips in.
 
@@ -331,7 +331,7 @@ A test with random input must be able to show its failure again. proptest prints
 - **REPL:** each input is checked on its own, against everything declared before. Messages can point at earlier inputs, because all of them together are one source text. A `let` outside of functions is a constant, so functions can use it, as in a file. Any name can be declared again. Old code was checked with the old types, so it keeps the old declaration, except if a new function has the same types: then old code calls the new one. If an input panics, its declarations don't exist.
 - **Formatter:** one style, no options, see below.
 - **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter. See below.
-- **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs. After a dot it offers fields, built-in methods, and every function whose first parameter fits, since that is how people find functions in a language with dot calls.
+- **Language server:** `nawia lsp` shows the messages in an editor while you type, with types on hover, the way to a declaration, completions and fixes. See below.
 
 ### The formatter
 
@@ -375,6 +375,30 @@ A worker has a small stack, about 1 MB, and a page can't make it bigger. Code th
 
 **Size.** The compiler is 1.27 MB, built with the `web` profile: optimized for size, with link time optimization. GitHub Pages sends it as 500 KB with gzip. The page with CodeMirror adds 140 KB, so a first visit loads about 650 KB.
 
+### The language server
+
+`nawia lsp` speaks the Language Server Protocol, so every editor that knows it can show Nawia's messages while you type.
+
+**A function from messages to messages.** `nawia-lsp` takes one message of the editor as JSON and gives back the messages to send. Like every library crate, it reads no files and starts nothing. So it also builds for the browser, and its tests need no process. Reading the messages from standard input, each with its `Content-Length` header, is a few lines in the command line tool.
+
+This is why it doesn't use the `lsp-server` crate, as first planned. That crate is about the threads and pipes around a server, which is the part we keep out of the libraries. What is left to write by hand is small, because the server answers each message at once. Its only dependency is `serde_json`, for the JSON.
+
+**After each change the whole file is checked again.** Programs are single files, and checking one takes less time than a key press. The editor sends only what changed, as a range and the new text, and the server keeps the text of each open file. Places are counted as the protocol wants them: a line, and the UTF-16 units before the place in that line. A line can end with `\n`, `\r\n` or a lone `\r`.
+
+**Messages.** The editor draws the squiggle itself, so it gets the words of a message without the picture: the title, the label, the explanation and every `help:` line. The other places of a message become links, and each one also gets a hint of its own, so the words about it show up where it is. The code is a link to its entry in ERRORS.md. A `help:` with exact edits becomes a quick fix. Unused variables and code that can never run are marked as not needed, which editors show faded.
+
+**The notes of the checker.** Hover, go to definition and completions have to know what a name stands for, also in a broken program, which a program in an editor mostly is. The typed tree is there only for a correct one. So the checker can take notes while it works (`nawia_types::analyze`): for each name whose meaning it finds, the place and the meaning. A declaration counts as a use of itself. The server only looks up the name under the pointer. Documentation is the `///` lines right above a declaration, and for the library the sentences of the table that also makes LIBRARY.md.
+
+**Completions.** What can be written at a place depends on the variables that can be seen from there, and after a dot on the type of the value before it. The checker knows both, so the server asks it and has no scope rules of its own. It puts a name that no program has, `cursor__nawia__`, where the cursor is, and checks that text. When the checker comes to this name, it writes down the variables around it, or the type before the dot.
+
+After a dot come the fields, then the methods of the library, then every function of the program whose first parameter takes the value: `x.f(y)` is another way to write `f(x, y)`, so this is how people find functions. A function goes in as a dot call, without its first parameter. If a field has the same name, `x.f` means the field (SPEC §6). Then the function is offered as `f(x, ...)`, and choosing it also takes away the value and the dot. Nothing is offered inside the text of a string or a comment, and nothing where a new name is being written.
+
+**Formatting** gives the layout of `nawia fmt`. Only the lines that differ are replaced, so that the cursor stays where it is. A file with a syntax mistake is not touched.
+
+**If the compiler has a bug** and panics, that one request fails with a note to report it, and the server goes on. An editor must not lose its server in the middle of a file.
+
+**Tests.** A pretend editor sends the real messages as JSON: opening and changing a file, hover, definition, completions, fixes, the outline. One test types every example one character at a time and asks for everything on the way, another one deletes them from the end, and a third one asks at every place of a file. A test of the command line tool has a whole conversation with the real process.
+
 ## 9. Names
 
 Checked in December 2026. `nawia` was free on crates.io, npm, PyPI and the VS Code marketplace, and we found no programming language with that name. So the packages are `nawia` and `nawia-*`, and the command is `nawia`.
@@ -383,6 +407,6 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. Planned: `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. `serde_json`, in `nawia-lsp` only, reads and writes the JSON that editors speak. Reading JSON by hand is easy to get wrong, above all the escapes in strings. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
 
 The playground has its own few, from npm. CodeMirror is the editor: a good editor for code, with squiggles, tooltips and keys that also work on phones, is a project of its own. Vite makes the page, the worker and the compiler into static files for GitHub Pages. TypeScript checks the code of the page. Only for tests: Playwright, which drives three browser engines, and the types of Node.

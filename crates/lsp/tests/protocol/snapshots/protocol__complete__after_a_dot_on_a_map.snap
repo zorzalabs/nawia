@@ -1,0 +1,16 @@
+---
+source: crates/lsp/tests/protocol/complete.rs
+expression: show(&items)
+---
+clear        kind 2 Map<String, Int>.clear()                     Takes all keys out.
+contains_key kind 2 Map<String, Int>.contains_key(String) -> Bool Whether the map has this key.
+each         kind 2 Map<String, Int>.each(fn(String, Int))       Calls the function with each key and its value, in the order in which they were added.
+entries      kind 2 Map<String, Int>.entries() -> Array<MapEntry<String, Int>> Each key with its value, in the order in which they were added. `for (key, value) in map.entries()` walks through them.
+get          kind 2 Map<String, Int>.get(String) -> Option<Int>  The value of this key, or `None` if the map doesn't have the key.
+is_empty     kind 2 Map<String, Int>.is_empty() -> Bool          Whether the map has no keys.
+keys         kind 2 Map<String, Int>.keys() -> Array<String>     The keys, in the order in which they were added.
+length       kind 2 Map<String, Int>.length() -> Int             How many keys the map has.
+remove       kind 2 Map<String, Int>.remove(String)              Takes the key and its value out. Does nothing if the map doesn't have the key.
+to_string    kind 2 Map<String, Int>.to_string() -> String       The value as text, the way `print` shows it.
+values       kind 2 Map<String, Int>.values() -> Array<Int>      The values, in the order in which their keys were added.
+count        kind 3 fn count(words: Map<String, Int>) -> Int

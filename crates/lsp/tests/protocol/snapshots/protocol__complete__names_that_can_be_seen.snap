@@ -1,0 +1,43 @@
+---
+source: crates/lsp/tests/protocol/complete.rs
+expression: show(&items)
+---
+first        kind 6 let first: Int
+inner        kind 6 let inner: String
+round        kind 6 round: Int                                   The variable of a `for` loop.
+area         kind 3 fn area(shape: Shape) -> Float               The size of a shape.
+count        kind 3 fn count(words: Map<String, Int>) -> Int
+describe     kind 3 fn describe(plot: Plot) -> String
+double       kind 3 fn double(n: Int) -> Int
+limit        kind 21 let limit: Int
+name         kind 3 fn name(plot: Plot, short: Bool) -> String
+scaled       kind 3 fn scaled(plot: Plot, by: Float) -> Plot
+shout        kind 3 fn shout(text: String) -> String
+total        kind 3 fn total(numbers: Array<Int>) -> Int
+max          kind 3 max(T, T) -> T                               The bigger one of two Ints or two Floats. If one is NaN, so is the result.
+min          kind 3 min(T, T) -> T                               The smaller one of two Ints or two Floats. If one is NaN, so is the result.
+panic        kind 3 panic(String) -> Never                       Stops the program with this message.
+pi           kind 21 pi: Float                                    The number π, 3.141592653589793.
+print        kind 3 print(T)                                     Writes a value and a newline. It works for every type that holds no function.
+Circle       kind 20 Shape.Circle(Float)
+Empty        kind 20 Shape.Empty
+Err          kind 20 Result.Err(E)                                What something that can fail gives back: `Ok(value)` or `Err(error)`.
+None         kind 20 Option.None                                  A value that may be missing: `Some(value)` or `None`.
+Ok           kind 20 Result.Ok(T)                                 What something that can fail gives back: `Ok(value)` or `Err(error)`.
+Some         kind 20 Option.Some(T)                               A value that may be missing: `Some(value)` or `None`.
+Square       kind 20 Shape.Square(Float)
+Plot         kind 22 struct Plot { area: Float, name: String }
+Shape        kind 13 enum Shape { Circle(Float), Square(Float), Empty }
+break        kind 14
+continue     kind 14
+else         kind 14
+false        kind 14
+for          kind 14
+if           kind 14
+in           kind 14
+let          kind 14
+match        kind 14
+return       kind 14
+true         kind 14
+var          kind 14
+while        kind 14

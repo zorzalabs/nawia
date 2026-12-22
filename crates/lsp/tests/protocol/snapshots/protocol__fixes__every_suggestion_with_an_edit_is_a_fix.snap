@@ -1,0 +1,24 @@
+---
+source: crates/lsp/tests/protocol/fixes.rs
+expression: out
+---
+E0011: Nawia doesn't use semicolons
+  fix: Leave it out, and put each statement on its own line
+       n.to_float() / 2.0
+E0305: Point has no field called `z`
+  no fix
+E0002: strings need plain double quotes
+  fix: Use `"` on both sides
+       let name = "Weles"
+E0201: there is nothing called `lenght` here
+  no fix
+E0304: String has no method called `to_int`
+  fix: Change to `parse_int`
+       let n = "12".parse_int()
+E0201: there is nothing called `println` here
+  fix: Change to `print`
+       print(half(count))
+E0207: `push` changes an array, but this one is not in a variable
+  no fix
+E0301: this should be an Array<Int>, but it is `()`
+  no fix

@@ -1,0 +1,46 @@
+---
+source: crates/lsp/tests/protocol/messages.rs
+expression: "show(text, &diagnostics)"
+---
+error[E0303] at 1:4-1:5 `/`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0303-an-operator-on-the-wrong-types
+  | `/` doesn't work on an Int and a Float
+  |
+  | Types never convert by themselves, not even numbers.
+  |
+  | help: turn the Int into a Float
+  see 1:2-1:3 `n`: this is an Int
+  see 1:6-1:9 `2.0`: this is a Float
+hint[E0303] at 1:2-1:3 `n`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0303-an-operator-on-the-wrong-types
+  | this is an Int
+  see 1:4-1:5 `/`: `/` doesn't work on an Int and a Float
+hint[E0303] at 1:6-1:9 `2.0`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0303-an-operator-on-the-wrong-types
+  | this is a Float
+  see 1:4-1:5 `/`: `/` doesn't work on an Int and a Float
+error[E0301] at 5:19-5:24 `"ten"`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0301-wrong-type
+  | this should be an Int, but it is a String
+  | this is a String
+  |
+  | help: if `half` should take a String here, change the type of its parameter `n` to `String`. If not, pass an Int
+  see 0:11-0:14 `Int`: `half` takes an Int here
+hint[E0301] at 0:11-0:14 `Int`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0301-wrong-type
+  | `half` takes an Int here
+  see 5:19-5:24 `"ten"`: this should be an Int, but it is a String
+error[E0011] at 6:14-6:15 `;`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0011-semicolon
+  | Nawia doesn't use semicolons
+  | not needed
+  |
+  | A statement ends where its line ends.
+  | There is 1 more like this in the file.
+  |
+  | help: leave it out, and put each statement on its own line
+  see 7:10-7:11 `;`: not needed
+hint[E0011] at 7:10-7:11 `;`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0011-semicolon
+  | not needed
+  see 6:14-6:15 `;`: Nawia doesn't use semicolons

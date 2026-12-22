@@ -1,0 +1,29 @@
+---
+source: crates/lsp/tests/protocol/messages.rs
+expression: "show(text, &diagnostics)"
+---
+warning[W0002] at 1:6-1:12 `unused`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#w0002-a-variable-that-is-never-used
+  tags: [1]
+  | the variable `unused` is never used
+  | nothing reads this
+  |
+  | help: if this is on purpose, say so
+warning[W0003] at 2:6-2:10 `same`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#w0003-a-var-that-never-changes
+  | `same` never changes
+  | this keeps its first value
+  |
+  | help: `let` says so to everyone who reads this
+warning[W0004] at 5:2-5:10 `print(3)`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#w0004-code-that-can-never-run
+  tags: [1]
+  | this code can never run
+  | the program never gets here
+  |
+  | help: remove this code, or move it to a place where it can run
+  see 4:2-4:8 `return`: because this never goes on to the next line
+hint[W0004] at 4:2-4:8 `return`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#w0004-code-that-can-never-run
+  | because this never goes on to the next line
+  see 5:2-5:10 `print(3)`: this code can never run

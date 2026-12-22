@@ -1,0 +1,42 @@
+---
+source: crates/lsp/tests/protocol/messages.rs
+expression: "show(text, &diagnostics)"
+---
+error[E0103] at 0:7-0:8 `(`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0103-a-bracket-is-never-closed
+  | this `(` is never closed
+  | it is opened here
+  |
+  | help: add the missing `)`
+error[E0001] at 1:10-1:11 `"`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0001-a-string-never-ends
+  | this string never ends
+  | it starts here
+  |
+  | A string has to end on the line where it starts. For a line break in the text, write `\n`.
+  |
+  | help: add the missing quote
+error[E0301] at 2:5-2:6 `x`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0301-wrong-type
+  | this should be a Bool, but it is a String
+  | this is a String
+  |
+  | The condition of an `if` has to be a Bool.
+  |
+  | help: ask whether there is something in it
+error[E0103] at 3:7-3:8 `(`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0103-a-bracket-is-never-closed
+  | this `(` is never closed
+  | it is opened here
+  |
+  | help: add the missing brackets
+  see 2:7-2:8 `{`: this one is never closed either
+  see 0:9-0:10 `{`: this one is never closed either
+hint[E0103] at 2:7-2:8 `{`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0103-a-bracket-is-never-closed
+  | this one is never closed either
+  see 3:7-3:8 `(`: this `(` is never closed
+hint[E0103] at 0:9-0:10 `{`
+  link: https://github.com/zorzalabs/nawia/blob/main/docs/ERRORS.md#e0103-a-bracket-is-never-closed
+  | this one is never closed either
+  see 3:7-3:8 `(`: this `(` is never closed

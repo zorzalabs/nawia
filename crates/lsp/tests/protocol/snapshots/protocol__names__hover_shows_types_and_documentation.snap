@@ -1,0 +1,231 @@
+---
+source: crates/lsp/tests/protocol/names.rs
+expression: "all.join(\"\\n\")"
+---
+let ori|gin  →  on `origin`:
+```nawia
+let origin: Point
+```
+
+var |shapes  →  on `shapes`:
+```nawia
+var shapes: Array<Shape>
+```
+
+shape: |Shape  →  on `Shape`:
+```nawia
+enum Shape { Circle(Point, Float), Empty }
+```
+
+---
+
+What can be drawn.
+Circles have a centre and a radius.
+
+fn area(sha|pe  →  on `shape`:
+```nawia
+shape: Shape
+```
+
+---
+
+A parameter.
+
+print(shape.ar|ea()  →  on `area`:
+```nawia
+fn area(shape: Shape) -> Float
+```
+
+---
+
+The size of the inside of a shape.
+
+fn |area  →  on `area`:
+```nawia
+fn area(shape: Shape) -> Float
+```
+
+---
+
+The size of the inside of a shape.
+
+Circle(|_, r) =>  →  nothing
+
+Circle(_, |r) =>  →  on `r`:
+```nawia
+r: Float
+```
+
+---
+
+A name from a pattern of `match`.
+
+|Circle(_, r) =>  →  on `Circle`:
+```nawia
+Shape.Circle(Point, Float)
+```
+
+|pi * r  →  on `pi`:
+```nawia
+pi: Float
+```
+
+---
+
+The number π, 3.141592653589793.
+
+r * sca|le  →  on `scale`:
+```nawia
+let scale: Float
+```
+
+---
+
+How much bigger everything is drawn.
+
+Point { |x: 0.0  →  on `x`:
+```nawia
+Point.x: Float
+```
+
+= |Point {  →  on `Point`:
+```nawia
+struct Point { x: Float, y: Float }
+```
+
+---
+
+A place on the plane.
+
+shapes.pu|sh  →  on `push`:
+```nawia
+Array<Shape>.push(Shape)
+```
+
+---
+
+Adds an item at the end.
+
+It changes the array in place, so the array has to be a `var`.
+
+for sha|pe in  →  on `shape`:
+```nawia
+shape: Shape
+```
+
+---
+
+The variable of a `for` loop.
+
+.rou|nd()  →  on `round`:
+```nawia
+Float.round() -> Float
+```
+
+---
+
+The nearest whole number. A half goes away from zero.
+
+pri|nt(shape  →  on `print`:
+```nawia
+print(T)
+```
+
+---
+
+Writes a value and a newline. It works for every type that holds no function.
+
+origin.|x]  →  on `x`:
+```nawia
+Point.x: Float
+```
+
+for (na|me, size)  →  on `name`:
+```nawia
+name: String
+```
+
+---
+
+The variable of a `for` loop.
+
+{si|ze}  →  on `size`:
+```nawia
+size: Float
+```
+
+---
+
+The variable of a `for` loop.
+
+sizes.entr|ies() {  →  on `entries`:
+```nawia
+Map<String, Float>.entries() -> Array<MapEntry<String, Float>>
+```
+
+---
+
+Each key with its value, in the order in which they were added. `for (key, value) in map.entries()` walks through them.
+
+Opt|ion<MapEntry  →  on `Option`:
+```nawia
+Option
+```
+
+---
+
+A value that may be missing: `Some(value)` or `None`.
+
+<Map|Entry<  →  on `MapEntry`:
+```nawia
+MapEntry
+```
+
+---
+
+One key of a map with its value, as `entries()` gives them.
+
+Entry<Str|ing  →  on `String`:
+```nawia
+String
+```
+
+---
+
+Text.
+
+.fir|st()  →  on `first`:
+```nawia
+Array<MapEntry<String, Float>>.first() -> Option<MapEntry<String, Float>>
+```
+
+---
+
+The first item, or `None` if the array is empty.
+
+-> Flo|at {  →  on `Float`:
+```nawia
+Float
+```
+
+---
+
+A number with a fraction, with 64 bits.
+
+fn ma|in  →  on `main`:
+```nawia
+fn main()
+```
+
+let first|:  →  on `first`:
+```nawia
+let first: Option<MapEntry<String, Float>>
+```
+
+ma|tch shape  →  nothing
+
+0|.0, y  →  nothing
+
+An ordinary com|ment  →  nothing
+
+"{name}|:   →  nothing

@@ -1,0 +1,10 @@
+---
+source: crates/lsp/tests/protocol/complete.rs
+expression: show(&items)
+---
+area         kind 5 Plot.area: Float
+name         kind 5 Plot.name: String
+to_string    kind 2 Plot.to_string() -> String                   The value as text, the way `print` shows it.
+describe     kind 3 fn describe(plot: Plot) -> String
+name(plot, ...) kind 3 fn name(plot: Plot, short: Bool) -> String
+scaled       kind 3 fn scaled(plot: Plot, by: Float) -> Plot

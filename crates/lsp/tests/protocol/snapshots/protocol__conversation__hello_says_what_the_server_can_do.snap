@@ -1,0 +1,25 @@
+---
+source: crates/lsp/tests/protocol/conversation.rs
+expression: "serde_json::to_string_pretty(&result[\"capabilities\"]).unwrap()"
+---
+{
+  "codeActionProvider": {
+    "codeActionKinds": [
+      "quickfix"
+    ]
+  },
+  "completionProvider": {
+    "triggerCharacters": [
+      "."
+    ]
+  },
+  "definitionProvider": true,
+  "documentFormattingProvider": true,
+  "documentSymbolProvider": true,
+  "hoverProvider": true,
+  "positionEncoding": "utf-16",
+  "textDocumentSync": {
+    "change": 2,
+    "openClose": true
+  }
+}
