@@ -1,0 +1,426 @@
+>// Hard cases for the colours. This is not a program that runs.
+#^^ comment.line.double-slash  punctuation.definition.comment
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>/// Documentation for the next thing.
+#^^^ comment.line.documentation  punctuation.definition.comment
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn greet(name: String, times: Int) -> String { "hi" }
+#^^ storage.type.function
+#   ^^^^^ entity.name.function
+#        ^ punctuation.section.parens
+#         ^^^^ variable.other
+#             ^ punctuation.separator.colon
+#               ^^^^^^ entity.name.type
+#                     ^ punctuation.separator.comma
+#                       ^^^^^ variable.other
+#                            ^ punctuation.separator.colon
+#                              ^^^ entity.name.type
+#                                 ^ punctuation.section.parens
+#                                   ^^ keyword.operator.arrow
+#                                      ^^^^^^ entity.name.type
+#                                             ^ punctuation.section.braces.begin
+#                                               ^ string.quoted.double  punctuation.definition.string.begin
+#                                                ^^ string.quoted.double
+#                                                  ^ string.quoted.double  punctuation.definition.string.end
+#                                                    ^ punctuation.section.braces.end
+>
+>// Text in text, and code in text.
+#^^ comment.line.double-slash  punctuation.definition.comment
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>let a = "plain"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^ string.quoted.double
+#              ^ string.quoted.double  punctuation.definition.string.end
+>let b = "with \"quotes\", a tab\t, a brace \{ and \u{1F422}"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^ string.quoted.double
+#              ^^ string.quoted.double  constant.character.escape
+#                ^^^^^^ string.quoted.double
+#                      ^^ string.quoted.double  constant.character.escape
+#                        ^^^^^^^ string.quoted.double
+#                               ^^ string.quoted.double  constant.character.escape
+#                                 ^^^^^^^^^^ string.quoted.double
+#                                           ^^ string.quoted.double  constant.character.escape
+#                                             ^^^^^ string.quoted.double
+#                                                  ^^^^^^^^^ string.quoted.double  constant.character.escape
+#                                                           ^ string.quoted.double  punctuation.definition.string.end
+>let c = "an escape that is not one: \q"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                    ^^ string.quoted.double  invalid.illegal.escape
+#                                      ^ string.quoted.double  punctuation.definition.string.end
+>let d = "code: {name}, a call: {name.length() + 1}, text in code: {greet("you", 2)}"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^ string.quoted.double
+#               ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                    ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.end
+#                     ^^^^^^^^^^ string.quoted.double
+#                               ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                    ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.accessor
+#                                     ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                           ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                            ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                              ^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.arithmetic
+#                                                ^ string.quoted.double  meta.interpolation  meta.embedded.line  constant.numeric.integer
+#                                                 ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.end
+#                                                  ^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                                  ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                                                                   ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                                                        ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                                                         ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.begin
+#                                                                          ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+#                                                                             ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.end
+#                                                                              ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.separator.comma
+#                                                                                ^ string.quoted.double  meta.interpolation  meta.embedded.line  constant.numeric.integer
+#                                                                                 ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                                                                  ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.end
+#                                                                                   ^ string.quoted.double  punctuation.definition.string.end
+>let e = "braces in code: {match x { Some(n) => "got {n}", None => "nothing" }} and on"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^^^^ string.quoted.double
+#                         ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                          ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.control
+#                                ^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                  ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.braces.begin
+#                                    ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.type
+#                                        ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                         ^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                          ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                            ^^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.arrow
+#                                               ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.begin
+#                                                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+#                                                    ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                                                     ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                      ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  meta.interpolation  punctuation.definition.interpolation.end
+#                                                       ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.end
+#                                                        ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.separator.comma
+#                                                          ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.type
+#                                                               ^^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.arrow
+#                                                                  ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.begin
+#                                                                   ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+#                                                                          ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.end
+#                                                                            ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.braces.end
+#                                                                             ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.end
+#                                                                              ^^^^^^^ string.quoted.double
+#                                                                                     ^ string.quoted.double  punctuation.definition.string.end
+>let f = "never closed
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^ string.quoted.double
+>let g = "code never closed: {name
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                            ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                             ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>let h = "a quote in code never closed: {greet("you
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                       ^ string.quoted.double  meta.interpolation  punctuation.definition.interpolation.begin
+#                                        ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                             ^ string.quoted.double  meta.interpolation  meta.embedded.line  punctuation.section.parens
+#                                              ^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double  punctuation.definition.string.begin
+#                                               ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+>let i = 'single quotes'
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.single  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^ string.quoted.single
+#                      ^ string.quoted.single  punctuation.definition.string.end
+>let j = it's
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^^ variable.other
+#           ^ variable.other
+>let k = "a # is text, and so is // here"
+#^^^ storage.type
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^ string.quoted.double  punctuation.definition.string.begin
+#         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                       ^ string.quoted.double  punctuation.definition.string.end
+>
+>// Numbers.
+#^^ comment.line.double-slash  punctuation.definition.comment
+#  ^^^^^^^^^ comment.line.double-slash
+>let numbers = [0, 42, 1_000_000, 3.14, 1e9, 2.5e-3, 0xFF_ff, 0b1010, 0o17]
+#^^^ storage.type
+#    ^^^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^ punctuation.section.brackets
+#               ^ constant.numeric.integer
+#                ^ punctuation.separator.comma
+#                  ^^ constant.numeric.integer
+#                    ^ punctuation.separator.comma
+#                      ^^^^^^^^^ constant.numeric.integer
+#                               ^ punctuation.separator.comma
+#                                 ^^^^ constant.numeric.float
+#                                     ^ punctuation.separator.comma
+#                                       ^^^ constant.numeric.float
+#                                          ^ punctuation.separator.comma
+#                                            ^^^^^^ constant.numeric.float
+#                                                  ^ punctuation.separator.comma
+#                                                    ^^^^^^^ constant.numeric.hex
+#                                                           ^ punctuation.separator.comma
+#                                                             ^^^^^^ constant.numeric.binary
+#                                                                   ^ punctuation.separator.comma
+#                                                                     ^^^^ constant.numeric.octal
+#                                                                         ^ punctuation.section.brackets
+>let range = 0..10
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^ constant.numeric.integer
+#             ^^ keyword.operator.range
+#               ^^ constant.numeric.integer
+>let closed = 0..=10
+#^^^ storage.type
+#    ^^^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^ constant.numeric.integer
+#              ^^^ keyword.operator.range
+#                 ^^ constant.numeric.integer
+>let call = 1.to_float()
+#^^^ storage.type
+#    ^^^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^ constant.numeric.integer
+#            ^ punctuation.accessor
+#             ^^^^^^^^ entity.name.function
+#                     ^ punctuation.section.parens
+#                      ^ punctuation.section.parens
+>let field = point.x + point.y.abs()
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^^^^ variable.other
+#                 ^ punctuation.accessor
+#                  ^ variable.other.property
+#                    ^ keyword.operator.arithmetic
+#                      ^^^^^ variable.other
+#                           ^ punctuation.accessor
+#                            ^ variable.other.property
+#                             ^ punctuation.accessor
+#                              ^^^ entity.name.function
+#                                 ^ punctuation.section.parens
+#                                  ^ punctuation.section.parens
+>let broken = 12abc
+#^^^ storage.type
+#    ^^^^^^ variable.other
+#           ^ keyword.operator.assignment
+>
+>// Names.
+#^^ comment.line.double-slash  punctuation.definition.comment
+#  ^^^^^^^ comment.line.double-slash
+>struct Point { x: Float, y: Float }
+#^^^^^^ storage.type.struct
+#       ^^^^^ entity.name.type.struct
+#             ^ punctuation.section.braces.begin
+#               ^ variable.other
+#                ^ punctuation.separator.colon
+#                  ^^^^^ entity.name.type
+#                       ^ punctuation.separator.comma
+#                         ^ variable.other
+#                          ^ punctuation.separator.colon
+#                            ^^^^^ entity.name.type
+#                                  ^ punctuation.section.braces.end
+>enum Shape { Circle(Point, Float), Empty }
+#^^^^ storage.type.enum
+#     ^^^^^ entity.name.type.enum
+#           ^ punctuation.section.braces.begin
+#             ^^^^^^ entity.name.type
+#                   ^ punctuation.section.parens
+#                    ^^^^^ entity.name.type
+#                         ^ punctuation.separator.comma
+#                           ^^^^^ entity.name.type
+#                                ^ punctuation.section.parens
+#                                 ^ punctuation.separator.comma
+#                                   ^^^^^ entity.name.type
+#                                         ^ punctuation.section.braces.end
+>let shape = Shape.Circle(Point { x: 0.0, y: 0.0 }, 1.0)
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^^^^ entity.name.type
+#                 ^ punctuation.accessor
+#                  ^^^^^^ entity.name.type
+#                        ^ punctuation.section.parens
+#                         ^^^^^ entity.name.type
+#                               ^ punctuation.section.braces.begin
+#                                 ^ variable.other
+#                                  ^ punctuation.separator.colon
+#                                    ^^^ constant.numeric.float
+#                                       ^ punctuation.separator.comma
+#                                         ^ variable.other
+#                                          ^ punctuation.separator.colon
+#                                            ^^^ constant.numeric.float
+#                                                ^ punctuation.section.braces.end
+#                                                 ^ punctuation.separator.comma
+#                                                   ^^^ constant.numeric.float
+#                                                      ^ punctuation.section.parens
+>let maybe: Option<Array<Map<String, Int>>> = None
+#^^^ storage.type
+#    ^^^^^ variable.other
+#         ^ punctuation.separator.colon
+#           ^^^^^^ entity.name.type
+#                 ^ punctuation.definition.typeparameters.begin
+#                  ^^^^^ entity.name.type
+#                       ^ punctuation.definition.typeparameters.begin
+#                        ^^^ entity.name.type
+#                           ^ punctuation.definition.typeparameters.begin
+#                            ^^^^^^ entity.name.type
+#                                  ^ punctuation.separator.comma
+#                                    ^^^ entity.name.type
+#                                       ^ punctuation.definition.typeparameters.end
+#                                        ^ punctuation.definition.typeparameters.end
+#                                         ^ punctuation.definition.typeparameters.end
+#                                           ^ keyword.operator.assignment
+#                                             ^^^^ entity.name.type
+>let twice = fn(n: Int) -> Int { n * 2 }
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^ storage.type.function
+#              ^ punctuation.section.parens
+#               ^ variable.other
+#                ^ punctuation.separator.colon
+#                  ^^^ entity.name.type
+#                     ^ punctuation.section.parens
+#                       ^^ keyword.operator.arrow
+#                          ^^^ entity.name.type
+#                              ^ punctuation.section.braces.begin
+#                                ^ variable.other
+#                                  ^ keyword.operator.arithmetic
+#                                    ^ constant.numeric.integer
+#                                      ^ punctuation.section.braces.end
+>let format = in_range && !is_done || for_each != iffy
+#^^^ storage.type
+#    ^^^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^^^^^^ variable.other
+#                      ^^ keyword.operator.logical
+#                         ^ keyword.operator.logical
+#                          ^^^^^^^ variable.other
+#                                  ^^ keyword.operator.logical
+#                                     ^^^^^^^^ variable.other
+#                                              ^^ keyword.operator.comparison
+#                                                 ^^^^ variable.other
+>let żółw = "🐢"
+#^^^ storage.type
+#    ^^^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^ string.quoted.double  punctuation.definition.string.begin
+#            ^^ string.quoted.double
+#              ^ string.quoted.double  punctuation.definition.string.end
+>
+>// Operators.
+#^^ comment.line.double-slash  punctuation.definition.comment
+#  ^^^^^^^^^^^ comment.line.double-slash
+>x += 1; y -= 2; z *= 3; w /= 4; v %= 5
+#^ variable.other
+#  ^^ keyword.operator.assignment
+#     ^ constant.numeric.integer
+#      ^ punctuation.terminator
+#        ^ variable.other
+#          ^^ keyword.operator.assignment
+#             ^ constant.numeric.integer
+#              ^ punctuation.terminator
+#                ^ variable.other
+#                  ^^ keyword.operator.assignment
+#                     ^ constant.numeric.integer
+#                      ^ punctuation.terminator
+#                        ^ variable.other
+#                          ^^ keyword.operator.assignment
+#                             ^ constant.numeric.integer
+#                              ^ punctuation.terminator
+#                                ^ variable.other
+#                                  ^^ keyword.operator.assignment
+#                                     ^ constant.numeric.integer
+>if a == b && c != d || e <= f && g >= h && i < j && k > l { return a? }
+#^^ keyword.control
+#   ^ variable.other
+#     ^^ keyword.operator.comparison
+#        ^ variable.other
+#          ^^ keyword.operator.logical
+#             ^ variable.other
+#               ^^ keyword.operator.comparison
+#                  ^ variable.other
+#                    ^^ keyword.operator.logical
+#                       ^ variable.other
+#                         ^^ keyword.operator.comparison
+#                            ^ variable.other
+#                              ^^ keyword.operator.logical
+#                                 ^ variable.other
+#                                   ^^ keyword.operator.comparison
+#                                      ^ variable.other
+#                                        ^^ keyword.operator.logical
+#                                           ^ variable.other
+#                                             ^ keyword.operator.comparison
+#                                               ^ variable.other
+#                                                 ^^ keyword.operator.logical
+#                                                    ^ variable.other
+#                                                      ^ keyword.operator.comparison
+#                                                        ^ variable.other
+#                                                          ^ punctuation.section.braces.begin
+#                                                            ^^^^^^ keyword.control
+#                                                                   ^ variable.other
+#                                                                    ^ keyword.operator
+#                                                                      ^ punctuation.section.braces.end
+>match n { 0 => "none", _ => "some" }
+#^^^^^ keyword.control
+#      ^ variable.other
+#        ^ punctuation.section.braces.begin
+#          ^ constant.numeric.integer
+#            ^^ keyword.operator.arrow
+#               ^ string.quoted.double  punctuation.definition.string.begin
+#                ^^^^ string.quoted.double
+#                    ^ string.quoted.double  punctuation.definition.string.end
+#                     ^ punctuation.separator.comma
+#                       ^ variable.other
+#                         ^^ keyword.operator.arrow
+#                            ^ string.quoted.double  punctuation.definition.string.begin
+#                             ^^^^ string.quoted.double
+#                                 ^ string.quoted.double  punctuation.definition.string.end
+#                                   ^ punctuation.section.braces.end
+>
+># a comment from another language
+#^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.number-sign
+>/* and
+#^^ comment.block
+#  ^^^^ comment.block
+>   another one */
+#^^^^^^^^^^^^^^^ comment.block
+#               ^^ comment.block
+>let after = 1
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^ constant.numeric.integer
+>

@@ -1,0 +1,371 @@
+>// Enums with data, `match`, and functions that work on functions.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>struct Point { x: Float, y: Float }
+#^^^^^^ storage.type.struct
+#       ^^^^^ entity.name.type.struct
+#               ^ variable.other
+#                  ^^^^^ entity.name.type
+#                         ^ variable.other
+#                            ^^^^^ entity.name.type
+>
+>enum Shape {
+#^^^^ storage.type.enum
+#     ^^^^^ entity.name.type.enum
+>  Circle(Point, Float),
+#  ^^^^^^ entity.name.type
+#         ^^^^^ entity.name.type
+#                ^^^^^ entity.name.type
+>  Rect(Point, Point),
+#  ^^^^ entity.name.type
+#       ^^^^^ entity.name.type
+#              ^^^^^ entity.name.type
+>  Triangle(Point, Point, Point),
+#  ^^^^^^^^ entity.name.type
+#           ^^^^^ entity.name.type
+#                  ^^^^^ entity.name.type
+#                         ^^^^^ entity.name.type
+>}
+>
+>fn distance(a: Point, b: Point) -> Float {
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+#            ^ variable.other
+#               ^^^^^ entity.name.type
+#                      ^ variable.other
+#                         ^^^^^ entity.name.type
+#                                ^^ keyword.operator.arrow
+#                                   ^^^^^ entity.name.type
+>  let dx = b.x - a.x
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^ variable.other
+#             ^ variable.other.property
+#               ^ keyword.operator.arithmetic
+#                 ^ variable.other
+#                   ^ variable.other.property
+>  let dy = b.y - a.y
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^ variable.other
+#             ^ variable.other.property
+#               ^ keyword.operator.arithmetic
+#                 ^ variable.other
+#                   ^ variable.other.property
+>  (dx * dx + dy * dy).sqrt()
+#   ^^ variable.other
+#      ^ keyword.operator.arithmetic
+#        ^^ variable.other
+#           ^ keyword.operator.arithmetic
+#             ^^ variable.other
+#                ^ keyword.operator.arithmetic
+#                  ^^ variable.other
+#                      ^^^^ entity.name.function
+>}
+>
+>fn area(shape: Shape) -> Float {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                      ^^ keyword.operator.arrow
+#                         ^^^^^ entity.name.type
+>  match shape {
+#  ^^^^^ keyword.control
+#        ^^^^^ variable.other
+>    Circle(_, r) => pi * r * r,
+#    ^^^^^^ entity.name.type
+#           ^ variable.other
+#              ^ variable.other
+#                 ^^ keyword.operator.arrow
+#                    ^^ variable.other
+#                       ^ keyword.operator.arithmetic
+#                         ^ variable.other
+#                           ^ keyword.operator.arithmetic
+#                             ^ variable.other
+>    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+#    ^^^^ entity.name.type
+#         ^ variable.other
+#            ^ variable.other
+#               ^^ keyword.operator.arrow
+#                   ^ variable.other
+#                     ^ variable.other.property
+#                       ^ keyword.operator.arithmetic
+#                         ^ variable.other
+#                           ^ variable.other.property
+#                              ^ keyword.operator.arithmetic
+#                                 ^ variable.other
+#                                   ^ variable.other.property
+#                                     ^ keyword.operator.arithmetic
+#                                       ^ variable.other
+#                                         ^ variable.other.property
+>    Triangle(a, b, c) => {
+#    ^^^^^^^^ entity.name.type
+#             ^ variable.other
+#                ^ variable.other
+#                   ^ variable.other
+#                      ^^ keyword.operator.arrow
+>      let twice = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+#      ^^^ storage.type
+#          ^^^^^ variable.other
+#                ^ keyword.operator.assignment
+#                   ^ variable.other
+#                     ^ variable.other.property
+#                       ^ keyword.operator.arithmetic
+#                         ^ variable.other
+#                           ^ variable.other.property
+#                              ^ keyword.operator.arithmetic
+#                                 ^ variable.other
+#                                   ^ variable.other.property
+#                                     ^ keyword.operator.arithmetic
+#                                       ^ variable.other
+#                                         ^ variable.other.property
+#                                            ^ keyword.operator.arithmetic
+#                                               ^ variable.other
+#                                                 ^ variable.other.property
+#                                                   ^ keyword.operator.arithmetic
+#                                                     ^ variable.other
+#                                                       ^ variable.other.property
+#                                                          ^ keyword.operator.arithmetic
+#                                                             ^ variable.other
+#                                                               ^ variable.other.property
+#                                                                 ^ keyword.operator.arithmetic
+#                                                                   ^ variable.other
+#                                                                     ^ variable.other.property
+>      max(twice, -twice) / 2.0
+#      ^^^ entity.name.function
+#          ^^^^^ variable.other
+#                 ^ keyword.operator.arithmetic
+#                  ^^^^^ variable.other
+#                         ^ keyword.operator.arithmetic
+#                           ^^^ constant.numeric.float
+>    }
+>  }
+>}
+>
+>fn perimeter(shape: Shape) -> Float {
+#^^ storage.type.function
+#   ^^^^^^^^^ entity.name.function
+#             ^^^^^ variable.other
+#                    ^^^^^ entity.name.type
+#                           ^^ keyword.operator.arrow
+#                              ^^^^^ entity.name.type
+>  match shape {
+#  ^^^^^ keyword.control
+#        ^^^^^ variable.other
+>    Circle(_, r) => 2.0 * pi * r,
+#    ^^^^^^ entity.name.type
+#           ^ variable.other
+#              ^ variable.other
+#                 ^^ keyword.operator.arrow
+#                    ^^^ constant.numeric.float
+#                        ^ keyword.operator.arithmetic
+#                          ^^ variable.other
+#                             ^ keyword.operator.arithmetic
+#                               ^ variable.other
+>    Rect(a, b) => 2.0 * (b.x - a.x + b.y - a.y),
+#    ^^^^ entity.name.type
+#         ^ variable.other
+#            ^ variable.other
+#               ^^ keyword.operator.arrow
+#                  ^^^ constant.numeric.float
+#                      ^ keyword.operator.arithmetic
+#                         ^ variable.other
+#                           ^ variable.other.property
+#                             ^ keyword.operator.arithmetic
+#                               ^ variable.other
+#                                 ^ variable.other.property
+#                                   ^ keyword.operator.arithmetic
+#                                     ^ variable.other
+#                                       ^ variable.other.property
+#                                         ^ keyword.operator.arithmetic
+#                                           ^ variable.other
+#                                             ^ variable.other.property
+>    Triangle(a, b, c) => distance(a, b) + distance(b, c) + distance(c, a),
+#    ^^^^^^^^ entity.name.type
+#             ^ variable.other
+#                ^ variable.other
+#                   ^ variable.other
+#                      ^^ keyword.operator.arrow
+#                         ^^^^^^^^ entity.name.function
+#                                  ^ variable.other
+#                                     ^ variable.other
+#                                        ^ keyword.operator.arithmetic
+#                                          ^^^^^^^^ entity.name.function
+#                                                   ^ variable.other
+#                                                      ^ variable.other
+#                                                         ^ keyword.operator.arithmetic
+#                                                           ^^^^^^^^ entity.name.function
+#                                                                    ^ variable.other
+#                                                                       ^ variable.other
+>  }
+>}
+>
+>fn name(shape: Shape) -> String {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                      ^^ keyword.operator.arrow
+#                         ^^^^^^ entity.name.type
+>  match shape {
+#  ^^^^^ keyword.control
+#        ^^^^^ variable.other
+>    Circle(_, _) => "circle",
+#    ^^^^^^ entity.name.type
+#           ^ variable.other
+#              ^ variable.other
+#                 ^^ keyword.operator.arrow
+#                     ^^^^^^ string.quoted.double
+>    Rect(_, _) => "rectangle",
+#    ^^^^ entity.name.type
+#         ^ variable.other
+#            ^ variable.other
+#               ^^ keyword.operator.arrow
+#                   ^^^^^^^^^ string.quoted.double
+>    Triangle(_, _, _) => "triangle",
+#    ^^^^^^^^ entity.name.type
+#             ^ variable.other
+#                ^ variable.other
+#                   ^ variable.other
+#                      ^^ keyword.operator.arrow
+#                          ^^^^^^^^ string.quoted.double
+>  }
+>}
+>
+>/// The shape for which `measure` gives the most.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn biggest(shapes: Array<Shape>, measure: fn(Shape) -> Float) -> Option<Shape> {
+#^^ storage.type.function
+#   ^^^^^^^ entity.name.function
+#           ^^^^^^ variable.other
+#                   ^^^^^ entity.name.type
+#                         ^^^^^ entity.name.type
+#                                 ^^^^^^^ variable.other
+#                                          ^^ storage.type.function
+#                                             ^^^^^ entity.name.type
+#                                                    ^^ keyword.operator.arrow
+#                                                       ^^^^^ entity.name.type
+#                                                              ^^ keyword.operator.arrow
+#                                                                 ^^^^^^ entity.name.type
+#                                                                        ^^^^^ entity.name.type
+>  var best = shapes.first()?
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^^^^ variable.other
+#                    ^^^^^ entity.name.function
+#                           ^ keyword.operator
+>  for shape in shapes {
+#  ^^^ keyword.control
+#      ^^^^^ variable.other
+#            ^^ keyword.control
+#               ^^^^^^ variable.other
+>    if measure(shape) > measure(best) { best = shape }
+#    ^^ keyword.control
+#       ^^^^^^^ entity.name.function
+#               ^^^^^ variable.other
+#                      ^ keyword.operator.comparison
+#                        ^^^^^^^ entity.name.function
+#                                ^^^^ variable.other
+#                                        ^^^^ variable.other
+#                                             ^ keyword.operator.assignment
+#                                               ^^^^^ variable.other
+>  }
+>  Some(best)
+#  ^^^^ entity.name.type
+#       ^^^^ variable.other
+>}
+>
+>fn main() {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+>  let zero = Point { x: 0.0, y: 0.0 }
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^^^ entity.name.type
+#                     ^ variable.other
+#                        ^^^ constant.numeric.float
+#                             ^ variable.other
+#                                ^^^ constant.numeric.float
+>  let shapes = [
+#  ^^^ storage.type
+#      ^^^^^^ variable.other
+#             ^ keyword.operator.assignment
+>    Circle(Point { x: 1.0, y: 1.0 }, 2.0),
+#    ^^^^^^ entity.name.type
+#           ^^^^^ entity.name.type
+#                   ^ variable.other
+#                      ^^^ constant.numeric.float
+#                           ^ variable.other
+#                              ^^^ constant.numeric.float
+#                                     ^^^ constant.numeric.float
+>    Rect(zero, Point { x: 3.0, y: 4.5 }),
+#    ^^^^ entity.name.type
+#         ^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                       ^ variable.other
+#                          ^^^ constant.numeric.float
+#                               ^ variable.other
+#                                  ^^^ constant.numeric.float
+>    Triangle(zero, Point { x: 8.0, y: 0.0 }, Point { x: 0.0, y: 3.0 }),
+#    ^^^^^^^^ entity.name.type
+#             ^^^^ variable.other
+#                   ^^^^^ entity.name.type
+#                           ^ variable.other
+#                              ^^^ constant.numeric.float
+#                                   ^ variable.other
+#                                      ^^^ constant.numeric.float
+#                                             ^^^^^ entity.name.type
+#                                                     ^ variable.other
+#                                                        ^^^ constant.numeric.float
+#                                                             ^ variable.other
+#                                                                ^^^ constant.numeric.float
+>  ]
+>  for shape in shapes {
+#  ^^^ keyword.control
+#      ^^^^^ variable.other
+#            ^^ keyword.control
+#               ^^^^^^ variable.other
+>    print("{shape.name()}: area {shape.area()}, perimeter {shape.perimeter()}")
+#    ^^^^^ entity.name.function
+#            ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                  ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                         ^^^^^^^ string.quoted.double
+#                                 ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                       ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                              ^^^^^^^^^^^^ string.quoted.double
+#                                                           ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                                 ^^^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+>  }
+>  print("all areas: {shapes.map(area).fold(0.0, fn(sum, a) { sum + a })}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^ string.quoted.double
+#                     ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                            ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                      ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                           ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  constant.numeric.float
+#                                                ^^ string.quoted.double  meta.interpolation  meta.embedded.line  storage.type.function
+#                                                   ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                        ^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                             ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                                 ^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.arithmetic
+#                                                                   ^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>  print("biggest area: {biggest(shapes, area)}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^^^ string.quoted.double
+#                        ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                        ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>  print("longest way around: {biggest(shapes, perimeter)}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                              ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                      ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                              ^^^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>}
+>

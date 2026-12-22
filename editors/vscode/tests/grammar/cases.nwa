@@ -1,0 +1,44 @@
+// Hard cases for the colours. This is not a program that runs.
+
+/// Documentation for the next thing.
+fn greet(name: String, times: Int) -> String { "hi" }
+
+// Text in text, and code in text.
+let a = "plain"
+let b = "with \"quotes\", a tab\t, a brace \{ and \u{1F422}"
+let c = "an escape that is not one: \q"
+let d = "code: {name}, a call: {name.length() + 1}, text in code: {greet("you", 2)}"
+let e = "braces in code: {match x { Some(n) => "got {n}", None => "nothing" }} and on"
+let f = "never closed
+let g = "code never closed: {name
+let h = "a quote in code never closed: {greet("you
+let i = 'single quotes'
+let j = it's
+let k = "a # is text, and so is // here"
+
+// Numbers.
+let numbers = [0, 42, 1_000_000, 3.14, 1e9, 2.5e-3, 0xFF_ff, 0b1010, 0o17]
+let range = 0..10
+let closed = 0..=10
+let call = 1.to_float()
+let field = point.x + point.y.abs()
+let broken = 12abc
+
+// Names.
+struct Point { x: Float, y: Float }
+enum Shape { Circle(Point, Float), Empty }
+let shape = Shape.Circle(Point { x: 0.0, y: 0.0 }, 1.0)
+let maybe: Option<Array<Map<String, Int>>> = None
+let twice = fn(n: Int) -> Int { n * 2 }
+let format = in_range && !is_done || for_each != iffy
+let żółw = "🐢"
+
+// Operators.
+x += 1; y -= 2; z *= 3; w /= 4; v %= 5
+if a == b && c != d || e <= f && g >= h && i < j && k > l { return a? }
+match n { 0 => "none", _ => "some" }
+
+# a comment from another language
+/* and
+   another one */
+let after = 1

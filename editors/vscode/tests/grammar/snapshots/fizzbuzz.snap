@@ -1,0 +1,64 @@
+>// The classic: count, but say "Fizz" for 3, "Buzz" for 5, and both for both.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>fn fizzbuzz(n: Int) -> String {
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+#            ^ variable.other
+#               ^^^ entity.name.type
+#                    ^^ keyword.operator.arrow
+#                       ^^^^^^ entity.name.type
+>  if n % 15 == 0 {
+#  ^^ keyword.control
+#     ^ variable.other
+#       ^ keyword.operator.arithmetic
+#         ^^ constant.numeric.integer
+#            ^^ keyword.operator.comparison
+#               ^ constant.numeric.integer
+>    "FizzBuzz"
+#     ^^^^^^^^ string.quoted.double
+>  } else if n % 5 == 0 {
+#    ^^^^ keyword.control
+#         ^^ keyword.control
+#            ^ variable.other
+#              ^ keyword.operator.arithmetic
+#                ^ constant.numeric.integer
+#                  ^^ keyword.operator.comparison
+#                     ^ constant.numeric.integer
+>    "Buzz"
+#     ^^^^ string.quoted.double
+>  } else if n % 3 == 0 {
+#    ^^^^ keyword.control
+#         ^^ keyword.control
+#            ^ variable.other
+#              ^ keyword.operator.arithmetic
+#                ^ constant.numeric.integer
+#                  ^^ keyword.operator.comparison
+#                     ^ constant.numeric.integer
+>    "Fizz"
+#     ^^^^ string.quoted.double
+>  } else {
+#    ^^^^ keyword.control
+>    n.to_string()
+#    ^ variable.other
+#      ^^^^^^^^^ entity.name.function
+>  }
+>}
+>
+>fn main() {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+>  for n in 1..=20 {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^^ keyword.operator.range
+#               ^^ constant.numeric.integer
+>    print(fizzbuzz(n))
+#    ^^^^^ entity.name.function
+#          ^^^^^^^^ entity.name.function
+#                   ^ variable.other
+>  }
+>}
+>

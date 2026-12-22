@@ -1,0 +1,303 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Nawia",
+  "scopeName": "source.nawia",
+  "comment": "It follows the lexer in crates/syntax/src/lexer: the same keywords, numbers and escapes. A string ends on its own line, and so does code inside of one.",
+  "patterns": [
+    { "include": "#hash-comment" },
+    { "include": "#code" }
+  ],
+  "repository": {
+    "code": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "include": "#declarations" },
+        { "include": "#keywords" },
+        { "include": "#names" },
+        { "include": "#operators" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.nawia",
+          "match": "(///).*$",
+          "captures": {
+            "1": { "name": "punctuation.definition.comment.nawia" }
+          }
+        },
+        {
+          "name": "comment.line.double-slash.nawia",
+          "match": "(//).*$",
+          "captures": {
+            "1": { "name": "punctuation.definition.comment.nawia" }
+          }
+        },
+        {
+          "comment": "Not Nawia, but the compiler reads it as a comment and says how to write it.",
+          "name": "comment.block.nawia",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "hash-comment": {
+      "comment": "The same goes for this one. Inside of a string, `#` is just text, so this rule is not part of `code`.",
+      "name": "comment.line.number-sign.nawia",
+      "match": "#.*$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.nawia",
+          "begin": "\"",
+          "end": "\"|$",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.nawia" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.nawia" }
+          },
+          "patterns": [{ "include": "#string-content" }]
+        },
+        {
+          "comment": "Single quotes are a habit from other languages. The compiler reads them as a string if there are two on the line.",
+          "name": "string.quoted.single.nawia",
+          "begin": "'(?=[^'\\n]*')",
+          "end": "'|$",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.nawia" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.nawia" }
+          },
+          "patterns": [{ "include": "#string-content" }]
+        }
+      ]
+    },
+    "string-content": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.nawia",
+          "match": "\\\\(?:[ntr0\"\\\\{}]|u\\{[0-9A-Fa-f]{1,6}\\})"
+        },
+        {
+          "name": "invalid.illegal.escape.nawia",
+          "match": "\\\\."
+        },
+        { "include": "#interpolation" }
+      ]
+    },
+    "interpolation": {
+      "comment": "Code in a string. `meta.embedded` is what themes look for to stop using the colour of strings.",
+      "name": "meta.interpolation.nawia",
+      "contentName": "meta.embedded.line.nawia",
+      "begin": "\\{",
+      "end": "\\}|(?=$)",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.begin.nawia" }
+      },
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.end.nawia" }
+      },
+      "patterns": [{ "include": "#code-in-string" }]
+    },
+    "code-in-string": {
+      "patterns": [
+        {
+          "comment": "Braces of the code itself, such as those of a `match`. Without this rule the first `}` would end the code.",
+          "begin": "\\{",
+          "end": "\\}|(?=$)",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.braces.begin.nawia" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.section.braces.end.nawia" }
+          },
+          "patterns": [{ "include": "#code-in-string" }]
+        },
+        { "include": "#code" }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.nawia",
+          "match": "\\b0[xX][0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.nawia",
+          "match": "\\b0[bB][01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.octal.nawia",
+          "match": "\\b0[oO][0-7_]+\\b"
+        },
+        {
+          "comment": "A point belongs to the number only if a digit follows. So `0..10` is a range, and `1.to_float()` a call.",
+          "name": "constant.numeric.float.nawia",
+          "match": "\\b[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[eE][+-]?[0-9][0-9_]*)\\b"
+        },
+        {
+          "name": "constant.numeric.integer.nawia",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([_\\p{L}][_\\p{L}\\p{N}\\p{M}]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.nawia" },
+            "2": { "name": "entity.name.function.nawia" }
+          }
+        },
+        {
+          "match": "\\b(struct)\\s+([_\\p{L}][_\\p{L}\\p{N}\\p{M}]*)",
+          "captures": {
+            "1": { "name": "storage.type.struct.nawia" },
+            "2": { "name": "entity.name.type.struct.nawia" }
+          }
+        },
+        {
+          "match": "\\b(enum)\\s+([_\\p{L}][_\\p{L}\\p{N}\\p{M}]*)",
+          "captures": {
+            "1": { "name": "storage.type.enum.nawia" },
+            "2": { "name": "entity.name.type.enum.nawia" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.nawia",
+          "match": "\\b(?:break|continue|else|for|if|in|match|return|while)\\b"
+        },
+        {
+          "name": "storage.type.function.nawia",
+          "match": "\\bfn\\b"
+        },
+        {
+          "name": "storage.type.nawia",
+          "match": "\\b(?:let|var|struct|enum)\\b"
+        },
+        {
+          "name": "constant.language.boolean.nawia",
+          "match": "\\b(?:true|false)\\b"
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "comment": "`<` right behind a type opens its parameters, as in `Array<Int>`. Elsewhere it compares.",
+          "begin": "\\b(\\p{Lu}[_\\p{L}\\p{N}\\p{M}]*)(<)",
+          "end": ">|(?=$)",
+          "beginCaptures": {
+            "1": { "name": "entity.name.type.nawia" },
+            "2": { "name": "punctuation.definition.typeparameters.begin.nawia" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.typeparameters.end.nawia" }
+          },
+          "patterns": [{ "include": "#code" }]
+        },
+        {
+          "comment": "A type or a variant starts with a capital letter. That is a rule of the language, so it can be coloured as one.",
+          "name": "entity.name.type.nawia",
+          "match": "\\b\\p{Lu}[_\\p{L}\\p{N}\\p{M}]*"
+        },
+        {
+          "comment": "A name with `(` behind it is called.",
+          "name": "entity.name.function.nawia",
+          "match": "\\b[_\\p{L}][_\\p{L}\\p{N}\\p{M}]*(?=\\()"
+        },
+        {
+          "comment": "A field. A method has `(` behind it, and a variant starts with a capital letter, so they are left to the rules above.",
+          "match": "(\\.)(?!\\p{Lu})([_\\p{L}][_\\p{L}\\p{N}\\p{M}]*)\\b(?!\\()",
+          "captures": {
+            "1": { "name": "punctuation.accessor.nawia" },
+            "2": { "name": "variable.other.property.nawia" }
+          }
+        },
+        {
+          "name": "variable.other.nawia",
+          "match": "\\b[_\\p{L}][_\\p{L}\\p{N}\\p{M}]*"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.nawia",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.range.nawia",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.comparison.nawia",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.assignment.nawia",
+          "match": "[-+*/%]?="
+        },
+        {
+          "name": "keyword.operator.logical.nawia",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.arithmetic.nawia",
+          "match": "[-+*/%]"
+        },
+        {
+          "name": "keyword.operator.nawia",
+          "match": "[?|]"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.comma.nawia",
+          "match": ","
+        },
+        {
+          "name": "punctuation.separator.colon.nawia",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.accessor.nawia",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.terminator.nawia",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.section.braces.begin.nawia",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.section.braces.end.nawia",
+          "match": "\\}"
+        },
+        {
+          "name": "punctuation.section.brackets.nawia",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.section.parens.nawia",
+          "match": "[()]"
+        }
+      ]
+    }
+  }
+}

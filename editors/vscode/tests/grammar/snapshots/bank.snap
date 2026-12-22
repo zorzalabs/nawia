@@ -1,0 +1,383 @@
+>// A bank account. Things that can go wrong are values of type `Result`, and
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>// `?` passes them on.
+#  ^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>struct Account { owner: String, balance: Int }
+#^^^^^^ storage.type.struct
+#       ^^^^^^^ entity.name.type.struct
+#                 ^^^^^ variable.other
+#                        ^^^^^^ entity.name.type
+#                                ^^^^^^^ variable.other
+#                                         ^^^ entity.name.type
+>
+>enum BankError {
+#^^^^ storage.type.enum
+#     ^^^^^^^^^ entity.name.type.enum
+>  NotEnough(Account, Int),
+#  ^^^^^^^^^ entity.name.type
+#            ^^^^^^^ entity.name.type
+#                     ^^^ entity.name.type
+>  BadAmount(Int),
+#  ^^^^^^^^^ entity.name.type
+#            ^^^ entity.name.type
+>  NoAccount(String),
+#  ^^^^^^^^^ entity.name.type
+#            ^^^^^^ entity.name.type
+>}
+>
+>fn to_string(error: BankError) -> String {
+#^^ storage.type.function
+#   ^^^^^^^^^ entity.name.function
+#             ^^^^^ variable.other
+#                    ^^^^^^^^^ entity.name.type
+#                               ^^ keyword.operator.arrow
+#                                  ^^^^^^ entity.name.type
+>  match error {
+#  ^^^^^ keyword.control
+#        ^^^^^ variable.other
+>    NotEnough(account, amount) => {
+#    ^^^^^^^^^ entity.name.type
+#              ^^^^^^^ variable.other
+#                       ^^^^^^ variable.other
+#                               ^^ keyword.operator.arrow
+>      "{account.owner} needs {amount - account.balance} more to pay {amount}"
+#        ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other.property
+#                      ^^^^^^^ string.quoted.double
+#                              ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                     ^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.arithmetic
+#                                       ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                               ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other.property
+#                                                       ^^^^^^^^^^^^^ string.quoted.double
+#                                                                     ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    }
+>    BadAmount(amount) => "{amount} is not an amount that can be moved",
+#    ^^^^^^^^^ entity.name.type
+#              ^^^^^^ variable.other
+#                      ^^ keyword.operator.arrow
+#                           ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+>    NoAccount(owner) => "{owner} has no account",
+#    ^^^^^^^^^ entity.name.type
+#              ^^^^^ variable.other
+#                     ^^ keyword.operator.arrow
+#                          ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                ^^^^^^^^^^^^^^^ string.quoted.double
+>  }
+>}
+>
+>fn deposit(account: Account, amount: Int) -> Result<Account, BankError> {
+#^^ storage.type.function
+#   ^^^^^^^ entity.name.function
+#           ^^^^^^^ variable.other
+#                    ^^^^^^^ entity.name.type
+#                             ^^^^^^ variable.other
+#                                     ^^^ entity.name.type
+#                                          ^^ keyword.operator.arrow
+#                                             ^^^^^^ entity.name.type
+#                                                    ^^^^^^^ entity.name.type
+#                                                             ^^^^^^^^^ entity.name.type
+>  if amount <= 0 { return Err(BadAmount(amount)) }
+#  ^^ keyword.control
+#     ^^^^^^ variable.other
+#            ^^ keyword.operator.comparison
+#               ^ constant.numeric.integer
+#                   ^^^^^^ keyword.control
+#                          ^^^ entity.name.type
+#                              ^^^^^^^^^ entity.name.type
+#                                        ^^^^^^ variable.other
+>  var updated = account
+#  ^^^ storage.type
+#      ^^^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^^^^ variable.other
+>  updated.balance += amount
+#  ^^^^^^^ variable.other
+#          ^^^^^^^ variable.other.property
+#                  ^^ keyword.operator.assignment
+#                     ^^^^^^ variable.other
+>  Ok(updated)
+#  ^^ entity.name.type
+#     ^^^^^^^ variable.other
+>}
+>
+>fn withdraw(account: Account, amount: Int) -> Result<Account, BankError> {
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+#            ^^^^^^^ variable.other
+#                     ^^^^^^^ entity.name.type
+#                              ^^^^^^ variable.other
+#                                      ^^^ entity.name.type
+#                                           ^^ keyword.operator.arrow
+#                                              ^^^^^^ entity.name.type
+#                                                     ^^^^^^^ entity.name.type
+#                                                              ^^^^^^^^^ entity.name.type
+>  if amount <= 0 { return Err(BadAmount(amount)) }
+#  ^^ keyword.control
+#     ^^^^^^ variable.other
+#            ^^ keyword.operator.comparison
+#               ^ constant.numeric.integer
+#                   ^^^^^^ keyword.control
+#                          ^^^ entity.name.type
+#                              ^^^^^^^^^ entity.name.type
+#                                        ^^^^^^ variable.other
+>  if amount > account.balance { return Err(NotEnough(account, amount)) }
+#  ^^ keyword.control
+#     ^^^^^^ variable.other
+#            ^ keyword.operator.comparison
+#              ^^^^^^^ variable.other
+#                      ^^^^^^^ variable.other.property
+#                                ^^^^^^ keyword.control
+#                                       ^^^ entity.name.type
+#                                           ^^^^^^^^^ entity.name.type
+#                                                     ^^^^^^^ variable.other
+#                                                              ^^^^^^ variable.other
+>  var updated = account
+#  ^^^ storage.type
+#      ^^^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^^^^ variable.other
+>  updated.balance -= amount
+#  ^^^^^^^ variable.other
+#          ^^^^^^^ variable.other.property
+#                  ^^ keyword.operator.assignment
+#                     ^^^^^^ variable.other
+>  Ok(updated)
+#  ^^ entity.name.type
+#     ^^^^^^^ variable.other
+>}
+>
+>fn position(bank: Array<Account>, owner: String) -> Result<Int, BankError> {
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+#            ^^^^ variable.other
+#                  ^^^^^ entity.name.type
+#                        ^^^^^^^ entity.name.type
+#                                  ^^^^^ variable.other
+#                                         ^^^^^^ entity.name.type
+#                                                 ^^ keyword.operator.arrow
+#                                                    ^^^^^^ entity.name.type
+#                                                           ^^^ entity.name.type
+#                                                                ^^^^^^^^^ entity.name.type
+>  for i in 0..bank.length() {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^ variable.other
+#                   ^^^^^^ entity.name.function
+>    if bank[i].owner == owner { return Ok(i) }
+#    ^^ keyword.control
+#       ^^^^ variable.other
+#            ^ variable.other
+#               ^^^^^ variable.other.property
+#                     ^^ keyword.operator.comparison
+#                        ^^^^^ variable.other
+#                                ^^^^^^ keyword.control
+#                                       ^^ entity.name.type
+#                                          ^ variable.other
+>  }
+>  Err(NoAccount(owner))
+#  ^^^ entity.name.type
+#      ^^^^^^^^^ entity.name.type
+#                ^^^^^ variable.other
+>}
+>
+>/// Gives back the bank after the transfer. If anything goes wrong on the way,
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>/// the caller still has the old one, and no money is lost.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn transfer(
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+>  bank: Array<Account>,
+#  ^^^^ variable.other
+#        ^^^^^ entity.name.type
+#              ^^^^^^^ entity.name.type
+>  from: String,
+#  ^^^^ variable.other
+#        ^^^^^^ entity.name.type
+>  to: String,
+#  ^^ variable.other
+#      ^^^^^^ entity.name.type
+>  amount: Int,
+#  ^^^^^^ variable.other
+#          ^^^ entity.name.type
+>) -> Result<Array<Account>, BankError> {
+#  ^^ keyword.operator.arrow
+#     ^^^^^^ entity.name.type
+#            ^^^^^ entity.name.type
+#                  ^^^^^^^ entity.name.type
+#                            ^^^^^^^^^ entity.name.type
+>  var updated = bank
+#  ^^^ storage.type
+#      ^^^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^ variable.other
+>  let giver = position(updated, from)?
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^^^^ entity.name.function
+#                       ^^^^^^^ variable.other
+#                                ^^^^ variable.other
+#                                     ^ keyword.operator
+>  updated[giver] = updated[giver].withdraw(amount)?
+#  ^^^^^^^ variable.other
+#          ^^^^^ variable.other
+#                 ^ keyword.operator.assignment
+#                   ^^^^^^^ variable.other
+#                           ^^^^^ variable.other
+#                                  ^^^^^^^^ entity.name.function
+#                                           ^^^^^^ variable.other
+#                                                  ^ keyword.operator
+>  let taker = position(updated, to)?
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^^^^ entity.name.function
+#                       ^^^^^^^ variable.other
+#                                ^^ variable.other
+#                                   ^ keyword.operator
+>  updated[taker] = updated[taker].deposit(amount)?
+#  ^^^^^^^ variable.other
+#          ^^^^^ variable.other
+#                 ^ keyword.operator.assignment
+#                   ^^^^^^^ variable.other
+#                           ^^^^^ variable.other
+#                                  ^^^^^^^ entity.name.function
+#                                          ^^^^^^ variable.other
+#                                                 ^ keyword.operator
+>  Ok(updated)
+#  ^^ entity.name.type
+#     ^^^^^^^ variable.other
+>}
+>
+>fn total(bank: Array<Account>) -> Int {
+#^^ storage.type.function
+#   ^^^^^ entity.name.function
+#         ^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                     ^^^^^^^ entity.name.type
+#                               ^^ keyword.operator.arrow
+#                                  ^^^ entity.name.type
+>  bank.fold(0, fn(sum, account) { sum + account.balance })
+#  ^^^^ variable.other
+#       ^^^^ entity.name.function
+#            ^ constant.numeric.integer
+#               ^^ storage.type.function
+#                  ^^^ variable.other
+#                       ^^^^^^^ variable.other
+#                                  ^^^ variable.other
+#                                      ^ keyword.operator.arithmetic
+#                                        ^^^^^^^ variable.other
+#                                                ^^^^^^^ variable.other.property
+>}
+>
+>fn main() -> Result<Unit, BankError> {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#          ^^ keyword.operator.arrow
+#             ^^^^^^ entity.name.type
+#                    ^^^^ entity.name.type
+#                          ^^^^^^^^^ entity.name.type
+>  var bank = [
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+>    Account { owner: "Ala", balance: 100 },
+#    ^^^^^^^ entity.name.type
+#              ^^^^^ variable.other
+#                      ^^^ string.quoted.double
+#                            ^^^^^^^ variable.other
+#                                     ^^^ constant.numeric.integer
+>    Account { owner: "Olek", balance: 20 },
+#    ^^^^^^^ entity.name.type
+#              ^^^^^ variable.other
+#                      ^^^^ string.quoted.double
+#                             ^^^^^^^ variable.other
+#                                      ^^ constant.numeric.integer
+>  ]
+>  print("at the start: {bank}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^^^ string.quoted.double
+#                        ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>
+>  bank = transfer(bank, "Ala", "Olek", 70)?
+#  ^^^^ variable.other
+#       ^ keyword.operator.assignment
+#         ^^^^^^^^ entity.name.function
+#                  ^^^^ variable.other
+#                         ^^^ string.quoted.double
+#                                ^^^^ string.quoted.double
+#                                       ^^ constant.numeric.integer
+#                                          ^ keyword.operator
+>  print("after a transfer: {bank}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                            ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>
+>  let attempts = [
+#  ^^^ storage.type
+#      ^^^^^^^^ variable.other
+#               ^ keyword.operator.assignment
+>    transfer(bank, "Ala", "Olek", 70),
+#    ^^^^^^^^ entity.name.function
+#             ^^^^ variable.other
+#                    ^^^ string.quoted.double
+#                           ^^^^ string.quoted.double
+#                                  ^^ constant.numeric.integer
+>    transfer(bank, "Ala", "Olek", -5),
+#    ^^^^^^^^ entity.name.function
+#             ^^^^ variable.other
+#                    ^^^ string.quoted.double
+#                           ^^^^ string.quoted.double
+#                                  ^ keyword.operator.arithmetic
+#                                   ^ constant.numeric.integer
+>    transfer(bank, "Olek", "Ewa", 10),
+#    ^^^^^^^^ entity.name.function
+#             ^^^^ variable.other
+#                    ^^^^ string.quoted.double
+#                            ^^^ string.quoted.double
+#                                  ^^ constant.numeric.integer
+>  ]
+>  for attempt in attempts {
+#  ^^^ keyword.control
+#      ^^^^^^^ variable.other
+#              ^^ keyword.control
+#                 ^^^^^^^^ variable.other
+>    match attempt {
+#    ^^^^^ keyword.control
+#          ^^^^^^^ variable.other
+>      Ok(after) => print("it worked: {after}"),
+#      ^^ entity.name.type
+#         ^^^^^ variable.other
+#                ^^ keyword.operator.arrow
+#                   ^^^^^ entity.name.function
+#                          ^^^^^^^^^^^ string.quoted.double
+#                                      ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      Err(error) => print("it failed: {error}"),
+#      ^^^ entity.name.type
+#          ^^^^^ variable.other
+#                 ^^ keyword.operator.arrow
+#                    ^^^^^ entity.name.function
+#                           ^^^^^^^^^^^ string.quoted.double
+#                                       ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    }
+>  }
+>
+>  print("at the end: {bank}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^ string.quoted.double
+#                      ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>  print("all together: {total(bank)}")
+#  ^^^^^ entity.name.function
+#         ^^^^^^^^^^^^^^ string.quoted.double
+#                        ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                              ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>  Ok(())
+#  ^^ entity.name.type
+>}
+>

@@ -7,3 +7,8 @@ node_modules/
 /playground/dist/
 /playground/test-results/
 /playground/playwright-report/
+# The VS Code extension: its bundle, its tests' editor, and the package.
+/editors/vscode/dist/
+/editors/vscode/out/
+/editors/vscode/.vscode-test/
+*.vsix

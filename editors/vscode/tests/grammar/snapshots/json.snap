@@ -1,0 +1,1216 @@
+>// A small JSON parser. Every function takes the place where it starts to read,
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>// and gives back what it read together with the place behind it.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>enum Json {
+#^^^^ storage.type.enum
+#     ^^^^ entity.name.type.enum
+>  Null,
+#  ^^^^ entity.name.type
+>  Boolean(Bool),
+#  ^^^^^^^ entity.name.type
+#          ^^^^ entity.name.type
+>  Number(Float),
+#  ^^^^^^ entity.name.type
+#         ^^^^^ entity.name.type
+>  Text(String),
+#  ^^^^ entity.name.type
+#       ^^^^^^ entity.name.type
+>  List(Array<Json>),
+#  ^^^^ entity.name.type
+#       ^^^^^ entity.name.type
+#             ^^^^ entity.name.type
+>  Object(Map<String, Json>),
+#  ^^^^^^ entity.name.type
+#         ^^^ entity.name.type
+#             ^^^^^^ entity.name.type
+#                     ^^^^ entity.name.type
+>}
+>
+>struct Problem { message: String, at: Int }
+#^^^^^^ storage.type.struct
+#       ^^^^^^^ entity.name.type.struct
+#                 ^^^^^^^ variable.other
+#                          ^^^^^^ entity.name.type
+#                                  ^^ variable.other
+#                                      ^^^ entity.name.type
+>
+>/// A value, and the position of the first character behind it.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>struct Step { value: Json, next: Int }
+#^^^^^^ storage.type.struct
+#       ^^^^ entity.name.type.struct
+#              ^^^^^ variable.other
+#                     ^^^^ entity.name.type
+#                           ^^^^ variable.other
+#                                 ^^^ entity.name.type
+>struct TextStep { text: String, next: Int }
+#^^^^^^ storage.type.struct
+#       ^^^^^^^^ entity.name.type.struct
+#                  ^^^^ variable.other
+#                        ^^^^^^ entity.name.type
+#                                ^^^^ variable.other
+#                                      ^^^ entity.name.type
+>
+>fn to_string(problem: Problem) -> String {
+#^^ storage.type.function
+#   ^^^^^^^^^ entity.name.function
+#             ^^^^^^^ variable.other
+#                      ^^^^^^^ entity.name.type
+#                               ^^ keyword.operator.arrow
+#                                  ^^^^^^ entity.name.type
+>  "{problem.message} at position {problem.at}"
+#    ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#            ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other.property
+#                    ^^^^^^^^^^^^^ string.quoted.double
+#                                  ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                          ^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other.property
+>}
+>
+>// Printing it as JSON again.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>fn to_string(json: Json) -> String {
+#^^ storage.type.function
+#   ^^^^^^^^^ entity.name.function
+#             ^^^^ variable.other
+#                   ^^^^ entity.name.type
+#                         ^^ keyword.operator.arrow
+#                            ^^^^^^ entity.name.type
+>  match json {
+#  ^^^^^ keyword.control
+#        ^^^^ variable.other
+>    Null => "null",
+#    ^^^^ entity.name.type
+#         ^^ keyword.operator.arrow
+#             ^^^^ string.quoted.double
+>    Boolean(value) => "{value}",
+#    ^^^^^^^ entity.name.type
+#            ^^^^^ variable.other
+#                   ^^ keyword.operator.arrow
+#                        ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    Number(value) => "{value}",
+#    ^^^^^^ entity.name.type
+#           ^^^^^ variable.other
+#                  ^^ keyword.operator.arrow
+#                       ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    Text(text) => quoted(text),
+#    ^^^^ entity.name.type
+#         ^^^^ variable.other
+#               ^^ keyword.operator.arrow
+#                  ^^^^^^ entity.name.function
+#                         ^^^^ variable.other
+>    List(items) => "{items}",
+#    ^^^^ entity.name.type
+#         ^^^^^ variable.other
+#                ^^ keyword.operator.arrow
+#                     ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    Object(fields) => {
+#    ^^^^^^ entity.name.type
+#           ^^^^^^ variable.other
+#                   ^^ keyword.operator.arrow
+>      var parts: Array<String> = []
+#      ^^^ storage.type
+#          ^^^^^ variable.other
+#                 ^^^^^ entity.name.type
+#                       ^^^^^^ entity.name.type
+#                               ^ keyword.operator.assignment
+>      for (key, value) in fields.entries() {
+#      ^^^ keyword.control
+#           ^^^ variable.other
+#                ^^^^^ variable.other
+#                       ^^ keyword.control
+#                          ^^^^^^ variable.other
+#                                 ^^^^^^^ entity.name.function
+>        parts.push("{quoted(key)}: {value}")
+#        ^^^^^ variable.other
+#              ^^^^ entity.name.function
+#                     ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                            ^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                 ^^ string.quoted.double
+#                                    ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      }
+>      "\{{parts.join(", ")}\}"
+#       ^^ string.quoted.double  constant.character.escape
+#          ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                      ^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+#                           ^^ string.quoted.double  constant.character.escape
+>    }
+>  }
+>}
+>
+>fn quoted(text: String) -> String {
+#^^ storage.type.function
+#   ^^^^^^ entity.name.function
+#          ^^^^ variable.other
+#                ^^^^^^ entity.name.type
+#                        ^^ keyword.operator.arrow
+#                           ^^^^^^ entity.name.type
+>  var out = "\""
+#  ^^^ storage.type
+#      ^^^ variable.other
+#          ^ keyword.operator.assignment
+#             ^^ string.quoted.double  constant.character.escape
+>  for c in text.chars() {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^^^^ variable.other
+#                ^^^^^ entity.name.function
+>    out += match c {
+#    ^^^ variable.other
+#        ^^ keyword.operator.assignment
+#           ^^^^^ keyword.control
+#                 ^ variable.other
+>      "\"" => "\\\"",
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+#               ^^ string.quoted.double  constant.character.escape
+#                 ^^ string.quoted.double  constant.character.escape
+>      "\\" => "\\\\",
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+#               ^^ string.quoted.double  constant.character.escape
+#                 ^^ string.quoted.double  constant.character.escape
+>      "\n" => "\\n",
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+#               ^^ string.quoted.double  constant.character.escape
+#                 ^ string.quoted.double
+>      "\t" => "\\t",
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+#               ^^ string.quoted.double  constant.character.escape
+#                 ^ string.quoted.double
+>      _ => c,
+#      ^ variable.other
+#        ^^ keyword.operator.arrow
+#           ^ variable.other
+>    }
+>  }
+>  out + "\""
+#  ^^^ variable.other
+#      ^ keyword.operator.arithmetic
+#         ^^ string.quoted.double  constant.character.escape
+>}
+>
+>// Reading.
+#  ^^^^^^^^^ comment.line.double-slash
+>
+>fn fail(message: String, at: Int) -> Problem {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^^^ variable.other
+#                 ^^^^^^ entity.name.type
+#                         ^^ variable.other
+#                             ^^^ entity.name.type
+#                                  ^^ keyword.operator.arrow
+#                                     ^^^^^^^ entity.name.type
+>  Problem { message: message, at: at }
+#  ^^^^^^^ entity.name.type
+#            ^^^^^^^ variable.other
+#                     ^^^^^^^ variable.other
+#                              ^^ variable.other
+#                                  ^^ variable.other
+>}
+>
+>/// The character at a position, or "" behind the end.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn char_at(chars: Array<String>, at: Int) -> String {
+#^^ storage.type.function
+#   ^^^^^^^ entity.name.function
+#           ^^^^^ variable.other
+#                  ^^^^^ entity.name.type
+#                        ^^^^^^ entity.name.type
+#                                 ^^ variable.other
+#                                     ^^^ entity.name.type
+#                                          ^^ keyword.operator.arrow
+#                                             ^^^^^^ entity.name.type
+>  chars.get(at).unwrap_or("")
+#  ^^^^^ variable.other
+#        ^^^ entity.name.function
+#            ^^ variable.other
+#                ^^^^^^^^^ entity.name.function
+>}
+>
+>fn skip_space(chars: Array<String>, start: Int) -> Int {
+#^^ storage.type.function
+#   ^^^^^^^^^^ entity.name.function
+#              ^^^^^ variable.other
+#                     ^^^^^ entity.name.type
+#                           ^^^^^^ entity.name.type
+#                                    ^^^^^ variable.other
+#                                           ^^^ entity.name.type
+#                                                ^^ keyword.operator.arrow
+#                                                   ^^^ entity.name.type
+>  var at = start
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^ variable.other
+>  while [" ", "\n", "\t", "\r"].contains(char_at(chars, at)) { at += 1 }
+#  ^^^^^ keyword.control
+#               ^^ string.quoted.double  constant.character.escape
+#                     ^^ string.quoted.double  constant.character.escape
+#                           ^^ string.quoted.double  constant.character.escape
+#                                ^^^^^^^^ entity.name.function
+#                                         ^^^^^^^ entity.name.function
+#                                                 ^^^^^ variable.other
+#                                                        ^^ variable.other
+#                                                               ^^ variable.other
+#                                                                  ^^ keyword.operator.assignment
+#                                                                     ^ constant.numeric.integer
+>  at
+#  ^^ variable.other
+>}
+>
+>fn parse(source: String) -> Result<Json, Problem> {
+#^^ storage.type.function
+#   ^^^^^ entity.name.function
+#         ^^^^^^ variable.other
+#                 ^^^^^^ entity.name.type
+#                         ^^ keyword.operator.arrow
+#                            ^^^^^^ entity.name.type
+#                                   ^^^^ entity.name.type
+#                                         ^^^^^^^ entity.name.type
+>  let chars = source.chars()
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^^ variable.other
+#                     ^^^^^ entity.name.function
+>  let step = parse_value(chars, 0)?
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^^^^^^^^^ entity.name.function
+#                         ^^^^^ variable.other
+#                                ^ constant.numeric.integer
+#                                  ^ keyword.operator
+>  let end = skip_space(chars, step.next)
+#  ^^^ storage.type
+#      ^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^^^^^^^^^ entity.name.function
+#                       ^^^^^ variable.other
+#                              ^^^^ variable.other
+#                                   ^^^^ variable.other.property
+>  if end < chars.length() {
+#  ^^ keyword.control
+#     ^^^ variable.other
+#         ^ keyword.operator.comparison
+#           ^^^^^ variable.other
+#                 ^^^^^^ entity.name.function
+>    return Err(fail("there is more behind the value", end))
+#    ^^^^^^ keyword.control
+#           ^^^ entity.name.type
+#               ^^^^ entity.name.function
+#                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                      ^^^ variable.other
+>  }
+>  Ok(step.value)
+#  ^^ entity.name.type
+#     ^^^^ variable.other
+#          ^^^^^ variable.other.property
+>}
+>
+>fn parse_value(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+#^^ storage.type.function
+#   ^^^^^^^^^^^ entity.name.function
+#               ^^^^^ variable.other
+#                      ^^^^^ entity.name.type
+#                            ^^^^^^ entity.name.type
+#                                     ^^^^^ variable.other
+#                                            ^^^ entity.name.type
+#                                                 ^^ keyword.operator.arrow
+#                                                    ^^^^^^ entity.name.type
+#                                                           ^^^^ entity.name.type
+#                                                                 ^^^^^^^ entity.name.type
+>  let at = skip_space(chars, start)
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^^^^ variable.other
+>  match char_at(chars, at) {
+#  ^^^^^ keyword.control
+#        ^^^^^^^ entity.name.function
+#                ^^^^^ variable.other
+#                       ^^ variable.other
+>    "" => Err(fail("a value is missing", at)),
+#       ^^ keyword.operator.arrow
+#          ^^^ entity.name.type
+#              ^^^^ entity.name.function
+#                    ^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                         ^^ variable.other
+>    "\"" => {
+#     ^^ string.quoted.double  constant.character.escape
+#         ^^ keyword.operator.arrow
+>      let step = parse_text(chars, at)?
+#      ^^^ storage.type
+#          ^^^^ variable.other
+#               ^ keyword.operator.assignment
+#                 ^^^^^^^^^^ entity.name.function
+#                            ^^^^^ variable.other
+#                                   ^^ variable.other
+#                                      ^ keyword.operator
+>      Ok(Step { value: Text(step.text), next: step.next })
+#      ^^ entity.name.type
+#         ^^^^ entity.name.type
+#                ^^^^^ variable.other
+#                       ^^^^ entity.name.type
+#                            ^^^^ variable.other
+#                                 ^^^^ variable.other.property
+#                                        ^^^^ variable.other
+#                                              ^^^^ variable.other
+#                                                   ^^^^ variable.other.property
+>    }
+>    "[" => parse_list(chars, at + 1),
+#     ^ string.quoted.double
+#        ^^ keyword.operator.arrow
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^ variable.other
+#                                ^ keyword.operator.arithmetic
+#                                  ^ constant.numeric.integer
+>    "\{" => parse_object(chars, at + 1),
+#     ^^ string.quoted.double  constant.character.escape
+#         ^^ keyword.operator.arrow
+#            ^^^^^^^^^^^^ entity.name.function
+#                         ^^^^^ variable.other
+#                                ^^ variable.other
+#                                   ^ keyword.operator.arithmetic
+#                                     ^ constant.numeric.integer
+>    "n" => parse_word(chars, at, "null", Null),
+#     ^ string.quoted.double
+#        ^^ keyword.operator.arrow
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^ variable.other
+#                                  ^^^^ string.quoted.double
+#                                         ^^^^ entity.name.type
+>    "t" => parse_word(chars, at, "true", Boolean(true)),
+#     ^ string.quoted.double
+#        ^^ keyword.operator.arrow
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^ variable.other
+#                                  ^^^^ string.quoted.double
+#                                         ^^^^^^^ entity.name.type
+#                                                 ^^^^ constant.language.boolean
+>    "f" => parse_word(chars, at, "false", Boolean(false)),
+#     ^ string.quoted.double
+#        ^^ keyword.operator.arrow
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^ variable.other
+#                                  ^^^^^ string.quoted.double
+#                                          ^^^^^^^ entity.name.type
+#                                                  ^^^^^ constant.language.boolean
+>    _ => parse_number(chars, at),
+#    ^ variable.other
+#      ^^ keyword.operator.arrow
+#         ^^^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^ variable.other
+>  }
+>}
+>
+>fn parse_word(
+#^^ storage.type.function
+#   ^^^^^^^^^^ entity.name.function
+>  chars: Array<String>,
+#  ^^^^^ variable.other
+#         ^^^^^ entity.name.type
+#               ^^^^^^ entity.name.type
+>  at: Int,
+#  ^^ variable.other
+#      ^^^ entity.name.type
+>  word: String,
+#  ^^^^ variable.other
+#        ^^^^^^ entity.name.type
+>  value: Json,
+#  ^^^^^ variable.other
+#         ^^^^ entity.name.type
+>) -> Result<Step, Problem> {
+#  ^^ keyword.operator.arrow
+#     ^^^^^^ entity.name.type
+#            ^^^^ entity.name.type
+#                  ^^^^^^^ entity.name.type
+>  let end = at + word.length()
+#  ^^^ storage.type
+#      ^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^ variable.other
+#               ^ keyword.operator.arithmetic
+#                 ^^^^ variable.other
+#                      ^^^^^^ entity.name.function
+>  if end > chars.length() || chars.slice(at, end).join("") != word {
+#  ^^ keyword.control
+#     ^^^ variable.other
+#         ^ keyword.operator.comparison
+#           ^^^^^ variable.other
+#                 ^^^^^^ entity.name.function
+#                          ^^ keyword.operator.logical
+#                             ^^^^^ variable.other
+#                                   ^^^^^ entity.name.function
+#                                         ^^ variable.other
+#                                             ^^^ variable.other
+#                                                  ^^^^ entity.name.function
+#                                                           ^^ keyword.operator.comparison
+#                                                              ^^^^ variable.other
+>    return Err(fail("this is not a value", at))
+#    ^^^^^^ keyword.control
+#           ^^^ entity.name.type
+#               ^^^^ entity.name.function
+#                     ^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                           ^^ variable.other
+>  }
+>  Ok(Step { value: value, next: end })
+#  ^^ entity.name.type
+#     ^^^^ entity.name.type
+#            ^^^^^ variable.other
+#                   ^^^^^ variable.other
+#                          ^^^^ variable.other
+#                                ^^^ variable.other
+>}
+>
+>fn parse_number(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+#^^ storage.type.function
+#   ^^^^^^^^^^^^ entity.name.function
+#                ^^^^^ variable.other
+#                       ^^^^^ entity.name.type
+#                             ^^^^^^ entity.name.type
+#                                      ^^^^^ variable.other
+#                                             ^^^ entity.name.type
+#                                                  ^^ keyword.operator.arrow
+#                                                     ^^^^^^ entity.name.type
+#                                                            ^^^^ entity.name.type
+#                                                                  ^^^^^^^ entity.name.type
+>  var at = start
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^ variable.other
+>  while char_at(chars, at) != "" &&
+#  ^^^^^ keyword.control
+#        ^^^^^^^ entity.name.function
+#                ^^^^^ variable.other
+#                       ^^ variable.other
+#                           ^^ keyword.operator.comparison
+#                                 ^^ keyword.operator.logical
+>      "+-.0123456789eE".contains(char_at(chars, at)) {
+#       ^^^^^^^^^^^^^^^ string.quoted.double
+#                        ^^^^^^^^ entity.name.function
+#                                 ^^^^^^^ entity.name.function
+#                                         ^^^^^ variable.other
+#                                                ^^ variable.other
+>    at += 1
+#    ^^ variable.other
+#       ^^ keyword.operator.assignment
+#          ^ constant.numeric.integer
+>  }
+>  let text = chars.slice(start, at).join("")
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^^^ variable.other
+#                   ^^^^^ entity.name.function
+#                         ^^^^^ variable.other
+#                                ^^ variable.other
+#                                    ^^^^ entity.name.function
+>  let number = text.parse_float().ok_or(fail("this is not a value", start))?
+#  ^^^ storage.type
+#      ^^^^^^ variable.other
+#             ^ keyword.operator.assignment
+#               ^^^^ variable.other
+#                    ^^^^^^^^^^^ entity.name.function
+#                                  ^^^^^ entity.name.function
+#                                        ^^^^ entity.name.function
+#                                              ^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                                    ^^^^^ variable.other
+#                                                                           ^ keyword.operator
+>  Ok(Step { value: Number(number), next: at })
+#  ^^ entity.name.type
+#     ^^^^ entity.name.type
+#            ^^^^^ variable.other
+#                   ^^^^^^ entity.name.type
+#                          ^^^^^^ variable.other
+#                                   ^^^^ variable.other
+#                                         ^^ variable.other
+>}
+>
+>/// Reads a text from its first quote to its last one.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn parse_text(chars: Array<String>, start: Int) -> Result<TextStep, Problem> {
+#^^ storage.type.function
+#   ^^^^^^^^^^ entity.name.function
+#              ^^^^^ variable.other
+#                     ^^^^^ entity.name.type
+#                           ^^^^^^ entity.name.type
+#                                    ^^^^^ variable.other
+#                                           ^^^ entity.name.type
+#                                                ^^ keyword.operator.arrow
+#                                                   ^^^^^^ entity.name.type
+#                                                          ^^^^^^^^ entity.name.type
+#                                                                    ^^^^^^^ entity.name.type
+>  var text = ""
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+>  var at = start + 1
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^ variable.other
+#                 ^ keyword.operator.arithmetic
+#                   ^ constant.numeric.integer
+>  while true {
+#  ^^^^^ keyword.control
+#        ^^^^ constant.language.boolean
+>    match char_at(chars, at) {
+#    ^^^^^ keyword.control
+#          ^^^^^^^ entity.name.function
+#                  ^^^^^ variable.other
+#                         ^^ variable.other
+>      "" => return Err(fail("this text never ends", start)),
+#         ^^ keyword.operator.arrow
+#            ^^^^^^ keyword.control
+#                   ^^^ entity.name.type
+#                       ^^^^ entity.name.function
+#                             ^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                    ^^^^^ variable.other
+>      "\"" => return Ok(TextStep { text: text, next: at + 1 }),
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+#              ^^^^^^ keyword.control
+#                     ^^ entity.name.type
+#                        ^^^^^^^^ entity.name.type
+#                                   ^^^^ variable.other
+#                                         ^^^^ variable.other
+#                                               ^^^^ variable.other
+#                                                     ^^ variable.other
+#                                                        ^ keyword.operator.arithmetic
+#                                                          ^ constant.numeric.integer
+>      "\\" => {
+#       ^^ string.quoted.double  constant.character.escape
+#           ^^ keyword.operator.arrow
+>        at += 1
+#        ^^ variable.other
+#           ^^ keyword.operator.assignment
+#              ^ constant.numeric.integer
+>        text += match char_at(chars, at) {
+#        ^^^^ variable.other
+#             ^^ keyword.operator.assignment
+#                ^^^^^ keyword.control
+#                      ^^^^^^^ entity.name.function
+#                              ^^^^^ variable.other
+#                                     ^^ variable.other
+>          "n" => "\n",
+#           ^ string.quoted.double
+#              ^^ keyword.operator.arrow
+#                  ^^ string.quoted.double  constant.character.escape
+>          "t" => "\t",
+#           ^ string.quoted.double
+#              ^^ keyword.operator.arrow
+#                  ^^ string.quoted.double  constant.character.escape
+>          "\"" => "\"",
+#           ^^ string.quoted.double  constant.character.escape
+#               ^^ keyword.operator.arrow
+#                   ^^ string.quoted.double  constant.character.escape
+>          "\\" => "\\",
+#           ^^ string.quoted.double  constant.character.escape
+#               ^^ keyword.operator.arrow
+#                   ^^ string.quoted.double  constant.character.escape
+>          "/" => "/",
+#           ^ string.quoted.double
+#              ^^ keyword.operator.arrow
+#                  ^ string.quoted.double
+>          other => return Err(fail("there is no escape \\{other}", at)),
+#          ^^^^^ variable.other
+#                ^^ keyword.operator.arrow
+#                   ^^^^^^ keyword.control
+#                          ^^^ entity.name.type
+#                              ^^^^ entity.name.function
+#                                    ^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                       ^^ string.quoted.double  constant.character.escape
+#                                                          ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                                   ^^ variable.other
+>        }
+>      }
+>      c => { text += c }
+#      ^ variable.other
+#        ^^ keyword.operator.arrow
+#             ^^^^ variable.other
+#                  ^^ keyword.operator.assignment
+#                     ^ variable.other
+>    }
+>    at += 1
+#    ^^ variable.other
+#       ^^ keyword.operator.assignment
+#          ^ constant.numeric.integer
+>  }
+>}
+>
+>fn parse_list(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+#^^ storage.type.function
+#   ^^^^^^^^^^ entity.name.function
+#              ^^^^^ variable.other
+#                     ^^^^^ entity.name.type
+#                           ^^^^^^ entity.name.type
+#                                    ^^^^^ variable.other
+#                                           ^^^ entity.name.type
+#                                                ^^ keyword.operator.arrow
+#                                                   ^^^^^^ entity.name.type
+#                                                          ^^^^ entity.name.type
+#                                                                ^^^^^^^ entity.name.type
+>  var items: Array<Json> = []
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#             ^^^^^ entity.name.type
+#                   ^^^^ entity.name.type
+#                         ^ keyword.operator.assignment
+>  var at = skip_space(chars, start)
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^^^^ variable.other
+>  if char_at(chars, at) == "]" {
+#  ^^ keyword.control
+#     ^^^^^^^ entity.name.function
+#             ^^^^^ variable.other
+#                    ^^ variable.other
+#                        ^^ keyword.operator.comparison
+#                            ^ string.quoted.double
+>    return Ok(Step { value: List(items), next: at + 1 })
+#    ^^^^^^ keyword.control
+#           ^^ entity.name.type
+#              ^^^^ entity.name.type
+#                     ^^^^^ variable.other
+#                            ^^^^ entity.name.type
+#                                 ^^^^^ variable.other
+#                                         ^^^^ variable.other
+#                                               ^^ variable.other
+#                                                  ^ keyword.operator.arithmetic
+#                                                    ^ constant.numeric.integer
+>  }
+>  while true {
+#  ^^^^^ keyword.control
+#        ^^^^ constant.language.boolean
+>    let item = parse_value(chars, at)?
+#    ^^^ storage.type
+#        ^^^^ variable.other
+#             ^ keyword.operator.assignment
+#               ^^^^^^^^^^^ entity.name.function
+#                           ^^^^^ variable.other
+#                                  ^^ variable.other
+#                                     ^ keyword.operator
+>    items.push(item.value)
+#    ^^^^^ variable.other
+#          ^^^^ entity.name.function
+#               ^^^^ variable.other
+#                    ^^^^^ variable.other.property
+>    at = skip_space(chars, item.next)
+#    ^^ variable.other
+#       ^ keyword.operator.assignment
+#         ^^^^^^^^^^ entity.name.function
+#                    ^^^^^ variable.other
+#                           ^^^^ variable.other
+#                                ^^^^ variable.other.property
+>    match char_at(chars, at) {
+#    ^^^^^ keyword.control
+#          ^^^^^^^ entity.name.function
+#                  ^^^^^ variable.other
+#                         ^^ variable.other
+>      "," => { at += 1 }
+#       ^ string.quoted.double
+#          ^^ keyword.operator.arrow
+#               ^^ variable.other
+#                  ^^ keyword.operator.assignment
+#                     ^ constant.numeric.integer
+>      "]" => return Ok(Step { value: List(items), next: at + 1 }),
+#       ^ string.quoted.double
+#          ^^ keyword.operator.arrow
+#             ^^^^^^ keyword.control
+#                    ^^ entity.name.type
+#                       ^^^^ entity.name.type
+#                              ^^^^^ variable.other
+#                                     ^^^^ entity.name.type
+#                                          ^^^^^ variable.other
+#                                                  ^^^^ variable.other
+#                                                        ^^ variable.other
+#                                                           ^ keyword.operator.arithmetic
+#                                                             ^ constant.numeric.integer
+>      _ => return Err(fail("a `,` or `]` is missing", at)),
+#      ^ variable.other
+#        ^^ keyword.operator.arrow
+#           ^^^^^^ keyword.control
+#                  ^^^ entity.name.type
+#                      ^^^^ entity.name.function
+#                            ^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                      ^^ variable.other
+>    }
+>  }
+>}
+>
+>fn parse_object(chars: Array<String>, start: Int) -> Result<Step, Problem> {
+#^^ storage.type.function
+#   ^^^^^^^^^^^^ entity.name.function
+#                ^^^^^ variable.other
+#                       ^^^^^ entity.name.type
+#                             ^^^^^^ entity.name.type
+#                                      ^^^^^ variable.other
+#                                             ^^^ entity.name.type
+#                                                  ^^ keyword.operator.arrow
+#                                                     ^^^^^^ entity.name.type
+#                                                            ^^^^ entity.name.type
+#                                                                  ^^^^^^^ entity.name.type
+>  var fields: Map<String, Json> = [:]
+#  ^^^ storage.type
+#      ^^^^^^ variable.other
+#              ^^^ entity.name.type
+#                  ^^^^^^ entity.name.type
+#                          ^^^^ entity.name.type
+#                                ^ keyword.operator.assignment
+>  var at = skip_space(chars, start)
+#  ^^^ storage.type
+#      ^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^^^^^^^^^^ entity.name.function
+#                      ^^^^^ variable.other
+#                             ^^^^^ variable.other
+>  if char_at(chars, at) == "}" {
+#  ^^ keyword.control
+#     ^^^^^^^ entity.name.function
+#             ^^^^^ variable.other
+#                    ^^ variable.other
+#                        ^^ keyword.operator.comparison
+#                            ^ string.quoted.double
+>    return Ok(Step { value: Object(fields), next: at + 1 })
+#    ^^^^^^ keyword.control
+#           ^^ entity.name.type
+#              ^^^^ entity.name.type
+#                     ^^^^^ variable.other
+#                            ^^^^^^ entity.name.type
+#                                   ^^^^^^ variable.other
+#                                            ^^^^ variable.other
+#                                                  ^^ variable.other
+#                                                     ^ keyword.operator.arithmetic
+#                                                       ^ constant.numeric.integer
+>  }
+>  while true {
+#  ^^^^^ keyword.control
+#        ^^^^ constant.language.boolean
+>    at = skip_space(chars, at)
+#    ^^ variable.other
+#       ^ keyword.operator.assignment
+#         ^^^^^^^^^^ entity.name.function
+#                    ^^^^^ variable.other
+#                           ^^ variable.other
+>    if char_at(chars, at) != "\"" {
+#    ^^ keyword.control
+#       ^^^^^^^ entity.name.function
+#               ^^^^^ variable.other
+#                      ^^ variable.other
+#                          ^^ keyword.operator.comparison
+#                              ^^ string.quoted.double  constant.character.escape
+>      return Err(fail("a key in quotes is missing", at))
+#      ^^^^^^ keyword.control
+#             ^^^ entity.name.type
+#                 ^^^^ entity.name.function
+#                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                    ^^ variable.other
+>    }
+>    let key = parse_text(chars, at)?
+#    ^^^ storage.type
+#        ^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^^^^^^ entity.name.function
+#                         ^^^^^ variable.other
+#                                ^^ variable.other
+#                                   ^ keyword.operator
+>    at = skip_space(chars, key.next)
+#    ^^ variable.other
+#       ^ keyword.operator.assignment
+#         ^^^^^^^^^^ entity.name.function
+#                    ^^^^^ variable.other
+#                           ^^^ variable.other
+#                               ^^^^ variable.other.property
+>    if char_at(chars, at) != ":" { return Err(fail("a `:` is missing", at)) }
+#    ^^ keyword.control
+#       ^^^^^^^ entity.name.function
+#               ^^^^^ variable.other
+#                      ^^ variable.other
+#                          ^^ keyword.operator.comparison
+#                              ^ string.quoted.double
+#                                   ^^^^^^ keyword.control
+#                                          ^^^ entity.name.type
+#                                              ^^^^ entity.name.function
+#                                                    ^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                                       ^^ variable.other
+>    let value = parse_value(chars, at + 1)?
+#    ^^^ storage.type
+#        ^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^^^^^^^^ entity.name.function
+#                            ^^^^^ variable.other
+#                                   ^^ variable.other
+#                                      ^ keyword.operator.arithmetic
+#                                        ^ constant.numeric.integer
+#                                          ^ keyword.operator
+>    // As in most parsers, a key that comes again replaces the first value,
+#      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>    // and keeps its place.
+#      ^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>    fields[key.text] = value.value
+#    ^^^^^^ variable.other
+#           ^^^ variable.other
+#               ^^^^ variable.other.property
+#                     ^ keyword.operator.assignment
+#                       ^^^^^ variable.other
+#                             ^^^^^ variable.other.property
+>    at = skip_space(chars, value.next)
+#    ^^ variable.other
+#       ^ keyword.operator.assignment
+#         ^^^^^^^^^^ entity.name.function
+#                    ^^^^^ variable.other
+#                           ^^^^^ variable.other
+#                                 ^^^^ variable.other.property
+>    match char_at(chars, at) {
+#    ^^^^^ keyword.control
+#          ^^^^^^^ entity.name.function
+#                  ^^^^^ variable.other
+#                         ^^ variable.other
+>      "," => { at += 1 }
+#       ^ string.quoted.double
+#          ^^ keyword.operator.arrow
+#               ^^ variable.other
+#                  ^^ keyword.operator.assignment
+#                     ^ constant.numeric.integer
+>      "}" => return Ok(Step { value: Object(fields), next: at + 1 }),
+#       ^ string.quoted.double
+#          ^^ keyword.operator.arrow
+#             ^^^^^^ keyword.control
+#                    ^^ entity.name.type
+#                       ^^^^ entity.name.type
+#                              ^^^^^ variable.other
+#                                     ^^^^^^ entity.name.type
+#                                            ^^^^^^ variable.other
+#                                                     ^^^^ variable.other
+#                                                           ^^ variable.other
+#                                                              ^ keyword.operator.arithmetic
+#                                                                ^ constant.numeric.integer
+>      _ => return Err(fail("a `,` or a closing brace is missing", at)),
+#      ^ variable.other
+#        ^^ keyword.operator.arrow
+#           ^^^^^^ keyword.control
+#                  ^^^ entity.name.type
+#                      ^^^^ entity.name.function
+#                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                                  ^^ variable.other
+>    }
+>  }
+>}
+>
+>/// The value of a field. `None` if this is no object, or has no such field.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn field(json: Json, key: String) -> Option<Json> {
+#^^ storage.type.function
+#   ^^^^^ entity.name.function
+#         ^^^^ variable.other
+#               ^^^^ entity.name.type
+#                     ^^^ variable.other
+#                          ^^^^^^ entity.name.type
+#                                  ^^ keyword.operator.arrow
+#                                     ^^^^^^ entity.name.type
+#                                            ^^^^ entity.name.type
+>  match json {
+#  ^^^^^ keyword.control
+#        ^^^^ variable.other
+>    Object(fields) => fields.get(key),
+#    ^^^^^^ entity.name.type
+#           ^^^^^^ variable.other
+#                   ^^ keyword.operator.arrow
+#                      ^^^^^^ variable.other
+#                             ^^^ entity.name.function
+#                                 ^^^ variable.other
+>    _ => None,
+#    ^ variable.other
+#      ^^ keyword.operator.arrow
+#         ^^^^ entity.name.type
+>  }
+>}
+>
+>/// How many values there are, counting those inside of lists and objects.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn size(json: Json) -> Int {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^ variable.other
+#              ^^^^ entity.name.type
+#                    ^^ keyword.operator.arrow
+#                       ^^^ entity.name.type
+>  match json {
+#  ^^^^^ keyword.control
+#        ^^^^ variable.other
+>    List(items) => items.fold(1, fn(sum, item) { sum + size(item) }),
+#    ^^^^ entity.name.type
+#         ^^^^^ variable.other
+#                ^^ keyword.operator.arrow
+#                   ^^^^^ variable.other
+#                         ^^^^ entity.name.function
+#                              ^ constant.numeric.integer
+#                                 ^^ storage.type.function
+#                                    ^^^ variable.other
+#                                         ^^^^ variable.other
+#                                                 ^^^ variable.other
+#                                                     ^ keyword.operator.arithmetic
+#                                                       ^^^^ entity.name.function
+#                                                            ^^^^ variable.other
+>    Object(fields) => fields.values().fold(1, fn(sum, value) {
+#    ^^^^^^ entity.name.type
+#           ^^^^^^ variable.other
+#                   ^^ keyword.operator.arrow
+#                      ^^^^^^ variable.other
+#                             ^^^^^^ entity.name.function
+#                                      ^^^^ entity.name.function
+#                                           ^ constant.numeric.integer
+#                                              ^^ storage.type.function
+#                                                 ^^^ variable.other
+#                                                      ^^^^^ variable.other
+>      sum + size(value)
+#      ^^^ variable.other
+#          ^ keyword.operator.arithmetic
+#            ^^^^ entity.name.function
+#                 ^^^^^ variable.other
+>    }),
+>    _ => 1,
+#    ^ variable.other
+#      ^^ keyword.operator.arrow
+#         ^ constant.numeric.integer
+>  }
+>}
+>
+>fn main() {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+>  let source = "\{\"name\": \"Nawia\", \"tags\": [\"small\", \"typed\"], \"age\": 0.5, \"parent\": null, \"nested\": \{\"deep\": [[], [true, -1.5e3]], \"quote\": \"say \\\"hi\\\"\"\}\}"
+#  ^^^ storage.type
+#      ^^^^^^ variable.other
+#             ^ keyword.operator.assignment
+#                ^^ string.quoted.double  constant.character.escape
+#                  ^^ string.quoted.double  constant.character.escape
+#                    ^^^^ string.quoted.double
+#                        ^^ string.quoted.double  constant.character.escape
+#                          ^^ string.quoted.double
+#                            ^^ string.quoted.double  constant.character.escape
+#                              ^^^^^ string.quoted.double
+#                                   ^^ string.quoted.double  constant.character.escape
+#                                     ^^ string.quoted.double
+#                                       ^^ string.quoted.double  constant.character.escape
+#                                         ^^^^ string.quoted.double
+#                                             ^^ string.quoted.double  constant.character.escape
+#                                               ^^^ string.quoted.double
+#                                                  ^^ string.quoted.double  constant.character.escape
+#                                                    ^^^^^ string.quoted.double
+#                                                         ^^ string.quoted.double  constant.character.escape
+#                                                           ^^ string.quoted.double
+#                                                             ^^ string.quoted.double  constant.character.escape
+#                                                               ^^^^^ string.quoted.double
+#                                                                    ^^ string.quoted.double  constant.character.escape
+#                                                                      ^^^ string.quoted.double
+#                                                                         ^^ string.quoted.double  constant.character.escape
+#                                                                           ^^^ string.quoted.double
+#                                                                              ^^ string.quoted.double  constant.character.escape
+#                                                                                ^^^^^^^ string.quoted.double
+#                                                                                       ^^ string.quoted.double  constant.character.escape
+#                                                                                         ^^^^^^ string.quoted.double
+#                                                                                               ^^ string.quoted.double  constant.character.escape
+#                                                                                                 ^^^^^^^^ string.quoted.double
+#                                                                                                         ^^ string.quoted.double  constant.character.escape
+#                                                                                                           ^^^^^^ string.quoted.double
+#                                                                                                                 ^^ string.quoted.double  constant.character.escape
+#                                                                                                                   ^^ string.quoted.double
+#                                                                                                                     ^^ string.quoted.double  constant.character.escape
+#                                                                                                                       ^^ string.quoted.double  constant.character.escape
+#                                                                                                                         ^^^^ string.quoted.double
+#                                                                                                                             ^^ string.quoted.double  constant.character.escape
+#                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                                                                                                                                       ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                         ^^^^^ string.quoted.double
+#                                                                                                                                                              ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                ^^ string.quoted.double
+#                                                                                                                                                                  ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                    ^^^^ string.quoted.double
+#                                                                                                                                                                        ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                          ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                            ^^ string.quoted.double
+#                                                                                                                                                                              ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                                ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                                  ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                                    ^^ string.quoted.double  constant.character.escape
+#                                                                                                                                                                                      ^^ string.quoted.double  constant.character.escape
+>  match parse(source) {
+#  ^^^^^ keyword.control
+#        ^^^^^ entity.name.function
+#              ^^^^^^ variable.other
+>    Ok(json) => {
+#    ^^ entity.name.type
+#       ^^^^ variable.other
+#             ^^ keyword.operator.arrow
+>      print(json)
+#      ^^^^^ entity.name.function
+#            ^^^^ variable.other
+>      print("name: {json.field("name")}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^ string.quoted.double
+#                    ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                         ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+>      print("deep: {json.field("nested").and_then(fn(nested) { nested.field("deep") })}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^ string.quoted.double
+#                    ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                         ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+#                                         ^^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                                  ^^ string.quoted.double  meta.interpolation  meta.embedded.line  storage.type.function
+#                                                     ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                               ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                                                      ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                                                             ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+>      print("color: {json.field("color")}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^^ string.quoted.double
+#                     ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                          ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                                 ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  string.quoted.double
+>      print("values: {size(json)}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^^^ string.quoted.double
+#                      ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  entity.name.function
+#                           ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      let same = parse("\{\"age\": 0.5, \"name\": \"Nawia\"\}")
+#      ^^^ storage.type
+#          ^^^^ variable.other
+#               ^ keyword.operator.assignment
+#                 ^^^^^ entity.name.function
+#                        ^^ string.quoted.double  constant.character.escape
+#                          ^^ string.quoted.double  constant.character.escape
+#                            ^^^ string.quoted.double
+#                               ^^ string.quoted.double  constant.character.escape
+#                                 ^^^^^^^ string.quoted.double
+#                                        ^^ string.quoted.double  constant.character.escape
+#                                          ^^^^ string.quoted.double
+#                                              ^^ string.quoted.double  constant.character.escape
+#                                                ^^ string.quoted.double
+#                                                  ^^ string.quoted.double  constant.character.escape
+#                                                    ^^^^^ string.quoted.double
+#                                                         ^^ string.quoted.double  constant.character.escape
+#                                                           ^^ string.quoted.double  constant.character.escape
+>      let other = parse("\{\"name\": \"Nawia\", \"age\": 0.5\}")
+#      ^^^ storage.type
+#          ^^^^^ variable.other
+#                ^ keyword.operator.assignment
+#                  ^^^^^ entity.name.function
+#                         ^^ string.quoted.double  constant.character.escape
+#                           ^^ string.quoted.double  constant.character.escape
+#                             ^^^^ string.quoted.double
+#                                 ^^ string.quoted.double  constant.character.escape
+#                                   ^^ string.quoted.double
+#                                     ^^ string.quoted.double  constant.character.escape
+#                                       ^^^^^ string.quoted.double
+#                                            ^^ string.quoted.double  constant.character.escape
+#                                              ^^ string.quoted.double
+#                                                ^^ string.quoted.double  constant.character.escape
+#                                                  ^^^ string.quoted.double
+#                                                     ^^ string.quoted.double  constant.character.escape
+#                                                       ^^^^^ string.quoted.double
+#                                                            ^^ string.quoted.double  constant.character.escape
+>      print("same in another order: {same == other}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double
+#                                     ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                          ^^ string.quoted.double  meta.interpolation  meta.embedded.line  keyword.operator.comparison
+#                                             ^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      print(parse("\{\"a\": 1, \"b\": 2, \"a\": 3\}"))
+#      ^^^^^ entity.name.function
+#            ^^^^^ entity.name.function
+#                   ^^ string.quoted.double  constant.character.escape
+#                     ^^ string.quoted.double  constant.character.escape
+#                       ^ string.quoted.double
+#                        ^^ string.quoted.double  constant.character.escape
+#                          ^^^^^ string.quoted.double
+#                               ^^ string.quoted.double  constant.character.escape
+#                                 ^ string.quoted.double
+#                                  ^^ string.quoted.double  constant.character.escape
+#                                    ^^^^^ string.quoted.double
+#                                         ^^ string.quoted.double  constant.character.escape
+#                                           ^ string.quoted.double
+#                                            ^^ string.quoted.double  constant.character.escape
+#                                              ^^^ string.quoted.double
+#                                                 ^^ string.quoted.double  constant.character.escape
+>    }
+>    Err(problem) => print(problem),
+#    ^^^ entity.name.type
+#        ^^^^^^^ variable.other
+#                 ^^ keyword.operator.arrow
+#                    ^^^^^ entity.name.function
+#                          ^^^^^^^ variable.other
+>  }
+>
+>  for broken in [
+#  ^^^ keyword.control
+#      ^^^^^^ variable.other
+#             ^^ keyword.control
+>    "",
+>    "[1, 2",
+#     ^^^^^ string.quoted.double
+>    "[1 2]",
+#     ^^^^^ string.quoted.double
+>    "\{\"a\" 1\}",
+#     ^^ string.quoted.double  constant.character.escape
+#       ^^ string.quoted.double  constant.character.escape
+#         ^ string.quoted.double
+#          ^^ string.quoted.double  constant.character.escape
+#            ^^ string.quoted.double
+#              ^^ string.quoted.double  constant.character.escape
+>    "\"abc",
+#     ^^ string.quoted.double  constant.character.escape
+#       ^^^ string.quoted.double
+>    "nul",
+#     ^^^ string.quoted.double
+>    "1.2.3",
+#     ^^^^^ string.quoted.double
+>    "true false",
+#     ^^^^^^^^^^ string.quoted.double
+>  ] {
+>    match parse(broken) {
+#    ^^^^^ keyword.control
+#          ^^^^^ entity.name.function
+#                ^^^^^^ variable.other
+>      Ok(json) => print("{broken} is fine: {json}"),
+#      ^^ entity.name.type
+#         ^^^^ variable.other
+#               ^^ keyword.operator.arrow
+#                  ^^^^^ entity.name.function
+#                          ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                 ^^^^^^^^^^ string.quoted.double
+#                                            ^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      Err(problem) => print("{broken}  <- {problem}"),
+#      ^^^ entity.name.type
+#          ^^^^^^^ variable.other
+#                   ^^ keyword.operator.arrow
+#                      ^^^^^ entity.name.function
+#                              ^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+#                                     ^^^^^ string.quoted.double
+#                                           ^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>    }
+>  }
+>}
+>

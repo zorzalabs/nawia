@@ -1,0 +1,129 @@
+{
+  "name": "nawia",
+  "displayName": "Nawia",
+  "description": "The Nawia language: error messages that teach while you type, with fixes, types on hover and completions",
+  "version": "0.1.0",
+  "publisher": "zorzalabs",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zorzalabs/nawia.git",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://github.com/zorzalabs/nawia/tree/main/editors/vscode#readme",
+  "bugs": {
+    "url": "https://github.com/zorzalabs/nawia/issues"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "keywords": [
+    "nawia",
+    "nwa",
+    "language server"
+  ],
+  "icon": "images/icon.png",
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "nawia",
+        "aliases": [
+          "Nawia",
+          "nawia"
+        ],
+        "extensions": [
+          ".nwa"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/file.svg",
+          "dark": "./images/file.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "nawia",
+        "scopeName": "source.nawia",
+        "path": "./syntaxes/nawia.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Nawia",
+      "properties": {
+        "nawia.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Where the `nawia` program is, for example `/Users/me/.cargo/bin/nawia`. Leave it empty to use the one that a terminal finds."
+        },
+        "nawia.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Writes what the editor and `nawia lsp` say to each other to the output panel. Useful when you report a bug."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[nawia]": {
+        "editor.defaultFormatter": "zorzalabs.nawia",
+        "editor.formatOnSave": true,
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true
+      }
+    },
+    "commands": [
+      {
+        "command": "nawia.restartServer",
+        "title": "Restart the Language Server",
+        "category": "Nawia"
+      }
+    ]
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "A folder that you don't trust can't choose which program runs as `nawia`.",
+      "restrictedConfigurations": [
+        "nawia.path"
+      ]
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "bundle": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "bundle:tests": "esbuild tests/editor/suite.ts --bundle --outfile=out/suite.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
+    "build": "npm run check && npm run bundle",
+    "test:grammar": "node --test tests/grammar/grammar.test.mjs",
+    "test:editor": "npm run build && npm run bundle:tests && node tests/editor/run.mjs",
+    "test": "npm run test:grammar && npm run test:editor",
+    "package": "npm run build && vsce package --no-dependencies --baseContentUrl https://github.com/zorzalabs/nawia/blob/main/editors/vscode --baseImagesUrl https://github.com/zorzalabs/nawia/raw/main/editors/vscode",
+    "test:vsix": "npm run bundle:tests && node tests/editor/run.mjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/vscode": "~1.91.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  }
+}

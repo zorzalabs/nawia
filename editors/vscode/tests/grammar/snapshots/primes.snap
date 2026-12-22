@@ -1,0 +1,251 @@
+>// Numbers only: prime numbers, and two ways to come closer to pi. It also runs
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>// as WebAssembly, with `nawia build`.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>fn is_prime(n: Int) -> Bool {
+#^^ storage.type.function
+#   ^^^^^^^^ entity.name.function
+#            ^ variable.other
+#               ^^^ entity.name.type
+#                    ^^ keyword.operator.arrow
+#                       ^^^^ entity.name.type
+>  if n < 2 { return false }
+#  ^^ keyword.control
+#     ^ variable.other
+#       ^ keyword.operator.comparison
+#         ^ constant.numeric.integer
+#             ^^^^^^ keyword.control
+#                    ^^^^^ constant.language.boolean
+>  var divisor = 2
+#  ^^^ storage.type
+#      ^^^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^ constant.numeric.integer
+>  while divisor * divisor <= n {
+#  ^^^^^ keyword.control
+#        ^^^^^^^ variable.other
+#                ^ keyword.operator.arithmetic
+#                  ^^^^^^^ variable.other
+#                          ^^ keyword.operator.comparison
+#                             ^ variable.other
+>    if n % divisor == 0 { return false }
+#    ^^ keyword.control
+#       ^ variable.other
+#         ^ keyword.operator.arithmetic
+#           ^^^^^^^ variable.other
+#                   ^^ keyword.operator.comparison
+#                      ^ constant.numeric.integer
+#                          ^^^^^^ keyword.control
+#                                 ^^^^^ constant.language.boolean
+>    divisor += 1
+#    ^^^^^^^ variable.other
+#            ^^ keyword.operator.assignment
+#               ^ constant.numeric.integer
+>  }
+>  true
+#  ^^^^ constant.language.boolean
+>}
+>
+>fn count_primes(limit: Int) -> Int {
+#^^ storage.type.function
+#   ^^^^^^^^^^^^ entity.name.function
+#                ^^^^^ variable.other
+#                       ^^^ entity.name.type
+#                            ^^ keyword.operator.arrow
+#                               ^^^ entity.name.type
+>  var count = 0
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^ constant.numeric.integer
+>  for n in 0..limit {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^^ variable.other
+>    if is_prime(n) { count += 1 }
+#    ^^ keyword.control
+#       ^^^^^^^^ entity.name.function
+#                ^ variable.other
+#                     ^^^^^ variable.other
+#                           ^^ keyword.operator.assignment
+#                              ^ constant.numeric.integer
+>  }
+>  count
+#  ^^^^^ variable.other
+>}
+>
+>/// 4 - 4/3 + 4/5 - 4/7 and so on. It takes many steps to get close.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn slow_pi(steps: Int) -> Float {
+#^^ storage.type.function
+#   ^^^^^^^ entity.name.function
+#           ^^^^^ variable.other
+#                  ^^^ entity.name.type
+#                       ^^ keyword.operator.arrow
+#                          ^^^^^ entity.name.type
+>  var sum = 0.0
+#  ^^^ storage.type
+#      ^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^^ constant.numeric.float
+>  var sign = 4.0
+#  ^^^ storage.type
+#      ^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^^^ constant.numeric.float
+>  for step in 0..steps {
+#  ^^^ keyword.control
+#      ^^^^ variable.other
+#           ^^ keyword.control
+#              ^ constant.numeric.integer
+#               ^^ keyword.operator.range
+#                 ^^^^^ variable.other
+>    sum += sign / (2 * step + 1).to_float()
+#    ^^^ variable.other
+#        ^^ keyword.operator.assignment
+#           ^^^^ variable.other
+#                ^ keyword.operator.arithmetic
+#                   ^ constant.numeric.integer
+#                     ^ keyword.operator.arithmetic
+#                       ^^^^ variable.other
+#                            ^ keyword.operator.arithmetic
+#                              ^ constant.numeric.integer
+#                                 ^^^^^^^^ entity.name.function
+>    sign = -sign
+#    ^^^^ variable.other
+#         ^ keyword.operator.assignment
+#           ^ keyword.operator.arithmetic
+#            ^^^^ variable.other
+>  }
+>  sum
+#  ^^^ variable.other
+>}
+>
+>/// The method of Gauss and Legendre. It doubles the right digits in each step.
+#   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>fn fast_pi(steps: Int) -> Float {
+#^^ storage.type.function
+#   ^^^^^^^ entity.name.function
+#           ^^^^^ variable.other
+#                  ^^^ entity.name.type
+#                       ^^ keyword.operator.arrow
+#                          ^^^^^ entity.name.type
+>  var a = 1.0
+#  ^^^ storage.type
+#      ^ variable.other
+#        ^ keyword.operator.assignment
+#          ^^^ constant.numeric.float
+>  var b = 1.0 / 2.0.sqrt()
+#  ^^^ storage.type
+#      ^ variable.other
+#        ^ keyword.operator.assignment
+#          ^^^ constant.numeric.float
+#              ^ keyword.operator.arithmetic
+#                ^^^ constant.numeric.float
+#                    ^^^^ entity.name.function
+>  var t = 0.25
+#  ^^^ storage.type
+#      ^ variable.other
+#        ^ keyword.operator.assignment
+#          ^^^^ constant.numeric.float
+>  var p = 1.0
+#  ^^^ storage.type
+#      ^ variable.other
+#        ^ keyword.operator.assignment
+#          ^^^ constant.numeric.float
+>  for _ in 0..steps {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^^ variable.other
+>    let next = (a + b) / 2.0
+#    ^^^ storage.type
+#        ^^^^ variable.other
+#             ^ keyword.operator.assignment
+#                ^ variable.other
+#                  ^ keyword.operator.arithmetic
+#                    ^ variable.other
+#                       ^ keyword.operator.arithmetic
+#                         ^^^ constant.numeric.float
+>    b = (a * b).sqrt()
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#         ^ variable.other
+#           ^ keyword.operator.arithmetic
+#             ^ variable.other
+#                ^^^^ entity.name.function
+>    t -= p * (a - next) * (a - next)
+#    ^ variable.other
+#      ^^ keyword.operator.assignment
+#         ^ variable.other
+#           ^ keyword.operator.arithmetic
+#              ^ variable.other
+#                ^ keyword.operator.arithmetic
+#                  ^^^^ variable.other
+#                        ^ keyword.operator.arithmetic
+#                           ^ variable.other
+#                             ^ keyword.operator.arithmetic
+#                               ^^^^ variable.other
+>    a = next
+#    ^ variable.other
+#      ^ keyword.operator.assignment
+#        ^^^^ variable.other
+>    p *= 2.0
+#    ^ variable.other
+#      ^^ keyword.operator.assignment
+#         ^^^ constant.numeric.float
+>  }
+>  (a + b) * (a + b) / (4.0 * t)
+#   ^ variable.other
+#     ^ keyword.operator.arithmetic
+#       ^ variable.other
+#          ^ keyword.operator.arithmetic
+#             ^ variable.other
+#               ^ keyword.operator.arithmetic
+#                 ^ variable.other
+#                    ^ keyword.operator.arithmetic
+#                       ^^^ constant.numeric.float
+#                           ^ keyword.operator.arithmetic
+#                             ^ variable.other
+>}
+>
+>fn main() {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+>  for n in 0..30 {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^ constant.numeric.integer
+>    if is_prime(n) { print(n) }
+#    ^^ keyword.control
+#       ^^^^^^^^ entity.name.function
+#                ^ variable.other
+#                     ^^^^^ entity.name.function
+#                           ^ variable.other
+>  }
+>  print(count_primes(10_000))
+#  ^^^^^ entity.name.function
+#        ^^^^^^^^^^^^ entity.name.function
+#                     ^^^^^^ constant.numeric.integer
+>  print(slow_pi(1000))
+#  ^^^^^ entity.name.function
+#        ^^^^^^^ entity.name.function
+#                ^^^^ constant.numeric.integer
+>  print(fast_pi(3))
+#  ^^^^^ entity.name.function
+#        ^^^^^^^ entity.name.function
+#                ^ constant.numeric.integer
+>  print(pi)
+#  ^^^^^ entity.name.function
+#        ^^ variable.other
+>}
+>

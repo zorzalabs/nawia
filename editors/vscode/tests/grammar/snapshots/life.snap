@@ -1,0 +1,337 @@
+>// Conway's Game of Life. Each cell lives or dies by its number of neighbours.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>// The edges of the world are connected, so the glider comes back.
+#  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>
+>let width = 10
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^ constant.numeric.integer
+>let height = 8
+#^^^ storage.type
+#    ^^^^^^ variable.other
+#           ^ keyword.operator.assignment
+#             ^ constant.numeric.integer
+>
+>/// `#` is a living cell.
+#   ^^^^^^^^^^^^^^^^^^^^^^ comment.line.documentation
+>let start = [
+#^^^ storage.type
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+>  ".#........",
+#   ^^^^^^^^^^ string.quoted.double
+>  "..#.......",
+#   ^^^^^^^^^^ string.quoted.double
+>  "###.......",
+#   ^^^^^^^^^^ string.quoted.double
+>]
+>
+>fn empty_world() -> Array<Array<Bool>> {
+#^^ storage.type.function
+#   ^^^^^^^^^^^ entity.name.function
+#                 ^^ keyword.operator.arrow
+#                    ^^^^^ entity.name.type
+#                          ^^^^^ entity.name.type
+#                                ^^^^ entity.name.type
+>  var world: Array<Array<Bool>> = []
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#             ^^^^^ entity.name.type
+#                   ^^^^^ entity.name.type
+#                         ^^^^ entity.name.type
+#                                ^ keyword.operator.assignment
+>  for _ in 0..height {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^^^ variable.other
+>    var row: Array<Bool> = []
+#    ^^^ storage.type
+#        ^^^ variable.other
+#             ^^^^^ entity.name.type
+#                   ^^^^ entity.name.type
+#                         ^ keyword.operator.assignment
+>    for _ in 0..width { row.push(false) }
+#    ^^^ keyword.control
+#        ^ variable.other
+#          ^^ keyword.control
+#             ^ constant.numeric.integer
+#              ^^ keyword.operator.range
+#                ^^^^^ variable.other
+#                        ^^^ variable.other
+#                            ^^^^ entity.name.function
+#                                 ^^^^^ constant.language.boolean
+>    world.push(row)
+#    ^^^^^ variable.other
+#          ^^^^ entity.name.function
+#               ^^^ variable.other
+>  }
+>  world
+#  ^^^^^ variable.other
+>}
+>
+>fn read(lines: Array<String>) -> Array<Array<Bool>> {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                     ^^^^^^ entity.name.type
+#                              ^^ keyword.operator.arrow
+#                                 ^^^^^ entity.name.type
+#                                       ^^^^^ entity.name.type
+#                                             ^^^^ entity.name.type
+>  var world = empty_world()
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^^^^^^^ entity.name.function
+>  for y in 0..lines.length() {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^^ variable.other
+#                    ^^^^^^ entity.name.function
+>    let cells = lines[y].chars()
+#    ^^^ storage.type
+#        ^^^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^^ variable.other
+#                      ^ variable.other
+#                         ^^^^^ entity.name.function
+>    for x in 0..cells.length() {
+#    ^^^ keyword.control
+#        ^ variable.other
+#          ^^ keyword.control
+#             ^ constant.numeric.integer
+#              ^^ keyword.operator.range
+#                ^^^^^ variable.other
+#                      ^^^^^^ entity.name.function
+>      world[y][x] = cells[x] == "#"
+#      ^^^^^ variable.other
+#            ^ variable.other
+#               ^ variable.other
+#                  ^ keyword.operator.assignment
+#                    ^^^^^ variable.other
+#                          ^ variable.other
+#                             ^^ keyword.operator.comparison
+#                                 ^ string.quoted.double
+>    }
+>  }
+>  world
+#  ^^^^^ variable.other
+>}
+>
+>fn neighbours(world: Array<Array<Bool>>, x: Int, y: Int) -> Int {
+#^^ storage.type.function
+#   ^^^^^^^^^^ entity.name.function
+#              ^^^^^ variable.other
+#                     ^^^^^ entity.name.type
+#                           ^^^^^ entity.name.type
+#                                 ^^^^ entity.name.type
+#                                         ^ variable.other
+#                                            ^^^ entity.name.type
+#                                                 ^ variable.other
+#                                                    ^^^ entity.name.type
+#                                                         ^^ keyword.operator.arrow
+#                                                            ^^^ entity.name.type
+>  var count = 0
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^ constant.numeric.integer
+>  for dy in -1..=1 {
+#  ^^^ keyword.control
+#      ^^ variable.other
+#         ^^ keyword.control
+#            ^ keyword.operator.arithmetic
+#             ^ constant.numeric.integer
+#              ^^^ keyword.operator.range
+#                 ^ constant.numeric.integer
+>    for dx in -1..=1 {
+#    ^^^ keyword.control
+#        ^^ variable.other
+#           ^^ keyword.control
+#              ^ keyword.operator.arithmetic
+#               ^ constant.numeric.integer
+#                ^^^ keyword.operator.range
+#                   ^ constant.numeric.integer
+>      let is_self = dx == 0 && dy == 0
+#      ^^^ storage.type
+#          ^^^^^^^ variable.other
+#                  ^ keyword.operator.assignment
+#                    ^^ variable.other
+#                       ^^ keyword.operator.comparison
+#                          ^ constant.numeric.integer
+#                            ^^ keyword.operator.logical
+#                               ^^ variable.other
+#                                  ^^ keyword.operator.comparison
+#                                     ^ constant.numeric.integer
+>      let row = world[(y + dy + height) % height]
+#      ^^^ storage.type
+#          ^^^ variable.other
+#              ^ keyword.operator.assignment
+#                ^^^^^ variable.other
+#                       ^ variable.other
+#                         ^ keyword.operator.arithmetic
+#                           ^^ variable.other
+#                              ^ keyword.operator.arithmetic
+#                                ^^^^^^ variable.other
+#                                        ^ keyword.operator.arithmetic
+#                                          ^^^^^^ variable.other
+>      if !is_self && row[(x + dx + width) % width] { count += 1 }
+#      ^^ keyword.control
+#         ^ keyword.operator.logical
+#          ^^^^^^^ variable.other
+#                  ^^ keyword.operator.logical
+#                     ^^^ variable.other
+#                          ^ variable.other
+#                            ^ keyword.operator.arithmetic
+#                              ^^ variable.other
+#                                 ^ keyword.operator.arithmetic
+#                                   ^^^^^ variable.other
+#                                          ^ keyword.operator.arithmetic
+#                                            ^^^^^ variable.other
+#                                                     ^^^^^ variable.other
+#                                                           ^^ keyword.operator.assignment
+#                                                              ^ constant.numeric.integer
+>    }
+>  }
+>  count
+#  ^^^^^ variable.other
+>}
+>
+>fn next(world: Array<Array<Bool>>) -> Array<Array<Bool>> {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                     ^^^^^ entity.name.type
+#                           ^^^^ entity.name.type
+#                                   ^^ keyword.operator.arrow
+#                                      ^^^^^ entity.name.type
+#                                            ^^^^^ entity.name.type
+#                                                  ^^^^ entity.name.type
+>  var after = world
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^^ variable.other
+>  for y in 0..height {
+#  ^^^ keyword.control
+#      ^ variable.other
+#        ^^ keyword.control
+#           ^ constant.numeric.integer
+#            ^^ keyword.operator.range
+#              ^^^^^^ variable.other
+>    for x in 0..width {
+#    ^^^ keyword.control
+#        ^ variable.other
+#          ^^ keyword.control
+#             ^ constant.numeric.integer
+#              ^^ keyword.operator.range
+#                ^^^^^ variable.other
+>      // `world` stays as it was, even though `after` started as a copy of it.
+#        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.double-slash
+>      after[y][x] = match neighbours(world, x, y) {
+#      ^^^^^ variable.other
+#            ^ variable.other
+#               ^ variable.other
+#                  ^ keyword.operator.assignment
+#                    ^^^^^ keyword.control
+#                          ^^^^^^^^^^ entity.name.function
+#                                     ^^^^^ variable.other
+#                                            ^ variable.other
+#                                               ^ variable.other
+>        2 => world[y][x],
+#        ^ constant.numeric.integer
+#          ^^ keyword.operator.arrow
+#             ^^^^^ variable.other
+#                   ^ variable.other
+#                      ^ variable.other
+>        3 => true,
+#        ^ constant.numeric.integer
+#          ^^ keyword.operator.arrow
+#             ^^^^ constant.language.boolean
+>        _ => false,
+#        ^ variable.other
+#          ^^ keyword.operator.arrow
+#             ^^^^^ constant.language.boolean
+>      }
+>    }
+>  }
+>  after
+#  ^^^^^ variable.other
+>}
+>
+>fn show(world: Array<Array<Bool>>) {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+#        ^^^^^ variable.other
+#               ^^^^^ entity.name.type
+#                     ^^^^^ entity.name.type
+#                           ^^^^ entity.name.type
+>  for row in world {
+#  ^^^ keyword.control
+#      ^^^ variable.other
+#          ^^ keyword.control
+#             ^^^^^ variable.other
+>    print(row.map(fn(alive) { if alive { "#" } else { "." } }).join(" "))
+#    ^^^^^ entity.name.function
+#          ^^^ variable.other
+#              ^^^ entity.name.function
+#                  ^^ storage.type.function
+#                     ^^^^^ variable.other
+#                              ^^ keyword.control
+#                                 ^^^^^ variable.other
+#                                          ^ string.quoted.double
+#                                               ^^^^ keyword.control
+#                                                       ^ string.quoted.double
+#                                                               ^^^^ entity.name.function
+>  }
+>}
+>
+>fn main() {
+#^^ storage.type.function
+#   ^^^^ entity.name.function
+>  var world = read(start)
+#  ^^^ storage.type
+#      ^^^^^ variable.other
+#            ^ keyword.operator.assignment
+#              ^^^^ entity.name.function
+#                   ^^^^^ variable.other
+>  for generation in 0..=12 {
+#  ^^^ keyword.control
+#      ^^^^^^^^^^ variable.other
+#                 ^^ keyword.control
+#                    ^ constant.numeric.integer
+#                     ^^^ keyword.operator.range
+#                        ^^ constant.numeric.integer
+>    if generation % 4 == 0 {
+#    ^^ keyword.control
+#       ^^^^^^^^^^ variable.other
+#                  ^ keyword.operator.arithmetic
+#                    ^ constant.numeric.integer
+#                      ^^ keyword.operator.comparison
+#                         ^ constant.numeric.integer
+>      print("generation {generation}")
+#      ^^^^^ entity.name.function
+#             ^^^^^^^^^^^ string.quoted.double
+#                         ^^^^^^^^^^ string.quoted.double  meta.interpolation  meta.embedded.line  variable.other
+>      show(world)
+#      ^^^^ entity.name.function
+#           ^^^^^ variable.other
+>    }
+>    world = next(world)
+#    ^^^^^ variable.other
+#          ^ keyword.operator.assignment
+#            ^^^^ entity.name.function
+#                 ^^^^^ variable.other
+>  }
+>}
+>
