@@ -176,7 +176,17 @@ We also tested it, with a module that has the shapes Nawia needs: enum variants 
 | Node 26 (V8 14.6) | correct; the same 20 GB in 6.9 s, using 76 MB |
 | Chrome 159 | correct; 2 GB of the same garbage |
 
-Firefox and Safari have not been run yet. Before the playground is released, the same module must pass in both, including the real Safari and not only a WebKit test build, and the results go in this table. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
+For the browsers, the playground has a page that does the same check with a real Nawia program, `gc-check.html`. It compiles the program with the playground's own compiler and runs it in the browser. The program matches on enum variants, calls closures from an array, builds strings, and makes 100 million cycles: each one a closure that holds the variable that holds it. That is 300 million objects that become garbage. Even at 16 bytes each, they would take 4.8 GB, more than one heap of V8 can hold (Chrome gives a page 3.5 GB). Each cycle lives until the next round, so an engine can't skip making them. The page works out the right answers itself. Results in December 2026, all correct:
+
+| Browser | Time |
+|---|---|
+| Chromium 161 (Playwright's build) | 3.8 s |
+| Firefox 162.0.1 (Playwright's build, on Linux in CI) | 6.4 s |
+| WebKit 27.2 (Playwright's build) | 1.4 s |
+| Safari 27.3 on macOS 27.3 | 2.2 s |
+| wasmtime 51.0.1, the same program with `nawia run --wasm` | 8.7 s, using 15 MB |
+
+The tests of the playground run this check in Chromium, Firefox and WebKit in CI, and `tests/safari.ts` runs it in the real Safari. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
 
 We would reconsider if a target without WasmGC became important. Only `nawia-codegen` would change.
 
@@ -320,7 +330,7 @@ A test with random input must be able to show its failure again. proptest prints
 
 - **REPL:** each input is checked on its own, against everything declared before. Messages can point at earlier inputs, because all of them together are one source text. A `let` outside of functions is a constant, so functions can use it, as in a file. Any name can be declared again. Old code was checked with the old types, so it keeps the old declaration, except if a new function has the same types: then old code calls the new one. If an input panics, its declarations don't exist.
 - **Formatter:** one style, no options, see below.
-- **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter.
+- **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter. See below.
 - **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs. After a dot it offers fields, built-in methods, and every function whose first parameter fits, since that is how people find functions in a language with dot calls.
 
 ### The formatter
@@ -337,6 +347,34 @@ Comments, empty lines and the three choices above are not in the tree. They come
 
 **Tests.** For every example, every code block of the documents and thousands of random programs with random line ends and comments: the tree is the same as before, no comment is lost, and formatting the result again changes nothing. The examples and the code in the specification are kept in this style, and a test fails if they are not.
 
+### The playground
+
+The playground is a static page on GitHub Pages, in `playground/`. Nothing goes to a server: the compiler runs in the page, and programs run in the browser.
+
+**The compiler in the page.** `nawia-wasm` is the compiler for the browser, built with `wasm-pack`. It has four calls: `check`, `format`, `build` and `interpret`. A message comes out as JSON: its places for the editor, its help with the exact edits, and its text as `nawia` prints it, with colour codes. The page shows that text in full, so the marks below the code, the explanation and every `help:` line look the same as in a terminal. Places are counted in UTF-16 units, as JavaScript counts them. There is also a version of the text wrapped at 40 columns, for phones: a phone shows about 40 columns of code, and a line of a message that is wrapped again by the browser is hard to read. Only the words wrap. Lines of code stay as they are, so that the marks below them still fit.
+
+The editor is CodeMirror. After each change, the page checks the code, and every message gets a squiggle at its main place and a dashed line at each other place, with that place's words when the pointer rests on it. A help with exact edits becomes a button that applies them.
+
+**Running.** Run builds the program, and a new worker runs the module. Stop ends that worker, which is the only way to stop a loop that never calls out. Output goes to the page in pieces, and after a million characters the program is stopped. The module needs `fd_write` and `proc_exit` from WASI, which the worker writes in a few lines of JavaScript. The text in the output panel is what `nawia run` writes: the warnings, an empty line, the output, and how the program ended.
+
+**A full stack.** A program that calls itself without end fills the stack, and the browser throws an error: a `RangeError` in Chrome and Safari, an `InternalError` with "too much recursion" in Firefox. The worker turns it into the panic that `nawia run --wasm` prints. The stack of the error names functions as `wasm-function[N]` in all three browsers. `build` gives the page a table from the place of each function in the module to its message, made with `Compiled::functions`. The worker takes the innermost function that is in the table. Functions that the compiler added are not, so they are skipped. If nothing fits, the message points at `main`.
+
+A worker has a small stack, about 1 MB, and a page can't make it bigger. Code that was just loaded also uses big frames. So compiled programs nest far less deeply in a browser than in wasmtime. A function like `down(n - 1)` gets this far before the stack is full:
+
+| Browser | Calls |
+|---|---|
+| Chromium 161 | 5,300 |
+| WebKit 27.2 (Playwright) | 1,100 |
+| Safari 27.3 | 1,570 |
+
+**Without WasmGC.** If `WebAssembly.validate` turns the module down, the worker runs the program in the interpreter instead, from the same `nawia-wasm`. `?engine=interpreter` in the address asks for it, for tests. The interpreter counts how deeply it nests and stops at 400 levels. That is below what the stack holds in every browser we measured (about 1,400 levels in Chromium, 550 in WebKit), so the interpreter shows its own message with the exact call. The examples need at most about 100 levels. If the stack still runs out first, the worker shows the same panic at `main`. Rust code in WebAssembly also has a second stack, in the memory of the module, and when that one is full the program ends with a bare memory error. So the compiler's module gets 8 MB for it instead of 1 MB, and the browser's stack is always full first.
+
+**Share links.** The code goes into the part of the address after `#`, which browsers never send to a server, compressed with deflate and written in base64 for URLs. A short program makes a link of a few hundred characters. A link longer than 200,000 characters, or one that unpacks to more than a million characters of code, is not read, and a broken link only gets a note. Without a link, the page opens the last code typed in this browser.
+
+**Tests.** Playwright runs the tests in Chromium, Firefox and WebKit, the builds that it brings along, in CI on Linux. Every example and every program in `playground/tests/programs` must show what `nawia run` prints, with both engines. A CLI test runs the same programs through `nawia run` and `nawia run --wasm` and compares them with the same files. Other tests check squiggles, fixes, share links, stopping, and a full stack. Playwright's WebKit is not Safari, so `tests/safari.ts` runs the main checks in the real Safari through `safaridriver`. The Firefox that Playwright brings doesn't start on macOS 27, so Firefox runs only in CI for now.
+
+**Size.** The compiler is 1.27 MB, built with the `web` profile: optimized for size, with link time optimization. GitHub Pages sends it as 500 KB with gzip. The page with CodeMirror adds 140 KB, so a first visit loads about 650 KB.
+
 ## 9. Names
 
 Checked in December 2026. `nawia` was free on crates.io, npm, PyPI and the VS Code marketplace, and we found no programming language with that name. So the packages are `nawia` and `nawia-*`, and the command is `nawia`.
@@ -346,3 +384,5 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 ## 10. Dependencies
 
 Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. Planned: `lsp-server` for the editor. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
+
+The playground has its own few, from npm. CodeMirror is the editor: a good editor for code, with squiggles, tooltips and keys that also work on phones, is a project of its own. Vite makes the page, the worker and the compiler into static files for GitHub Pages. TypeScript checks the code of the page. Only for tests: Playwright, which drives three browser engines, and the types of Node.

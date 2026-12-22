@@ -5,9 +5,11 @@
 Nawia is a small, statically typed, general purpose programming language with two goals:
 
 - **Error messages that teach.** The compiler shows your code, underlines the exact spot, explains the problem in plain words and suggests a fix.
-- **Everything in the browser.** The compiler itself will run as WebAssembly, so you can try the language without installing anything.
+- **Everything in the browser.** The compiler itself runs as WebAssembly, so you can try the language without installing anything.
 
-> **Status: early work.** You can run programs, try things out in a REPL, and let the compiler explain what is wrong. Maps are still missing. Everything else runs in two ways that do the same: in an interpreter, and compiled to WebAssembly.
+**[Try it in the playground](https://zorzalabs.github.io/nawia/).** It runs in your browser, and your code is never sent to a server.
+
+> **Status: early work.** You can run programs, try things out in a REPL or the playground, and let the compiler explain what is wrong. Every program runs in two ways that do the same: in an interpreter, and compiled to WebAssembly.
 
 ```
 struct Point { x: Float, y: Float }
@@ -86,6 +88,17 @@ wasmtime life.wasm
 `nawia fmt FILE` tidies up the layout of a program, in the one style that all Nawia code has.
 
 There are more programs in [examples](examples).
+
+To work on the playground, you also need [Node](https://nodejs.org) and [wasm-pack](https://github.com/drager/wasm-pack):
+
+```sh
+cd playground
+npm ci
+npm run wasm                 # the compiler, built for the browser
+npm run dev                  # the page, at http://localhost:5173
+npx playwright install       # once: the browsers for the tests
+npm run build && npm test    # the tests, in Chromium, Firefox and WebKit
+```
 
 ## License
 
