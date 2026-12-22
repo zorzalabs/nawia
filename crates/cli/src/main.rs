@@ -2,6 +2,7 @@
 
 mod build;
 mod debug;
+mod fmt;
 mod output;
 mod repl;
 mod run;
@@ -21,6 +22,7 @@ Usage: nawia run [--wasm] FILE
        nawia build FILE [-o OUT]
        nawia repl
        nawia check FILE
+       nawia fmt [--check] FILE...
        nawia [OPTION]
 
 Commands:
@@ -28,12 +30,14 @@ Commands:
   build FILE     Compile a program to WebAssembly
   repl           Type code and see at once what it does
   check FILE     Look for mistakes in a program, without running it
+  fmt FILE...    Tidy up the layout of programs. With --check, change
+                 nothing and only say which files are not tidy
 
 Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage. Maps are still missing.
+Nawia is at an early stage.
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
@@ -81,6 +85,7 @@ fn command() -> ExitCode {
         }
         ["check", _] => return check(&args[1]),
         ["check", ..] => return fail("`check` needs one file\n\nhelp: nawia check FILE"),
+        ["fmt", ..] => return fmt::fmt(&args[1..]),
         // For working on the compiler, so the help doesn't mention it.
         ["debug", ..] => return debug::run(&args[1..]),
         [other, ..] => {

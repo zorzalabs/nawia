@@ -83,6 +83,8 @@ cargo run --release -p nawia -- build examples/life.nwa -o life.wasm
 wasmtime life.wasm
 ```
 
+`nawia fmt FILE` tidies up the layout of a program, in the one style that all Nawia code has.
+
 There are more programs in [examples](examples).
 
 ## License

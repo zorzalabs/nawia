@@ -335,3 +335,148 @@ fn build_needs_good_arguments() {
     let source = std::fs::read(&path).expect("the program is still there");
     assert_eq!(source, b"fn main() { }\n");
 }
+
+const MESSY: &[u8] = b"fn main(){print( \"hi\" )   // greet\n\n\n}\n";
+const TIDY: &str = "fn main() {\n  print(\"hi\")  // greet\n}\n";
+
+#[test]
+fn fmt_tidies_a_file_where_it_is() {
+    let path = file("fmt", MESSY);
+    let out = nawia(&["fmt", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        format!("formatted {path}\n")
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), TIDY);
+
+    // The second time there is nothing left to do.
+    let out = nawia(&["fmt", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        format!("{path} was already formatted\n")
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), TIDY);
+}
+
+#[test]
+fn fmt_check_changes_nothing() {
+    let path = file("fmt-check", MESSY);
+    let out = nawia(&["fmt", "--check", &path]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        format!("{path} is not formatted\n\nhelp: run `nawia fmt {path}`\n")
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), MESSY);
+
+    let path = file("fmt-check-tidy", TIDY.as_bytes());
+    let out = nawia(&["fmt", "--check", &path]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+}
+
+#[test]
+fn fmt_leaves_a_file_with_mistakes_alone() {
+    let broken = b"fn main( {\n  print(1)\n}\n";
+    let path = file("fmt-broken", broken);
+    let out = nawia(&["fmt", &path]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("error[E01"), "{err}");
+    let end = format!(
+        "\n{path} was not formatted, because it has mistakes that have to be fixed first.\n"
+    );
+    assert!(err.ends_with(&end), "{err}");
+    assert_eq!(std::fs::read(&path).unwrap(), broken);
+}
+
+#[test]
+fn fmt_goes_on_after_a_file_with_mistakes() {
+    let broken = file("fmt-first", b"fn main( {}\n");
+    let messy = file("fmt-second", MESSY);
+    let out = nawia(&["fmt", &broken, &messy]);
+    // The worst file decides.
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        format!("formatted {messy}\n")
+    );
+    assert_eq!(std::fs::read_to_string(&messy).unwrap(), TIDY);
+}
+
+/// Runs `nawia` with text on its standard input.
+fn nawia_with_input(args: &[&str], input: &[u8]) -> Output {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nawia"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the nawia binary should start");
+    let mut stdin = child.stdin.take().expect("the input should be open");
+    stdin.write_all(input).expect("the input should be written");
+    drop(stdin);
+    child.wait_with_output().expect("nawia should finish")
+}
+
+#[test]
+fn fmt_reads_standard_input() {
+    let out = nawia_with_input(&["fmt", "-"], MESSY);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), TIDY);
+
+    let out = nawia_with_input(&["fmt", "--check", "-"], MESSY);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "the input is not formatted\n"
+    );
+
+    let out = nawia_with_input(&["fmt", "--check", "-"], TIDY.as_bytes());
+    assert_eq!(out.status.code(), Some(0));
+
+    // Mistakes are shown, and nothing half done comes out.
+    let out = nawia_with_input(&["fmt", "-"], b"let = 1\n");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("<input>:1:5"), "{err}");
+    assert!(err.contains("the input was not formatted"), "{err}");
+}
+
+#[test]
+fn fmt_needs_good_arguments() {
+    for (args, expected) in [
+        (&["fmt"][..], "`fmt` needs a file"),
+        (&["fmt", "--check"][..], "`fmt` needs a file"),
+        (
+            &["fmt", "--fast", "a.nwa"][..],
+            "`fmt` doesn't know `--fast`",
+        ),
+        (
+            &["fmt", "-", "a.nwa"][..],
+            "`-` stands for standard input, so it can't come with files",
+        ),
+    ] {
+        let out = nawia(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(out.stdout.is_empty());
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(expected), "{args:?}: {err}");
+        assert!(err.contains("help: nawia fmt [--check] FILE..."), "{err}");
+    }
+
+    let out = nawia(&["fmt", "no-such-file.nwa"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no-such-file.nwa"));
+}
