@@ -169,9 +169,6 @@ impl Parser<'_> {
     /// Handles things that can't follow an expression, but do in other
     /// languages. `may_assign` says that an assignment is fine here.
     fn after_expression(&mut self, left: Expr, may_assign: bool) -> Expr {
-        if self.at_line_start() {
-            return left;
-        }
         // In `n > 1 ? a : b`, all of `n > 1` is the question. So the value is
         // not the comparison.
         let is_ternary = |span: Span| span.end == left.span.end;
@@ -182,6 +179,9 @@ impl Parser<'_> {
             }
             false => left,
         };
+        if self.at_line_start() {
+            return left;
+        }
         let operator = self.span();
         match self.peek() {
             TokenKind::DotDot | TokenKind::DotDotEqual => {

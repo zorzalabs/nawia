@@ -246,6 +246,7 @@ fn parser_errors_have_no_followers() {
         "fn f(a) -> Int { a.b + a[0] }",
         "fn f() { let X = 1\n  print(X + 1) }",
         "fn f(n: Int) -> Int { n > 1 ? n : 2 }",
+        "fn f(n: Int) -> String {\n  n < 0 ? \"minus\" : \"plus\"\n}",
         "fn f(n: Int) { var i = n\n  i++\n  print(i) }",
         "fn f() { const a = 1\n  print(a) }",
         "fn f(n: Int) -> Int { match n { 1.5 => 1, _ => 2 } }",
