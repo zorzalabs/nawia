@@ -6,12 +6,25 @@ You can also [try Nawia in the browser](https://zorzalabs.github.io/nawia/) firs
 
 ## What it does
 
-- **Messages while you type.** The whole message, as the compiler prints it: what is wrong, the other places it talks about, and a `help:` line that says what to do.
-- **Quick fixes.** If a suggestion says exactly what to change, one click changes it.
-- **Types on hover.** Point at a name to see its type and its documentation. Go to definition takes you to where it is declared.
-- **Completions.** After a dot you get the fields, the methods, and every function that takes the value as its first parameter, because `x.f(y)` is another way to write `f(x, y)`.
-- **Tidy on save.** Saving a file gives it the one layout that all Nawia code has, the same as `nawia fmt`.
-- **Colours** for `.nwa` files, with the code inside of strings, and an outline of each file.
+**Messages while you type.** The whole message, as the compiler prints it: what is wrong, the other places it talks about, and a `help:` line that says what to do.
+
+![A message on a misspelled method, with a help line that names the right one](images/messages.png)
+
+**Quick fixes.** If a suggestion says exactly what to change, one click changes it.
+
+![The quick fix "Change to length"](images/quick-fix.png)
+
+**Types on hover.** Point at a name to see its type and its documentation. Go to definition takes you to where it is declared.
+
+![Hover on a call shows the function and its documentation](images/hover.png)
+
+**Completions.** After a dot you get the fields, the methods, and every function that takes the value as its first parameter, because `x.f(y)` is another way to write `f(x, y)`.
+
+![After a dot: two fields, a method, and a function of the program](images/completions.png)
+
+**Tidy on save.** Saving a file gives it the one layout that all Nawia code has, the same as `nawia fmt`.
+
+**Colours** for `.nwa` files, with the code inside of strings, and an outline of each file.
 
 ## What you need
 
