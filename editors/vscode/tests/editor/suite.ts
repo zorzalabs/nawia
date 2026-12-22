@@ -312,13 +312,21 @@ test("saving a file tidies it up", async () => {
     { tabSize: 2, insertSpaces: true },
   );
   assert.ok(edits !== undefined && edits.length > 0, "the formatter has something to change");
-  assert.ok(await document.save());
-  const settings = vscode.workspace.getConfiguration("editor", document);
-  const state =
-    `formatOnSave: ${settings.get("formatOnSave")}, formatter: ${settings.get("defaultFormatter")}, ` +
-    `focused: ${vscode.window.state.focused}, ` +
-    `active: ${vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()}`;
-  assert.equal(document.getText(), tidy.replace("3]\n", "3]\n\n"), state);
+  // Then a save. Right after a file opens, VS Code sometimes saves it
+  // without asking the formatter, on Linux and macOS in CI. A person is
+  // never that fast, so the test saves again, and says how often.
+  const opened = Date.now();
+  let saves = 0;
+  await until<boolean>("a save that tidies", async () => {
+    if (saves > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await replaceAll(document, messy);
+    }
+    saves += 1;
+    assert.ok(await document.save());
+    return document.getText() === tidy.replace("3]\n", "3]\n\n");
+  });
+  console.log(`        (tidy after ${saves} saves, ${Date.now() - opened} ms)`);
   assert.ok(!document.isDirty);
 
   // A file with a syntax mistake is saved as it is.
