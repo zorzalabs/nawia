@@ -183,7 +183,7 @@ impl Formatter<'_> {
         match shape {
             // The group around all the blocks of an `if` decides.
             Shape::Shared => lines,
-            Shape::Free => Doc::group_if(lines, !is_short),
+            Shape::Free => Doc::whole_group_if(lines, !is_short),
             Shape::Open => Doc::group_if(lines, true),
         }
     }

@@ -35,8 +35,15 @@ pub(crate) enum Doc {
     Indent(Box<Doc>),
     /// What should be on one line if it fits. `broken` says that it can't,
     /// because something inside always needs a new line, or because the
-    /// source asked for it.
-    Group { doc: Box<Doc>, broken: bool },
+    /// source asked for it. A `whole` group is on one line only if everything
+    /// inside is, down to the last value of a call. That is for the braces of
+    /// a short block: `{ push(Entry {` with the rest on other lines would
+    /// keep the `{` of the block on a line where it doesn't end.
+    Group {
+        doc: Box<Doc>,
+        broken: bool,
+        whole: bool,
+    },
     /// Text that is there only if the group around it is broken, such as the
     /// comma after the last item of a list.
     IfBroken(&'static str),
@@ -76,6 +83,18 @@ impl Doc {
         Doc::Group {
             doc: Box::new(doc),
             broken,
+            whole: false,
+        }
+    }
+
+    /// A group that is on one line only if all of its inside is. See
+    /// [`Doc::Group`].
+    pub(crate) fn whole_group_if(doc: Doc, broken: bool) -> Doc {
+        let broken = broken || doc.is_broken();
+        Doc::Group {
+            doc: Box::new(doc),
+            broken,
+            whole: true,
         }
     }
 
@@ -116,9 +135,10 @@ impl Doc {
     /// with a group.
     pub(crate) fn opened(&self) -> Option<Doc> {
         match self {
-            Doc::Group { doc, .. } => Some(Doc::Group {
+            Doc::Group { doc, whole, .. } => Some(Doc::Group {
                 doc: doc.clone(),
                 broken: true,
+                whole: *whole,
             }),
             Doc::Concat(docs) => {
                 let (last, start) = docs.split_last()?;
@@ -157,7 +177,7 @@ impl Doc {
             Doc::Soft | Doc::IfBroken(_) => {}
             Doc::Hard | Doc::Comment(_) => return false,
             Doc::Indent(doc) => return doc.write_flat(out),
-            Doc::Group { doc, broken } => return !broken && doc.write_flat(out),
+            Doc::Group { doc, broken, .. } => return !broken && doc.write_flat(out),
             Doc::Concat(docs) => return docs.iter().all(|doc| doc.write_flat(out)),
             Doc::Choice { expanded, .. } => return expanded.write_flat(out),
         }
@@ -199,10 +219,17 @@ pub(crate) fn print(doc: &Doc) -> Vec<Line> {
             Doc::Soft if mode == Mode::Flat => {}
             Doc::Line | Doc::Soft | Doc::Hard => printer.new_line(indent),
             Doc::Indent(doc) => todo.push((indent + INDENT, mode, doc)),
-            Doc::Group { doc: inner, broken } => {
+            Doc::Group {
+                doc: inner,
+                broken,
+                whole,
+            } => {
+                let room = printer.room();
                 // Also asked inside of a group that is on one line: something
                 // before this may have needed new lines all the same.
-                let is_flat = !broken && fits(printer.room(), &[(Mode::Flat, doc)], &todo);
+                let is_flat = !broken
+                    && (!whole || fits_whole(room, inner))
+                    && fits(room, &[(Mode::Flat, doc)], &todo);
                 let mode = match is_flat {
                     true => Mode::Flat,
                     false => Mode::Broken,
@@ -305,17 +332,27 @@ fn starts_to_fit(room: isize, head: &Doc, last: &Doc) -> bool {
     measure(room, &[(Mode::Flat, head), (Mode::Broken, last)], &[], true)
 }
 
+/// Whether all of `doc` fits on one line of `room` columns.
+fn fits_whole(room: isize, doc: &Doc) -> bool {
+    measure(room, &[(Mode::Flat, doc)], &[], true)
+}
+
 /// Walks through the pieces until the line ends or the room runs out. With
 /// `strict`, a group that could still break counts as one line. Without it,
 /// such a group gets the benefit of the doubt, because it is measured again
 /// when its turn comes.
 fn measure(mut room: isize, first: &[(Mode, &Doc)], rest: &[Todo], strict: bool) -> bool {
     let mut todo: Vec<(Mode, &Doc)> = first.iter().rev().copied().collect();
-    let mut rest = rest.iter().rev();
+    // The next piece of `rest` is its last, so this many are still to come.
+    let mut left = rest.len();
     loop {
         let Some((mode, doc)) = todo.pop() else {
-            match rest.next() {
-                Some(&(_, mode, doc)) => todo.push((mode, doc)),
+            match left.checked_sub(1) {
+                Some(next) => {
+                    let (_, mode, doc) = rest[next];
+                    todo.push((mode, doc));
+                    left = next;
+                }
                 None => return true,
             }
             continue;
@@ -326,7 +363,29 @@ fn measure(mut room: isize, first: &[(Mode, &Doc)], rest: &[Todo], strict: bool)
             Doc::Soft if mode == Mode::Flat => {}
             Doc::Line | Doc::Soft | Doc::Hard => return true,
             Doc::Indent(doc) => todo.push((mode, doc)),
-            Doc::Group { doc, broken: true } => todo.push((Mode::Broken, doc)),
+            Doc::Group {
+                doc, broken: true, ..
+            } => todo.push((Mode::Broken, doc)),
+            // Such a group opens if its inside doesn't fit, and then the line
+            // ends behind its first piece.
+            Doc::Group {
+                doc, whole: true, ..
+            } => match fits_whole(room, doc) {
+                true if strict || mode == Mode::Flat => todo.push((Mode::Flat, doc)),
+                false if strict || mode == Mode::Flat => return false,
+                // Further along a line that is free to end: the group stays
+                // on the line if what follows it fits too. That is what
+                // `print` asks when it gets there. If not, it opens.
+                true => {
+                    let mut flat = vec![(Mode::Flat, &**doc)];
+                    flat.extend(todo.iter().rev().copied());
+                    if measure(room, &flat, &rest[..left], false) {
+                        return true;
+                    }
+                    todo.push((Mode::Broken, doc));
+                }
+                false => todo.push((Mode::Broken, doc)),
+            },
             Doc::Group { doc, .. } if strict => todo.push((Mode::Flat, doc)),
             Doc::Group { doc, .. } => todo.push((mode, doc)),
             Doc::IfBroken(text) if mode == Mode::Broken => room -= width(text) as isize,

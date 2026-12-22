@@ -43,6 +43,11 @@ snapshots! {
         // Too long for one line.
         "fn describe(shape: Shape, scale: Float, name: String) -> String { \"{name}: {area(shape) * scale}\" }\n",
         "fn main() {\n  let double = fn(x: Int) -> Int { x * 2 }\n  let nothing = fn() {}\n  let block = { 1 }\n}\n",
+        // A block that is too long opens, before the call inside of it does.
+        "fn top(counts: Map<String, Int>, least: Int) {\n  for (word, count) in counts.entries() { if count >= least && word.length() > 1 { entries.push(Entry { word: word, count: count }) } }\n}\n",
+        "fn main() {\n  while index < names.length() && names[index] != wanted { found.push(Entry { name: names[index], place: index }) }\n}\n",
+        "fn main() {\n  let size = if shape.width > shape.height { area(Rectangle { width: shape.width, height: 1.0 }) } else { 0.0 }\n}\n",
+        "fn main() {\n  names.each(fn(name) { print(describe(Person { name: name, age: ages[name], town: \"Gdynia\" })) })\n}\n",
     ];
     lists: [
         // On one line if it fits.

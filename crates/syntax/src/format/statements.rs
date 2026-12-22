@@ -89,7 +89,11 @@ impl Formatter<'_> {
             true => Shape::Shared,
             false => Shape::Open,
         };
-        Doc::group(concat([start, Doc::text(" "), self.block(body, shape)]))
+        let all = concat([start, Doc::text(" "), self.block(body, shape)]);
+        match shape {
+            Shape::Shared => Doc::whole_group_if(all, false),
+            _ => Doc::group(all),
+        }
     }
 }
 

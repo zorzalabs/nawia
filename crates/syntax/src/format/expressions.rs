@@ -385,7 +385,10 @@ impl Formatter<'_> {
             docs.push(Doc::text(" else "));
             docs.push(self.block(block, shape));
         }
-        Doc::group(concat(docs))
+        match shape {
+            Shape::Shared => Doc::whole_group_if(concat(docs), false),
+            _ => Doc::group(concat(docs)),
+        }
     }
 
     fn arm(&mut self, arm: &Arm) -> Doc {

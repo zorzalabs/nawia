@@ -1,6 +1,6 @@
 ---
 source: crates/syntax/tests/format/style.rs
-expression: "show(&\n[\"fn one() -> Int { 1 }\\nfn two() -> Int {\\n  2\\n}\\nfn nothing() { }\\nfn also_nothing() {\\n}\\n\",\n\"fn main() {\\n  for i in 0..3 { print(3 - i) }\\n  for i in 0..=3 {\\n    print(i)\\n  }\\n  while true { break }\\n}\\n\",\n\"fn main() { let x = 1\\n  print(x) }\\n\",\n\"fn describe(shape: Shape, scale: Float, name: String) -> String { \\\"{name}: {area(shape) * scale}\\\" }\\n\",\n\"fn main() {\\n  let double = fn(x: Int) -> Int { x * 2 }\\n  let nothing = fn() {}\\n  let block = { 1 }\\n}\\n\",])"
+expression: "show(&\n[\"fn one() -> Int { 1 }\\nfn two() -> Int {\\n  2\\n}\\nfn nothing() { }\\nfn also_nothing() {\\n}\\n\",\n\"fn main() {\\n  for i in 0..3 { print(3 - i) }\\n  for i in 0..=3 {\\n    print(i)\\n  }\\n  while true { break }\\n}\\n\",\n\"fn main() { let x = 1\\n  print(x) }\\n\",\n\"fn describe(shape: Shape, scale: Float, name: String) -> String { \\\"{name}: {area(shape) * scale}\\\" }\\n\",\n\"fn main() {\\n  let double = fn(x: Int) -> Int { x * 2 }\\n  let nothing = fn() {}\\n  let block = { 1 }\\n}\\n\",\n\"fn top(counts: Map<String, Int>, least: Int) {\\n  for (word, count) in counts.entries() { if count >= least && word.length() > 1 { entries.push(Entry { word: word, count: count }) } }\\n}\\n\",\n\"fn main() {\\n  while index < names.length() && names[index] != wanted { found.push(Entry { name: names[index], place: index }) }\\n}\\n\",\n\"fn main() {\\n  let size = if shape.width > shape.height { area(Rectangle { width: shape.width, height: 1.0 }) } else { 0.0 }\\n}\\n\",\n\"fn main() {\\n  names.each(fn(name) { print(describe(Person { name: name, age: ages[name], town: \\\"Gdynia\\\" })) })\\n}\\n\",])"
 ---
 fn one() -> Int { 1 }
 fn two() -> Int {
@@ -77,4 +77,64 @@ fn main() {
   let double = fn(x: Int) -> Int { x * 2 }
   let nothing = fn() {}
   let block = { 1 }
+}
+
+==========
+
+fn top(counts: Map<String, Int>, least: Int) {
+  for (word, count) in counts.entries() { if count >= least && word.length() > 1 { entries.push(Entry { word: word, count: count }) } }
+}
+
+----------
+
+fn top(counts: Map<String, Int>, least: Int) {
+  for (word, count) in counts.entries() {
+    if count >= least && word.length() > 1 {
+      entries.push(Entry { word: word, count: count })
+    }
+  }
+}
+
+==========
+
+fn main() {
+  while index < names.length() && names[index] != wanted { found.push(Entry { name: names[index], place: index }) }
+}
+
+----------
+
+fn main() {
+  while index < names.length() && names[index] != wanted {
+    found.push(Entry { name: names[index], place: index })
+  }
+}
+
+==========
+
+fn main() {
+  let size = if shape.width > shape.height { area(Rectangle { width: shape.width, height: 1.0 }) } else { 0.0 }
+}
+
+----------
+
+fn main() {
+  let size = if shape.width > shape.height {
+    area(Rectangle { width: shape.width, height: 1.0 })
+  } else {
+    0.0
+  }
+}
+
+==========
+
+fn main() {
+  names.each(fn(name) { print(describe(Person { name: name, age: ages[name], town: "Gdynia" })) })
+}
+
+----------
+
+fn main() {
+  names.each(fn(name) {
+    print(describe(Person { name: name, age: ages[name], town: "Gdynia" }))
+  })
 }
