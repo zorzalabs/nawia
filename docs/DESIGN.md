@@ -21,7 +21,7 @@ All stages are plain functions from data to data. Nothing outside the command li
 | Crate | Job |
 |---|---|
 | `nawia-diagnostics` | source files, spans, the diagnostic type, the renderer |
-| `nawia-syntax` | lexer, AST, parser, later the formatter |
+| `nawia-syntax` | lexer, AST, parser, formatter |
 | `nawia-types` | name resolution, type checker, typed tree |
 | `nawia-interp` | tree walking interpreter |
 | `nawia-codegen` | WebAssembly backend |
@@ -316,9 +316,23 @@ A test with random input must be able to show its failure again. proptest prints
 ## 8. Tools on top
 
 - **REPL:** each input is checked on its own, against everything declared before. Messages can point at earlier inputs, because all of them together are one source text. A `let` outside of functions is a constant, so functions can use it, as in a file. Any name can be declared again. Old code was checked with the old types, so it keeps the old declaration, except if a new function has the same types: then old code calls the new one. If an input panics, its declarations don't exist.
-- **Formatter:** one style, no options. It works on the tree and puts the saved comments back by position. Tests: formatting twice changes nothing, and the tree and comments stay the same.
+- **Formatter:** one style, no options, see below.
 - **Playground:** the compiler runs in the page, and programs run as compiled WebAssembly in a Web Worker, so an endless loop can be stopped. Browsers without WasmGC use the interpreter.
 - **Language server:** built on `lsp-server`, a small synchronous library. It checks the whole file after each change, which is fast enough for single-file programs. After a dot it offers fields, built-in methods, and every function whose first parameter fits, since that is how people find functions in a language with dot calls.
+
+### The formatter
+
+`nawia fmt` gives all Nawia code one style. There is nothing to set, so there is nothing to argue about. A file with a syntax mistake is not touched, because a formatter that guesses could lose code.
+
+**The style.** Two spaces for each level, and lines of at most 80 columns. What stands between brackets is on one line if it fits. If not, each item gets its own line, with a comma after the last one too. A long line of operators breaks after each operator, because a line that starts with `-` would be a new statement. A chain of three or more calls that doesn't fit gets one call per line. A closure or a block as the last value of a call opens on the first line and closes on the last, as in `names.each(fn(name) {`. Comments at the ends of lines that follow each other are lined up, with two spaces before the `//`.
+
+**What the writer decides.** Three things about line ends are kept, since they say something about the code. A list whose first item starts on a new line stays one item per line. A block that is written on one line stays on one line, if it fits. A chain with a line break before a `.` keeps one call per line. Empty lines are kept too, but several become one. Declarations that need more than one line get an empty line around them.
+
+**How it works.** The formatter walks the tree and builds a description of the code that leaves open where lines end: text, places where a line may end, and groups. A group is on one line if it fits. If not, every place for a line end directly inside becomes one. This is the idea of Wadler's "A prettier printer", which most formatters of today use. Because it prints from the tree, the formatter can't change what a program means by accident.
+
+Comments, empty lines and the three choices above are not in the tree. They come from the source, by position: each list of things (statements, items of a list, fields) takes the comments that stand before, behind and between its members. A comment in a place with no list of its own, as in the middle of `a + b`, moves to the line above the statement.
+
+**Tests.** For every example, every code block of the documents and thousands of random programs with random line ends and comments: the tree is the same as before, no comment is lost, and formatting the result again changes nothing. The examples and the code in the specification are kept in this style, and a test fails if they are not.
 
 ## 9. Names
 
