@@ -4,7 +4,7 @@ Every message of the compiler has a code, such as `E0001`. This page has an entr
 
 The messages on this page are the real ones. A test runs the compiler on every example and compares, so they can't go out of date. Nearly all of them end with a `help:` line that names a fix. If the compiler can't tell which of two things was meant, the line names both, each with its fix. The [last section](#messages-without-a-help-line) lists the few cases without one.
 
-The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, `E04xx` about patterns, and `E05xx` about compiling to WebAssembly. Warnings start with `W`.
+The codes are grouped: `E00xx` is about single words, numbers and characters, `E01xx` about the structure of the code, `E02xx` about names, `E03xx` about types, and `E04xx` about patterns. Warnings start with `W`. `E05xx` is kept for compiling to WebAssembly and has no codes at the moment: every program that passes the checks compiles.
 
 When the same habit from another language shows up many times in a file, such as semicolons, it is reported once. The message marks the first few places, and the fix covers all of them.
 
