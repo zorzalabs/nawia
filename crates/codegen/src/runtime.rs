@@ -3,12 +3,28 @@
 //! It is a file of our own, so this knows only as much about the format as that
 //! file needs. Its source is in `crates/runtime`.
 
+use std::cell::Cell;
+
 use wasm_encoder::SectionId;
 
-/// Made by `crates/runtime/build.sh`.
+/// Made by `crates/runtime/build.sh`: the runtime without the code that writes
+/// a Float as text, which is more than half of the next one.
+const SMALL_FILE: &[u8] = include_bytes!("runtime_small.wasm");
+/// The runtime that can do everything but the big things.
 const FILE: &[u8] = include_bytes!("runtime.wasm");
 /// The same with the maths library and the tables of Unicode.
 const FULL_FILE: &[u8] = include_bytes!("runtime_full.wasm");
+
+/// Which build of the runtime a program gets. Every program carries its
+/// runtime along, so it should be the smallest one that can do the job.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Size {
+    /// Without the text of Floats.
+    Small,
+    Usual,
+    /// With the maths that takes many steps and the tables of Unicode.
+    Full,
+}
 
 /// The magic bytes and the version of the format.
 const HEADER: usize = 8;
@@ -27,7 +43,6 @@ pub(crate) struct Runtime {
     /// Where the memory starts that the runtime doesn't use.
     pub free_memory: u32,
     pub print_int: u32,
-    pub print_float: u32,
     pub print_bool: u32,
     pub print_unit: u32,
     /// `panic(message, a, b)`
@@ -48,22 +63,33 @@ pub(crate) struct Runtime {
     pub write_text: u32,
     /// `fail(start, length)`
     pub fail: u32,
-    /// `float_text(value, at)` gives the length.
-    pub float_text: u32,
     /// `is_int(start, length)`
     pub is_int: u32,
     /// `parse_int(start, length)`
     pub parse_int: u32,
-    /// `panic_float(message, value)`
-    pub panic_float: u32,
     /// `trim_text(start, length)` gives the start and the end in one number.
     pub trim_text: u32,
     /// `int_abs(a, too_big)`
     pub int_abs: u32,
     /// `int_pow(a, b, negative, too_big, too_small)`
     pub int_pow: u32,
+    /// What the small runtime doesn't have.
+    floats: Option<Floats>,
+    /// Whether a program asked for the text of a Float and this runtime has
+    /// none. Then the program has to be compiled again, with a bigger one.
+    pub lacks_floats: Cell<bool>,
     /// What only the big runtime has.
     pub full: Option<Full>,
+}
+
+/// The functions that write a Float as text.
+#[derive(Clone, Copy)]
+pub(crate) struct Floats {
+    pub print_float: u32,
+    /// `float_text(value, at)` gives the length.
+    pub float_text: u32,
+    /// `panic_float(message, value)`
+    pub panic_float: u32,
 }
 
 /// The functions of the big runtime. Only programs that call one of them get
@@ -88,11 +114,11 @@ pub(crate) struct Full {
 }
 
 impl Runtime {
-    /// `is_full` asks for the bigger one.
-    pub fn load(is_full: bool) -> Self {
-        let file = match is_full {
-            true => FULL_FILE,
-            false => FILE,
+    pub fn load(size: Size) -> Self {
+        let file = match size {
+            Size::Small => SMALL_FILE,
+            Size::Usual => FILE,
+            Size::Full => FULL_FILE,
         };
         let mut reader = Reader(&file[HEADER..]);
         let mut sections = Vec::new();
@@ -131,7 +157,6 @@ impl Runtime {
             globals: count(SectionId::Global),
             free_memory: section(SectionId::Global).global(export("__heap_base")),
             print_int: export("print_int"),
-            print_float: export("print_float"),
             print_bool: export("print_bool"),
             print_unit: export("print_unit"),
             panic: export("panic"),
@@ -143,14 +168,18 @@ impl Runtime {
             panic_text: export("panic_text"),
             write_text: export("write_text"),
             fail: export("fail"),
-            float_text: export("float_text"),
             is_int: export("is_int"),
             parse_int: export("parse_int"),
-            panic_float: export("panic_float"),
             trim_text: export("trim_text"),
             int_abs: export("int_abs"),
             int_pow: export("int_pow"),
-            full: is_full.then(|| Full {
+            floats: (size != Size::Small).then(|| Floats {
+                print_float: export("print_float"),
+                float_text: export("float_text"),
+                panic_float: export("panic_float"),
+            }),
+            lacks_floats: Cell::new(false),
+            full: (size == Size::Full).then(|| Full {
                 parse_float: export("parse_float"),
                 float_pow: export("float_pow"),
                 float_exp: export("float_exp"),
@@ -165,6 +194,24 @@ impl Runtime {
             }),
             sections,
         }
+    }
+}
+
+impl Runtime {
+    /// The functions that write a Float as text. Which programs need them is
+    /// hard to say before the code is there: a Float can hide in any value
+    /// that is printed. So the compiler tries the small runtime first. If
+    /// the code asks for these functions, it gets numbers that mean nothing,
+    /// and a note is made that the program has to be compiled again.
+    pub fn floats(&self) -> Floats {
+        self.floats.unwrap_or_else(|| {
+            self.lacks_floats.set(true);
+            Floats {
+                print_float: 0,
+                float_text: 0,
+                panic_float: 0,
+            }
+        })
     }
 }
 

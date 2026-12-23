@@ -38,7 +38,7 @@ use helpers::Helper;
 use layout::Layout;
 use messages::Messages;
 use module::Module;
-use runtime::Runtime;
+use runtime::{Runtime, Size};
 
 /// Makes a WebAssembly module out of a program. `file` is its source, which the
 /// messages of panics show.
@@ -91,7 +91,26 @@ pub struct Options {
 
 /// Like [`compile`], with extras.
 pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> Compiled {
-    let runtime = Runtime::load(support::needs_full_runtime(program));
+    if support::needs_full_runtime(program) {
+        return compile_on(program, file, options, Size::Full).expect("it lacks nothing");
+    }
+    // Most of the usual runtime is there to write Floats as text. A program
+    // that never does gets the small one. Whether it does shows while its
+    // code is written, and then that code is written once more.
+    compile_on(program, file, options, Size::Small).unwrap_or_else(|| {
+        compile_on(program, file, options, Size::Usual).expect("it can write Floats")
+    })
+}
+
+/// Compiles a program on top of this runtime. Gives nothing if the program
+/// needs something that the runtime doesn't have.
+fn compile_on(
+    program: &Program,
+    file: &SourceFile,
+    options: Options,
+    size: Size,
+) -> Option<Compiled> {
+    let runtime = Runtime::load(size);
     let mut module = Module::new(&runtime);
     let copied = options.measure.then(|| {
         let global = module.global(wasm_encoder::ValType::I64);
@@ -126,10 +145,14 @@ pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> C
         places: Vec::new(),
         runtime,
     };
-    Compiled {
-        module: context.program(),
-        places: context.places.into_iter().collect(),
+    let module = context.program();
+    if context.runtime.lacks_floats.get() {
+        return None;
     }
+    Some(Compiled {
+        module,
+        places: context.places.into_iter().collect(),
+    })
 }
 
 /// What all functions of a program share while they are compiled.

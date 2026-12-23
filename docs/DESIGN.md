@@ -264,9 +264,19 @@ Both backends must print `0.1 + 0.2` as `0.30000000000000004`. Shortest float pr
 
 The runtime is compiled to WebAssembly once and stored in the repository, so building Nawia needs no extra tools. CI rebuilds it and checks that it matches. The compiler uses it as the base of each program and adds the program's types, functions and exports after the existing ones. The runtime's own indexes stay valid, so no linker is needed. Sections of a module are lists, so adding to one means a new length and more bytes at the end.
 
-The runtime has the printing and reading of numbers, the checks for `Int` multiplication, division and powers, `%` on `Float`s, `trim`, panics, and the calls to WASI. It is 32 KB, more than half of it for printing floats, and every program carries all of it. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
+The runtime has the printing of numbers, the reading of `Int`s, the checks for `Int` multiplication, division and powers, `%` on `Float`s, `trim`, panics, and the calls to WASI. `crates/runtime/build.sh` builds it with a fixed version of Rust, and Linux and macOS give the same bytes. It has no heap. The memory behind its own belongs to the program.
 
-Some things need a lot of code or big tables: reading a `Float` from text, the maths of `libm`, `to_fixed`, and upper and lower case for all of Unicode. Together they are 37 KB more. So there is a second build of the runtime with them, 69 KB in all, and only programs that call one of these methods get that one.
+Every program carries its runtime, so it gets the smallest one that can do the job. There are three builds:
+
+| Build | Size | For |
+|---|---|---|
+| small | 14 KB | programs that never write a `Float` as text |
+| usual | 32 KB | everything but the big things below |
+| full | 69 KB | reading a `Float` from text, the maths of `libm`, `to_fixed`, upper and lower case for all of Unicode |
+
+More than half of the usual build is the code that finds the shortest digits of a `Float`, which is why the small one exists. A program needs the full build if it calls one of a few methods, and those can be found before any code is written. Whether a program writes a `Float` as text is harder to see: the `Float` can be deep inside a value that is printed, or in the message of a panic. So the compiler writes the code on top of the small build first. If that code asks for one of the three functions that the small build lacks, the compiler writes it again on top of the usual one. A test holds programs of both kinds to their sizes.
+
+We also looked at leaving out single functions of the runtime that a program never calls. That is not safe: the text formatting of Rust calls functions through a table, so from the bytes alone nobody can say which ones are still needed.
 
 A method that works on text gets it through the memory: the program copies the bytes of its String there, the runtime reads them and writes its answer behind them, and the program makes a new String out of that.
 

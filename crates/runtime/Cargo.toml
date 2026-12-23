@@ -10,8 +10,9 @@ repository.workspace = true
 # writes the memory of a WebAssembly program. It is never part of the compiler.
 [lints.rust]
 missing_docs = "warn"
-# `build.sh` sets it for the bigger one of the two files.
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(full)"] }
+# `build.sh` sets them: `small` for the build without the text of Floats, and
+# `full` for the one with everything.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(full)", "cfg(small)"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

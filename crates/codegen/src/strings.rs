@@ -204,7 +204,7 @@ impl Builder<'_, '_> {
         let runtime = &self.context.runtime;
         match ty {
             Type::Int => self.add(I::Call(runtime.print_int)),
-            Type::Float => self.add(I::Call(runtime.print_float)),
+            Type::Float => self.add(I::Call(runtime.floats().print_float)),
             Type::Bool => self.add(I::Call(runtime.print_bool)),
             Type::Unit => self.add(I::Call(runtime.print_unit)),
             _ => {
@@ -624,7 +624,7 @@ impl Builder<'_, '_> {
             Helper::WriteFloat => {
                 self.add_all([I::LocalGet(0), I::LocalGet(1)]);
                 self.scratch_address();
-                self.add(I::Call(self.context.runtime.float_text));
+                self.add(I::Call(self.context.runtime.floats().float_text));
                 self.help(Helper::AppendMemory);
             }
             Helper::WriteQuoted => {

@@ -99,7 +99,6 @@ impl Builder<'_, '_> {
     }
 
     pub fn number_body(&mut self, helper: &Helper) {
-        let panic_float = self.context.runtime.panic_float;
         match helper {
             // To the nearest whole number, and a half goes away from zero.
             // WebAssembly has an instruction that sends a half to the even
@@ -119,6 +118,8 @@ impl Builder<'_, '_> {
             // (value, message for NaN, for too big, for too small)
             Helper::ToInt => {
                 let whole = self.local(ValType::F64);
+                // The message shows the Float.
+                let panic_float = self.context.runtime.floats().panic_float;
                 let stop_if = |code: &mut Self, message: u32| {
                     code.open(I::If(BlockType::Empty));
                     code.add_all([I::LocalGet(message), I::LocalGet(0)]);

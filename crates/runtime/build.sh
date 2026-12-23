@@ -5,10 +5,11 @@
 # `rustc` is called directly, because cargo puts the name of the machine into
 # the file. The version is fixed, because a new compiler gives a new file.
 #
-# The result is two files. The second one also has the maths of the `libm`
-# crate and the things that need big tables: reading a Float from text, and
-# upper and lower case. That more than doubles its size, so only programs that
-# use one of these get it.
+# The result is three files, and a program gets the smallest one that can do
+# what it needs. The small one can't write a Float as text, which takes more
+# code than everything else together. The full one also has the maths of the
+# `libm` crate and the things that need big tables: reading a Float from text,
+# and upper and lower case. That more than doubles its size.
 #
 # `libm` is compiled from the source that cargo downloaded, in the version of
 # `Cargo.lock`, which is the one that the interpreter uses.
@@ -48,5 +49,6 @@ build() {
   chmod 644 "$file"
 }
 
+build "$out/runtime_small.wasm" --cfg small
 build "$out/runtime.wasm"
 build "$out/runtime_full.wasm" --cfg full --extern "libm=$work/liblibm.rlib"

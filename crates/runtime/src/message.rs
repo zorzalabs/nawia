@@ -96,6 +96,7 @@ fn fill(
             SECOND => write!(out, "{second}")?,
             THIRD => write!(out, "{third}")?,
             LAST => write!(out, "{}", third - 1)?,
+            #[cfg(not(small))]
             FLOAT => write!(out, "{:?}", values.float)?,
             INCLUDE => {
                 let other = [0, 1, 2, 3].map(|i| memory(address + i));

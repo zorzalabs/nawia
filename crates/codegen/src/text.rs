@@ -43,7 +43,7 @@ impl Builder<'_, '_> {
             // The runtime writes the digits to the free memory.
             Type::Float => {
                 let scratch = self.context.module.scratch;
-                let digits = self.context.runtime.float_text;
+                let digits = self.context.runtime.floats().float_text;
                 self.add_all([I::GlobalGet(scratch), I::LocalGet(0)]);
                 self.add_all([I::GlobalGet(scratch), I::Call(digits)]);
                 self.help(Helper::FromMemory);

@@ -34,6 +34,11 @@ extern "C" fn print_int(value: i64) {
 
 /// `{:?}` gives the fewest digits that make the same number again, and the text
 /// always looks like a Float. The interpreter does the same.
+///
+/// The code that finds those digits is more than half of the runtime. So
+/// there is a small build without the three functions that write a Float as
+/// text, for the programs that never do.
+#[cfg(not(small))]
 #[unsafe(no_mangle)]
 extern "C" fn print_float(value: f64) {
     print(format_args!("{value:?}\n"));
@@ -91,6 +96,7 @@ extern "C" fn panic(address: u32, a: i64, b: i64) -> ! {
 }
 
 /// Stops the program with a message that shows a Float.
+#[cfg(not(small))]
 #[unsafe(no_mangle)]
 extern "C" fn panic_float(address: u32, value: f64) -> ! {
     stop(
@@ -151,11 +157,13 @@ extern "C" fn fail(start: *const u8, length: usize) -> ! {
 }
 
 /// Writes text into the memory of the program, and counts its bytes.
+#[cfg(not(small))]
 struct Cursor {
     at: *mut u8,
     length: usize,
 }
 
+#[cfg(not(small))]
 impl Write for Cursor {
     fn write_str(&mut self, text: &str) -> fmt::Result {
         // SAFETY: the program keeps room for the text of one number.
@@ -167,14 +175,8 @@ impl Write for Cursor {
     }
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn int_text(value: i64, at: *mut u8) -> usize {
-    let mut out = Cursor { at, length: 0 };
-    let _ = write!(out, "{value}");
-    out.length
-}
-
 /// See [`print_float`].
+#[cfg(not(small))]
 #[unsafe(no_mangle)]
 extern "C" fn float_text(value: f64, at: *mut u8) -> usize {
     let mut out = Cursor { at, length: 0 };
@@ -196,9 +198,9 @@ extern "C" fn parse_int(start: *const u8, length: usize) -> i64 {
 /// The number in a text, or NaN if it isn't one. No text gives NaN as its
 /// number.
 ///
-/// To read a Float takes 20 KB of code and tables, as much as all the rest
-/// of the small runtime together. So the runtime is built twice, and only
-/// programs that need one of the big things get the big one. See `full` below.
+/// To read a Float takes 20 KB of code and tables. So there is a build of
+/// its own for the big things, and only programs that need one of them get
+/// it. See `full` below.
 #[cfg(full)]
 #[unsafe(no_mangle)]
 extern "C" fn parse_float(start: *const u8, length: usize) -> f64 {
