@@ -11,10 +11,10 @@ workspace = true
 
 [dependencies]
 libm = { version = "0.2.16", default-features = false }
-nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
-nawia-types = { version = "0.1.0", path = "../types" }
+nawia-diagnostics = { version = "1.0.0", path = "../diagnostics" }
+nawia-types = { version = "1.0.0", path = "../types" }
 
 [dev-dependencies]
 insta = { version = "1.49", default-features = false }
-nawia-syntax = { version = "0.1.0", path = "../syntax" }
+nawia-syntax = { version = "1.0.0", path = "../syntax" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }

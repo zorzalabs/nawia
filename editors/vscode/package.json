@@ -2,7 +2,7 @@
   "name": "nawia",
   "displayName": "Nawia",
   "description": "The Nawia language: error messages that teach while you type, with fixes, types on hover and completions",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "zorzalabs",
   "license": "MIT",
   "private": true,

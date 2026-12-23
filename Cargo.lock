@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "nawia"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "nawia-codegen",
  "nawia-diagnostics",
@@ -611,7 +611,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-codegen"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "nawia-diagnostics",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-diagnostics"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "proptest",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-interp"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "libm",
@@ -647,7 +647,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-lsp"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "nawia-diagnostics",
@@ -658,11 +658,11 @@ dependencies = [
 
 [[package]]
 name = "nawia-runtime"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "nawia-syntax"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "nawia-diagnostics",
@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-types"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "insta",
  "nawia-diagnostics",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "nawia-wasm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "nawia-codegen",
  "nawia-diagnostics",

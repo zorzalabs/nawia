@@ -1,6 +1,6 @@
 # The Nawia language
 
-Status: **version 0.1, reviewed.** Details may still change until version 1.0.
+This is **version 1.0** of the language.
 
 Nawia is a small, statically typed, general purpose language. This document says what programs mean. [DESIGN.md](DESIGN.md) says how the compiler works.
 

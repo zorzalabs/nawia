@@ -10,9 +10,9 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
-nawia-syntax = { version = "0.1.0", path = "../syntax" }
-nawia-types = { version = "0.1.0", path = "../types" }
+nawia-diagnostics = { version = "1.0.0", path = "../diagnostics" }
+nawia-syntax = { version = "1.0.0", path = "../syntax" }
+nawia-types = { version = "1.0.0", path = "../types" }
 # Editors talk to a language server in JSON. Reading JSON by hand is easy to
 # get wrong, above all the escapes in strings, and editors send every kind.
 serde_json = { version = "1.0", default-features = false, features = ["std"] }

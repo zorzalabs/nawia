@@ -10,12 +10,12 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-nawia-codegen = { version = "0.1.0", path = "../codegen" }
-nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
-nawia-interp = { version = "0.1.0", path = "../interp" }
-nawia-lsp = { version = "0.1.0", path = "../lsp" }
-nawia-syntax = { version = "0.1.0", path = "../syntax" }
-nawia-types = { version = "0.1.0", path = "../types" }
+nawia-codegen = { version = "1.0.0", path = "../codegen" }
+nawia-diagnostics = { version = "1.0.0", path = "../diagnostics" }
+nawia-interp = { version = "1.0.0", path = "../interp" }
+nawia-lsp = { version = "1.0.0", path = "../lsp" }
+nawia-syntax = { version = "1.0.0", path = "../syntax" }
+nawia-types = { version = "1.0.0", path = "../types" }
 # Runs compiled programs for `nawia run --wasm`. With the engine inside, a
 # program that nests its calls too deeply ends with a message of Nawia, and
 # not with one of the engine. Only the features that this needs are on.

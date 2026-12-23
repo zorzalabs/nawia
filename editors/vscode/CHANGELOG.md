@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.0
+
+- For Nawia 1.0.0. The extension also finds the `nawia` that the install scripts put in its place.
+
 ## 0.1.0
 
 The first version.

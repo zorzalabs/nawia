@@ -14,11 +14,11 @@ workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-nawia-codegen = { version = "0.1.0", path = "../codegen" }
-nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
-nawia-interp = { version = "0.1.0", path = "../interp" }
-nawia-syntax = { version = "0.1.0", path = "../syntax" }
-nawia-types = { version = "0.1.0", path = "../types" }
+nawia-codegen = { version = "1.0.0", path = "../codegen" }
+nawia-diagnostics = { version = "1.0.0", path = "../diagnostics" }
+nawia-interp = { version = "1.0.0", path = "../interp" }
+nawia-syntax = { version = "1.0.0", path = "../syntax" }
+nawia-types = { version = "1.0.0", path = "../types" }
 # Calls between JavaScript and the compiler. Without it, every String would
 # have to be copied in and out of the memory of the module by hand.
 wasm-bindgen = "0.2.130"

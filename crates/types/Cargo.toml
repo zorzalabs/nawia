@@ -10,8 +10,8 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-nawia-diagnostics = { version = "0.1.0", path = "../diagnostics" }
-nawia-syntax = { version = "0.1.0", path = "../syntax" }
+nawia-diagnostics = { version = "1.0.0", path = "../diagnostics" }
+nawia-syntax = { version = "1.0.0", path = "../syntax" }
 
 [dev-dependencies]
 insta = { version = "1.49", default-features = false }

@@ -41,7 +41,7 @@ Options:
   -h, --help     Show this help
   -V, --version  Show the version
 
-Nawia is at an early stage.
+A tour of the language: https://zorzalabs.github.io/nawia/#tour
 ";
 
 /// The exit code for wrong usage, the same as for programs with compile errors.
