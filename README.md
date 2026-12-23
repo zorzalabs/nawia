@@ -97,7 +97,7 @@ cargo run --release -p nawia -- run examples/life.nwa
 cargo run --release -p nawia -- repl
 ```
 
-A program can also run as WebAssembly, or become a module for any engine with WasmGC, such as [wasmtime](https://wasmtime.dev):
+A program can also run as WebAssembly, or become a module for any engine with WasmGC, such as [wasmtime](https://wasmtime.dev) (52 or newer: older ones get slow when a program keeps a lot of text in memory):
 
 ```sh
 cargo run --release -p nawia -- run --wasm examples/life.nwa

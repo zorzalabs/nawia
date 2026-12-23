@@ -441,7 +441,7 @@ A worker has a small stack, about 1 MB, and a page can't make it bigger. Code th
 
 **Tests.** Playwright runs the tests in Chromium, Firefox and WebKit, the builds that it brings along, in CI on Linux. Every example and every program in `playground/tests/programs` must show what `nawia run` prints, with both engines. A CLI test runs the same programs through `nawia run` and `nawia run --wasm` and compares them with the same files. Other tests check squiggles, fixes, share links, stopping, and a full stack. Playwright's WebKit is not Safari, so `tests/safari.ts` runs the main checks in the real Safari through `safaridriver`. The Firefox that Playwright brings doesn't start on macOS 27, so Firefox runs only in CI for now.
 
-**Size.** The compiler is 1.27 MB, built with the `web` profile: optimized for size, with link time optimization. GitHub Pages sends it as 500 KB with gzip. The page with CodeMirror adds 140 KB, so a first visit loads about 650 KB.
+**Size.** The compiler is 1.31 MB, built with the `web` profile: optimized for size, with link time optimization. GitHub Pages sends it as 500 KB with gzip. The page with CodeMirror adds 140 KB, so a first visit loads about 650 KB.
 
 ### The language server
 
