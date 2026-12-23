@@ -19,4 +19,6 @@ nawia-types = { version = "0.1.0", path = "../types" }
 # Runs compiled programs for `nawia run --wasm`. With the engine inside, a
 # program that nests its calls too deeply ends with a message of Nawia, and
 # not with one of the engine. Only the features that this needs are on.
-wasmtime = { version = "51.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying"] }
+# Not older than 52: before that, the collector made its heap bigger only when
+# it was full, and a program that keeps many small values ran five times slower.
+wasmtime = { version = "52.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying"] }
