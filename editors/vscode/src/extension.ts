@@ -107,7 +107,7 @@ async function start(): Promise<Status> {
 /// Looks for a `nawia` that can serve an editor.
 async function find(): Promise<Status> {
   const setting = vscode.workspace.getConfiguration("nawia").get<string>("path", "").trim();
-  const candidates = setting !== "" ? [home(setting)] : [...new Set(["nawia", inCargo()])];
+  const candidates = setting !== "" ? [home(setting)] : ["nawia", ...usualPlaces()];
   for (const command of candidates) {
     const version = /^nawia (\S+)/.exec((await ask(command, ["--version"])) ?? "")?.[1];
     if (version === undefined) continue;
@@ -133,11 +133,15 @@ async function find(): Promise<Status> {
   return { kind: "missing", message };
 }
 
-/// Where `cargo install` puts programs. An editor that was started from the
-/// Dock or the Start menu doesn't always know this folder.
-function inCargo(): string {
-  const name = process.platform === "win32" ? "nawia.exe" : "nawia";
-  return join(homedir(), ".cargo", "bin", name);
+/// Where the install scripts and `cargo install` put `nawia`. An editor that
+/// was started from the Dock or the Start menu, or before `nawia` was
+/// installed, doesn't always know these folders.
+function usualPlaces(): string[] {
+  if (process.platform === "win32") {
+    const programs = join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Programs");
+    return [join(programs, "nawia", "nawia.exe"), join(homedir(), ".cargo", "bin", "nawia.exe")];
+  }
+  return [join(homedir(), ".local", "bin", "nawia"), join(homedir(), ".cargo", "bin", "nawia")];
 }
 
 function home(path: string): string {
