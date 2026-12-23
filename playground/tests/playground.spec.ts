@@ -264,3 +264,22 @@ test("Ctrl+Enter runs the program", async ({ page }) => {
   await expect(page.locator("#status")).toHaveText(/^Finished/);
   expect((await output(page)).stdout).toBe("key\n");
 });
+
+test("a new line starts below the code it belongs to", async ({ page }) => {
+  await open(page, "");
+  await page.locator(".cm-content").click();
+  // The editor adds the closing brackets by itself.
+  await page.keyboard.type("fn main() {\nfor n in [\n1,\n2");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" {\nprint(n)\n");
+  expect(await code(page)).toBe(
+    "fn main() {\n  for n in [\n    1,\n    2\n  ] {\n    print(n)\n    \n  }\n}",
+  );
+  // A closing bracket on a line of its own moves back.
+  await open(page, "fn main() {\n  if true {\n    print(1)\n    \n}\n");
+  await page.locator(".cm-line").nth(3).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("}");
+  expect(await code(page)).toBe("fn main() {\n  if true {\n    print(1)\n  }\n}\n");
+});

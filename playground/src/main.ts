@@ -10,7 +10,7 @@ import { setDiagnostics, lintGutter, type Diagnostic, type Action } from "@codem
 import { indentWithTab } from "@codemirror/commands";
 
 import init, { build, check, format } from "../pkg/nawia_wasm.js";
-import { nawia } from "./language";
+import { indentation, nawia } from "./language";
 import { lines, styled, summary, type Message } from "./messages";
 import { decode, encode } from "./share";
 import type { Job, Report } from "./protocol";
@@ -75,6 +75,7 @@ const wrapFor = () => (narrow.matches ? EditorView.lineWrapping : []);
 const extensions: Extension[] = [
   basicSetup,
   nawia,
+  indentation,
   syntaxHighlighting(highlight),
   indentUnit.of("  "),
   EditorState.tabSize.of(2),

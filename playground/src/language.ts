@@ -3,7 +3,7 @@
 // them, and `//` comments. A type or a variant starts with a capital letter,
 // which is a rule of the language, so it can be coloured as one.
 
-import { StreamLanguage, type StringStream } from "@codemirror/language";
+import { indentService, StreamLanguage, type StringStream } from "@codemirror/language";
 
 const KEYWORDS = new Set([
   "break", "continue", "else", "enum", "fn", "for", "if", "in", "let", "match",
@@ -104,5 +104,26 @@ export const nawia = StreamLanguage.define<State>({
   languageData: {
     commentTokens: { line: "//" },
     closeBrackets: { brackets: ["(", "[", "{", '"'] },
+    // A closing bracket at the start of a line moves back.
+    indentOnInput: /^\s*[}\])]$/,
   },
+});
+
+/// How far a new line starts to the right: as far as the line before it, and
+/// one step more behind an open bracket. `nawia fmt` does the same.
+export const indentation = indentService.of((context, pos) => {
+  const { doc } = context.state;
+  let line = doc.lineAt(pos);
+  // On Enter, the line up to the cursor is the one before the new line.
+  let before = "";
+  if (context.simulatedBreak !== null) before = line.text.slice(0, pos - line.from);
+  while (before.trim() === "" && line.number > 1) {
+    line = doc.line(line.number - 1);
+    before = line.text;
+  }
+  const start = before.match(/^ */)![0].length;
+  const code = before.replace(/\/\/.*$/, "").trimEnd();
+  const opens = /[{([]$/.test(code) ? context.unit : 0;
+  const closes = /^\s*[}\])]/.test(context.textAfterPos(pos)) ? context.unit : 0;
+  return Math.max(0, start + opens - closes);
 });
