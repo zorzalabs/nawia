@@ -1,0 +1,41 @@
+// Functions as values: `map`, `filter` and `fold` with closures, a closure
+// that changes a variable, and functions that make functions.
+
+fn compose(first: fn(Int) -> Int, second: fn(Int) -> Int) -> fn(Int) -> Int {
+  fn(x) { second(first(x)) }
+}
+
+fn adder(n: Int) -> fn(Int) -> Int {
+  fn(x) { x + n }
+}
+
+fn main() {
+  var numbers: Array<Int> = []
+  for n in 0..200_000 {
+    numbers.push(n)
+  }
+  var total = 0
+  for round in 0..15 {
+    let scaled = numbers.map(fn(n) { n * round + 1 })
+    let kept = scaled.filter(fn(n) { n % 3 != 0 })
+    total += kept.fold(0, fn(sum, n) { sum + n % 1000 })
+  }
+  print(total)
+
+  var count = 0
+  let bump = fn(by: Int) { count += by }
+  for n in 0..1_000_000 {
+    bump(n % 7)
+  }
+  print(count)
+
+  var step = adder(0)
+  for n in 1..=20 {
+    step = compose(step, adder(n))
+  }
+  var sum = 0
+  for n in 0..100_000 {
+    sum += step(n) % 10
+  }
+  print(sum)
+}

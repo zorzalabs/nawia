@@ -1,0 +1,10 @@
+// A million new Strings, each one garbage right away.
+
+fn main() {
+  var total = 0
+  for n in 0..1_000_000 {
+    let word = "w{n}"
+    total += word.length()
+  }
+  print(total)
+}

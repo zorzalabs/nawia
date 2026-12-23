@@ -1,0 +1,34 @@
+// Maps with Int and String keys: counting, looking up, removing, walking.
+
+fn main() {
+  var counts: Map<Int, Int> = [:]
+  for n in 0..1_000_000 {
+    let key = n * 7 % 10_007
+    counts[key] = counts.get(key).unwrap_or(0) + 1
+  }
+  print(counts.length())
+  print(counts[7])
+
+  var ages: Map<String, Int> = [:]
+  for n in 0..100_000 {
+    ages["person {n}"] = n % 90
+  }
+  for n in 0..100_000 {
+    if n % 3 == 0 { ages.remove("person {n}") }
+  }
+  print(ages.length())
+  var found = 0
+  for n in 0..100_000 {
+    if ages.contains_key("person {n}") { found += 1 }
+  }
+  print(found)
+
+  var oldest = 0
+  var total = 0
+  for (name, age) in ages.entries() {
+    oldest = max(oldest, age)
+    total += name.length()
+  }
+  print(oldest)
+  print(total)
+}

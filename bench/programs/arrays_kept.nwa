@@ -1,0 +1,10 @@
+// A million new arrays that all stay alive.
+
+fn main() {
+  var rows: Array<Array<Int>> = []
+  for n in 0..1_000_000 {
+    rows.push([n])
+  }
+  print(rows.length())
+  print(rows[999_999])
+}

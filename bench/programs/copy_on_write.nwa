@@ -1,0 +1,63 @@
+// Values that are changed in place, values that are shared first and changed
+// after, and functions that give back a changed copy.
+
+struct Ball { x: Float, speed: Float, bounces: Int }
+
+fn moved(balls: Array<Ball>) -> Array<Ball> {
+  var next = balls
+  for i in 0..next.length() {
+    next[i].x += next[i].speed
+    if next[i].x > 100.0 || next[i].x < 0.0 {
+      next[i].speed = -next[i].speed
+      next[i].bounces += 1
+    }
+  }
+  next
+}
+
+fn main() {
+  var balls: Array<Ball> = []
+  for n in 0..1000 {
+    balls.push(Ball {
+      x: n.to_float() / 10.0,
+      speed: 1.0 + (n % 7).to_float(),
+      bounces: 0,
+    })
+  }
+  for _ in 0..1500 {
+    balls = moved(balls)
+  }
+  var bounces = 0
+  for ball in balls {
+    bounces += ball.bounces
+  }
+  print(bounces)
+
+  var grid: Array<Array<Int>> = []
+  for y in 0..200 {
+    var row: Array<Int> = []
+    for x in 0..200 {
+      row.push(x + y)
+    }
+    grid.push(row)
+  }
+  var kept = 0
+  for round in 0..10_000 {
+    let before = grid
+    grid[round % 200][round % 199] += 1
+    kept += before[round % 200][round % 199]
+  }
+  print(kept)
+
+  var history: Array<Array<Int>> = []
+  var current: Array<Int> = []
+  for n in 0..6000 {
+    current.push(n)
+    if n % 4 == 0 { history.push(current) }
+  }
+  var total = 0
+  for old in history {
+    total += old.length()
+  }
+  print(total)
+}

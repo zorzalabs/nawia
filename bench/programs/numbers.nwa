@@ -1,0 +1,49 @@
+// Whole numbers and Floats in tight loops.
+
+fn sieve(limit: Int) -> Int {
+  var composite: Array<Bool> = []
+  for _ in 0..=limit {
+    composite.push(false)
+  }
+  var count = 0
+  for n in 2..=limit {
+    if !composite[n] {
+      count += 1
+      var multiple = n * n
+      while multiple <= limit {
+        composite[multiple] = true
+        multiple += n
+      }
+    }
+  }
+  count
+}
+
+fn collatz(start: Int) -> Int {
+  var n = start
+  var steps = 0
+  while n != 1 {
+    n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+    steps += 1
+  }
+  steps
+}
+
+fn wave(steps: Int) -> Float {
+  var sum = 0.0
+  for step in 0..steps {
+    let x = step.to_float() / 1000.0
+    sum += (x * x + 1.0).sqrt() / (x + 1.0)
+  }
+  sum
+}
+
+fn main() {
+  print(sieve(1_000_000))
+  var longest = 0
+  for start in 1..50_000 {
+    longest = max(longest, collatz(start))
+  }
+  print(longest)
+  print(wave(1_000_000))
+}

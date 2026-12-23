@@ -1,0 +1,59 @@
+// Calls that go deep, and a tree that is built and walked by functions that
+// call themselves.
+
+enum Tree {
+  Leaf,
+  Node(Tree, Int, Tree),
+}
+
+fn fib(n: Int) -> Int {
+  if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+fn down(n: Int) -> Int {
+  if n == 0 { 0 } else { 1 + down(n - 1) }
+}
+
+fn insert(tree: Tree, key: Int) -> Tree {
+  match tree {
+    Leaf => Node(Leaf, key, Leaf),
+    Node(left, here, right) => {
+      if key < here {
+        Node(insert(left, key), here, right)
+      } else {
+        Node(left, here, insert(right, key))
+      }
+    }
+  }
+}
+
+fn sum(tree: Tree) -> Int {
+  match tree {
+    Leaf => 0,
+    Node(left, here, right) => sum(left) + here + sum(right),
+  }
+}
+
+fn height(tree: Tree) -> Int {
+  match tree {
+    Leaf => 0,
+    Node(left, _, right) => 1 + max(height(left), height(right)),
+  }
+}
+
+fn main() {
+  print(fib(30))
+  var total = 0
+  for _ in 0..1000 {
+    total += down(1500)
+  }
+  print(total)
+  var tree = Leaf
+  var key = 1
+  for _ in 0..100_000 {
+    key = key * 7919 % 1_000_003
+    tree = insert(tree, key)
+  }
+  print(sum(tree))
+  print(height(tree))
+}

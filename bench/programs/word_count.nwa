@@ -1,0 +1,20 @@
+// Counting words with a map, as in the language specification: a million
+// words, 50,000 different ones.
+
+fn count_words(words: Array<String>) -> Map<String, Int> {
+  var counts: Map<String, Int> = [:]
+  for word in words {
+    counts[word] = counts.get(word).unwrap_or(0) + 1
+  }
+  counts
+}
+
+fn main() {
+  var words: Array<String> = []
+  for n in 0..1_000_000 {
+    words.push("w{n % 50_000}")
+  }
+  let counts = count_words(words)
+  print(counts.length())
+  print(counts["w7"])
+}

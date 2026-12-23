@@ -1,0 +1,11 @@
+// A million new Strings that all stay alive. Before the speed pass this was
+// five times slower as WebAssembly in wasmtime than in the interpreter.
+
+fn main() {
+  var words: Array<String> = []
+  for n in 0..1_000_000 {
+    words.push("w{n}")
+  }
+  print(words.length())
+  print(words[999_999])
+}

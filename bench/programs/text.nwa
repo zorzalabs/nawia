@@ -1,0 +1,44 @@
+// Working with text: cutting it up, changing it, comparing it, and turning
+// numbers and values into it.
+
+struct Point { x: Float, y: Float }
+
+fn main() {
+  var lines: Array<String> = []
+  for n in 0..100_000 {
+    lines.push("  item {n}, colour {n % 7}, price {n.to_float() / 8.0}  ")
+  }
+  let page = lines.join("\n")
+  print(page.length())
+
+  var cells = 0
+  var prices = 0.0
+  var shouts: Array<String> = []
+  for line in page.lines() {
+    let parts = line.trim().split(", ")
+    cells += parts.length()
+    let price = parts[2].replace("price ", "").parse_float().unwrap_or(0.0)
+    prices += price
+    if parts[1].ends_with("3") { shouts.push(parts[0].to_upper()) }
+  }
+  print(cells)
+  print(prices)
+  print(shouts.length())
+  print(shouts.sorted().first().unwrap_or(""))
+
+  var letters = 0
+  for word in shouts {
+    for letter in word.chars() {
+      if letter == "E" { letters += 1 }
+    }
+    if word.contains("99") { letters += 1 }
+  }
+  print(letters)
+
+  var points = 0
+  for n in 0..300_000 {
+    let point = Point { x: n.to_float() / 4.0, y: 1.5 }
+    points += "{point}".length()
+  }
+  print(points)
+}
