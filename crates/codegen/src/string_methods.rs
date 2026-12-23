@@ -94,6 +94,22 @@ impl Builder<'_, '_> {
         self.add_all([I::I32Const(0xc0), I::I32And, I::I32Const(0x80), I::I32Ne]);
     }
 
+    /// Puts 1 on the stack if the String in the second parameter is in the
+    /// first one at the position `at`, and 0 if not. `first` holds the first
+    /// byte of the second String. Most places are wrong from that byte on,
+    /// and then the search goes on without a call. There must be a byte at
+    /// the position.
+    pub fn found_at(&mut self, at: u32, first: u32) {
+        let string = self.context.layout.string;
+        self.add_all([I::LocalGet(0), I::LocalGet(at), I::ArrayGetU(string)]);
+        self.add_all([I::LocalGet(first), I::I32Eq]);
+        self.open(I::If(BlockType::Result(ValType::I32)));
+        self.add_all([I::LocalGet(0), I::LocalGet(1), I::LocalGet(at)]);
+        self.help(Helper::MatchesAt);
+        self.add_all([I::Else, I::I32Const(0)]);
+        self.close();
+    }
+
     /// The code of the functions for the methods. The String is the first
     /// parameter.
     pub fn string_method_body(&mut self, helper: &Helper) {
@@ -180,15 +196,19 @@ impl Builder<'_, '_> {
             // A character never starts in the middle of another one, so it
             // is enough to compare bytes.
             Helper::Contains => {
-                let (places, at) = (self.local(int), self.local(int));
+                let (places, at, first) = (self.local(int), self.local(int), self.local(int));
+                // Nothing is in every text.
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Eqz]);
+                give(self, 1);
+                self.add_all([I::LocalGet(1), I::I32Const(0), byte.clone()]);
+                self.add(I::LocalSet(first));
                 self.add_all([I::LocalGet(0), I::ArrayLen]);
                 self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Sub]);
                 self.add_all([I::I32Const(1), I::I32Add, I::LocalTee(places)]);
                 self.add_all([I::I32Const(0), I::I32LeS]);
                 give(self, 0);
                 self.count_up(at, places, |code| {
-                    code.add_all([I::LocalGet(0), I::LocalGet(1), I::LocalGet(at)]);
-                    code.help(Helper::MatchesAt);
+                    code.found_at(at, first);
                     give(code, 1);
                 });
                 self.add(I::I32Const(0));

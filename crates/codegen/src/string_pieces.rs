@@ -137,21 +137,28 @@ impl Builder<'_, '_> {
             Helper::IndexOf => {
                 let position = Type::Option(Box::new(Type::Int));
                 let (places, at, seen) = (self.local(int), self.local(int), self.local(int));
+                let first = self.local(int);
+                // An empty text is found right at the start.
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Eqz]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::I32Const(0), I::I64Const(0)]);
+                self.new_variant(0, &position);
+                self.add(I::Return);
+                self.close();
+                self.add_all([I::LocalGet(1), I::I32Const(0), byte.clone()]);
+                self.add(I::LocalSet(first));
                 self.add_all([I::LocalGet(0), I::ArrayLen]);
                 self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Sub]);
                 self.add_all([I::I32Const(1), I::I32Add, I::LocalTee(places)]);
                 self.add_all([I::I32Const(0), I::I32GtS]);
                 self.open(I::If(BlockType::Empty));
                 self.count_up(at, places, |code| {
-                    code.add_all([I::LocalGet(0), I::LocalGet(1), I::LocalGet(at)]);
-                    code.help(Helper::MatchesAt);
+                    code.found_at(at, first);
                     code.open(I::If(BlockType::Empty));
                     code.add_all([I::I32Const(0), I::LocalGet(seen), I::I64ExtendI32U]);
                     code.new_variant(0, &position);
                     code.add(I::Return);
                     code.close();
-                    // An empty text was found right away, so there is a
-                    // byte here.
                     code.add(I::LocalGet(seen));
                     code.starts_character(at);
                     code.add_all([I::I32Add, I::LocalSet(seen)]);
@@ -194,6 +201,7 @@ impl Builder<'_, '_> {
                 let info = self.context.layout.array(&strings);
                 let (width, limit, at) = (self.local(int), self.local(int), self.local(int));
                 let (count, start, number) = (self.local(int), self.local(int), self.local(int));
+                let first = self.local(int);
                 let items = self.local(reference(info.backing));
                 // Nothing is between all characters.
                 self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalTee(width), I::I32Eqz]);
@@ -202,6 +210,8 @@ impl Builder<'_, '_> {
                 self.help(Helper::Chars);
                 self.add(I::Return);
                 self.close();
+                self.add_all([I::LocalGet(1), I::I32Const(0), byte.clone()]);
+                self.add(I::LocalSet(first));
                 // The last place where the separator can start.
                 self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalGet(width)]);
                 self.add_all([I::I32Sub, I::LocalSet(limit)]);
@@ -213,8 +223,7 @@ impl Builder<'_, '_> {
                     let round = code.open(I::Loop(BlockType::Empty));
                     code.add_all([I::LocalGet(at), I::LocalGet(limit), I::I32GtS]);
                     code.add(I::BrIf(code.distance(exit)));
-                    code.add_all([I::LocalGet(0), I::LocalGet(1), I::LocalGet(at)]);
-                    code.help(Helper::MatchesAt);
+                    code.found_at(at, first);
                     code.open(I::If(BlockType::Empty));
                     found(code);
                     code.add_all([I::LocalGet(at), I::LocalGet(width), I::I32Add]);
