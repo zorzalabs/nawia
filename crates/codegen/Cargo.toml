@@ -20,4 +20,5 @@ insta = { version = "1.49", default-features = false }
 nawia-syntax = { version = "0.1.0", path = "../syntax" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
-wasmtime = { version = "52.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying"] }
+# The same features as in `crates/cli`, so that cargo builds the engine once.
+wasmtime = { version = "52.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying", "parallel-compilation"] }

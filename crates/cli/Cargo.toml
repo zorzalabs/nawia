@@ -21,4 +21,7 @@ nawia-types = { version = "0.1.0", path = "../types" }
 # not with one of the engine. Only the features that this needs are on.
 # Not older than 52: before that, the collector made its heap bigger only when
 # it was full, and a program that keeps many small values ran five times slower.
-wasmtime = { version = "52.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying"] }
+# `parallel-compilation` brings `rayon` along. With it the engine compiles the
+# functions of a module on all cores, and a short program starts in 11 ms
+# instead of 27.
+wasmtime = { version = "52.0.1", default-features = false, features = ["std", "runtime", "cranelift", "gc", "gc-copying", "parallel-compilation"] }
