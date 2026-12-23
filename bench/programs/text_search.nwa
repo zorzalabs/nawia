@@ -1,0 +1,31 @@
+// Looking for text in a long text: with `contains` and `index_of`, and by
+// cutting it up at a comma, at a space and at the ends of its lines.
+//
+// Slower when compiled: a compiled program reads a text one byte at a time,
+// and the engine checks each read. The interpreter searches with code that
+// looks at 16 bytes at once. Below a few hundred bytes nobody can tell.
+
+fn main() {
+  var lines: Array<String> = []
+  for n in 0..100_000 {
+    lines.push("item {n}, colour {n % 7}, price {n * 3}")
+  }
+  let page = lines.join("\n")
+  print(page.length())
+
+  var found = 0
+  for n in 0..20 {
+    if page.contains("price 2999{n}7") { found += 1 }
+    found += page.index_of("item 9999{n % 10}").unwrap_or(0)
+  }
+  print(found)
+
+  var pieces = 0
+  for _ in 0..3 {
+    pieces += page.split(", ").length()
+    pieces += page.split(" ").length()
+    pieces += page.lines().length()
+  }
+  print(pieces)
+  print(page.replace("colour", "color").length())
+}

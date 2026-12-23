@@ -20,14 +20,20 @@
 // Programs that take less than SHORT seconds everywhere are left out of the
 // rule. There the time is that of starting up, and the interpreter starts
 // fastest, since it has nothing to compile.
+//
+// A program can say that it is known to be slower, and why: with a comment
+// that starts with "// Slower when compiled:" and goes on to the next line
+// that is no comment. Then it doesn't count, and the reason is printed
+// below the table.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SHORT = 0.05;
+const KNOWN = "// Slower when compiled:";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const host = join(root, "crates/codegen/tests/run/host.mjs");
@@ -109,8 +115,26 @@ if (wanted.length === 0) {
   stop(`no program is called ${options.names.join(" or ")}`);
 }
 
+/// Why a program is slower when compiled, if it says so itself.
+function known(file) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  const start = lines.findIndex((line) => line.startsWith(KNOWN));
+  if (start < 0) {
+    return null;
+  }
+  const reason = [lines[start].slice(KNOWN.length).trim()];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith("//") || line.trim() === "//") {
+      break;
+    }
+    reason.push(line.slice(2).trim());
+  }
+  return reason.join(" ");
+}
+
 mkdirSync(modules, { recursive: true });
 const rows = [];
+const reasons = [];
 let slower = 0;
 for (const file of wanted) {
   const name = basename(file, ".nwa");
@@ -131,8 +155,15 @@ for (const file of wanted) {
   if (Math.max(interpreter.seconds, compiled) < SHORT) {
     verdict = "too short to say";
   } else if (compiled > interpreter.seconds) {
-    verdict = `**${(compiled / interpreter.seconds).toFixed(1)} times slower**`;
-    slower += 1;
+    const times = `${(compiled / interpreter.seconds).toFixed(1)} times slower`;
+    const reason = known(file);
+    if (reason === null) {
+      verdict = `**${times}**`;
+      slower += 1;
+    } else {
+      verdict = `${times}, as known`;
+      reasons.push(`${name}: ${reason}`);
+    }
   } else {
     verdict = `${(interpreter.seconds / compiled).toFixed(1)} times faster`;
   }
@@ -166,6 +197,10 @@ console.log(line(header));
 console.log(line(widths.map((width) => "-".repeat(width))));
 for (const row of rows) {
   console.log(line(row));
+}
+for (const reason of reasons) {
+  console.log();
+  console.log(reason);
 }
 if (slower > 0) {
   console.log();
