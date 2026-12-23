@@ -1,0 +1,69 @@
+name: Install
+
+# Runs the install scripts on clean machines, and a program with what they
+# installed. The release workflow calls this with archives that are not public
+# yet. Once a release is published, it runs again with the public ones, by the
+# same line that the README shows.
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        type: string
+        required: true
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: Install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: inputs.artifact
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - run: .github/install/test.sh ${{ inputs.artifact && 'dist' || '' }}
+
+  # A Linux with almost nothing on it, and with an older glibc.
+  debian:
+    name: Install (Debian 12)
+    runs-on: ubuntu-latest
+    container: debian:12-slim
+    steps:
+      - run: apt-get update && apt-get install -y curl python3
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: inputs.artifact
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - run: .github/install/test.sh ${{ inputs.artifact && 'dist' || '' }}
+
+  windows:
+    name: Install (Windows, ${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # `powershell` is version 5, which every Windows has. `pwsh` is 7.
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: inputs.artifact
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - run: ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File .github/install/test.ps1 ${{ inputs.artifact && 'dist' || '' }}
+        shell: cmd

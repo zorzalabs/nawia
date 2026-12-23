@@ -1,0 +1,160 @@
+name: Release
+
+# Builds the `nawia` program for each system, tests it with the install
+# scripts, and, only if someone starts it by hand and asks for it, puts all of
+# it on a draft of a release. Nothing is public until a person publishes the
+# draft, which also makes the tag.
+#
+#   gh workflow run release.yml -f draft=true
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Make a draft release of the version in Cargo.toml
+        type: boolean
+        default: false
+  # A change to what is released or how is tried out, but not released.
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/release.yml
+      - .github/workflows/install.yml
+      - .github/licences/**
+      - .github/install/**
+      - install/**
+      - Cargo.toml
+      - Cargo.lock
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          # The oldest Ubuntu there is: a program built here runs on every
+          # Linux with the same glibc (2.35) or a newer one.
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    env:
+      # On Windows, the C library goes into the program. Otherwise it would
+      # not start on a computer without Microsoft's package for it.
+      RUSTFLAGS: ${{ matrix.target == 'x86_64-pc-windows-msvc' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --profile dist --locked -p nawia
+      - uses: actions/upload-artifact@v7
+        with:
+          name: program-${{ matrix.target }}
+          path: |
+            target/dist/nawia
+            target/dist/nawia.exe
+          if-no-files-found: error
+
+  package:
+    name: Package
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: program-*
+          path: programs
+      - name: Collect the licences of what is inside
+        run: >-
+          cargo about generate -m crates/cli/Cargo.toml
+          -c .github/licences/about.toml .github/licences/about.hbs
+          -o THIRD-PARTY-LICENCES.txt
+      - name: Make the archives
+        run: |
+          mkdir dist
+          for folder in programs/program-*; do
+            name=nawia-${folder#programs/program-}
+            mkdir "$name"
+            cp "$folder"/nawia* LICENSE THIRD-PARTY-LICENCES.txt "$name/"
+            case "$name" in
+              *windows*) zip -qr "dist/$name.zip" "$name" ;;
+              # Uploading a file takes away that it is a program.
+              *) chmod 755 "$name/nawia"; tar -czf "dist/$name.tar.gz" "$name" ;;
+            esac
+          done
+      - name: Package the VS Code extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm run package
+          cp ./*.vsix ../../dist/
+      - run: sha256sum -- * >../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS && ls -l
+        working-directory: dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+
+  install:
+    name: Install
+    needs: package
+    uses: ./.github/workflows/install.yml
+    with:
+      artifact: release
+
+  draft:
+    name: Draft the release
+    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          # The part of the changelog about this version, without its heading.
+          awk -v heading="## $version" '
+            /^## / { on = index($0, heading) == 1; next }
+            on' CHANGELOG.md >notes.md
+          grep -q . notes.md
+          # Fails if the release is there already, as a draft or for everyone.
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::There is a release v$version already. Delete the draft first, or raise the version."
+            exit 1
+          fi
+          gh release create "v$version" dist/* --draft --target "$GITHUB_SHA" \
+            --title "Nawia $version" --notes-file notes.md

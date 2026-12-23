@@ -28,3 +28,10 @@ inherits = "release"
 lto = true
 codegen-units = 1
 opt-level = "s"
+
+# The programs on the release page. Smaller to download than a plain release
+# build, and as fast.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+strip = true

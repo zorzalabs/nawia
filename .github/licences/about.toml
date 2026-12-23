@@ -1,0 +1,21 @@
+# For `cargo about`, which collects the licences of everything that is built
+# into the `nawia` program. They have to travel with it. A licence that is not
+# in this list stops the release, so that someone reads it first.
+accepted = [
+  "MIT",
+  "Apache-2.0 WITH LLVM-exception",
+  "Apache-2.0",
+  "Unicode-3.0",
+  "BSD-3-Clause",
+  "BSD-2-Clause",
+  "Zlib",
+]
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-gnu",
+  "x86_64-pc-windows-msvc",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
