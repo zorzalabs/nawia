@@ -1,6 +1,6 @@
 # How the Nawia compiler works
 
-Status: **reviewed, version 0.1.** [SPEC.md](SPEC.md) says what programs mean. This document says how the compiler gets there, and why it is built this way.
+[SPEC.md](SPEC.md) says what programs mean. This document says how the compiler gets there, and why it is built this way.
 
 ## 1. Overview
 
@@ -421,7 +421,7 @@ The playground is a static page on GitHub Pages, in `playground/`. Nothing goes 
 
 **The compiler in the page.** `nawia-wasm` is the compiler for the browser, built with `wasm-pack`. It has four calls: `check`, `format`, `build` and `interpret`. A message comes out as JSON: its places for the editor, its help with the exact edits, and its text as `nawia` prints it, with colour codes. The page shows that text in full, so the marks below the code, the explanation and every `help:` line look the same as in a terminal. Places are counted in UTF-16 units, as JavaScript counts them. There is also a version of the text wrapped at 40 columns, for phones: a phone shows about 40 columns of code, and a line of a message that is wrapped again by the browser is hard to read. Only the words wrap. Lines of code stay as they are, so that the marks below them still fit.
 
-The editor is CodeMirror. After each change, the page checks the code, and every message gets a squiggle at its main place and a dashed line at each other place, with that place's words when the pointer rests on it. A help with exact edits becomes a button that applies them.
+The editor is CodeMirror. After each change, the page checks the code, and every message gets a squiggle at its main place and a dashed line at each other place, with that place's words when the pointer rests on it. A help with exact edits becomes a button that applies them, in the tooltip and below the message in the list.
 
 **Running.** Run builds the program, and a new worker runs the module. Stop ends that worker, which is the only way to stop a loop that never calls out. Output goes to the page in pieces, and after a million characters the program is stopped. The module needs `fd_write` and `proc_exit` from WASI, which the worker writes in a few lines of JavaScript. The text in the output panel is what `nawia run` writes: the warnings, an empty line, the output, and how the program ended.
 
@@ -436,6 +436,8 @@ A worker has a small stack, about 1 MB, and a page can't make it bigger. Code th
 | Safari 27.3 | 1,570 |
 
 **Without WasmGC.** If `WebAssembly.validate` turns the module down, the worker runs the program in the interpreter instead, from the same `nawia-wasm`. `?engine=interpreter` in the address asks for it, for tests. The interpreter counts how deeply it nests and stops at 400 levels. That is below what the stack holds in every browser we measured (about 1,400 levels in Chromium, 550 in WebKit), so the interpreter shows its own message with the exact call. The examples need at most about 100 levels. If the stack still runs out first, the worker shows the same panic at `main`. Rust code in WebAssembly also has a second stack, in the memory of the module, and when that one is full the program ends with a bare memory error. So the compiler's module gets 8 MB for it instead of 1 MB, and the browser's stack is always full first.
+
+**The tour.** `#tour` in the address opens a panel above the editor with one lesson at a time, `#tour=maps` a certain one. A lesson is a program and the same program with one mistake, in `playground/src/tour`. A CLI test runs all of them, in the interpreter and as WebAssembly, and checks that each mistake gets exactly one message with a `help:` line. The browser tests compare the playground with the same files. While the tour is open, the page doesn't keep the code as a draft, so a person's own program is still there afterwards.
 
 **Share links.** The code goes into the part of the address after `#`, which browsers never send to a server, compressed with deflate and written in base64 for URLs. A short program makes a link of a few hundred characters. A link longer than 200,000 characters, or one that unpacks to more than a million characters of code, is not read, and a broken link only gets a note. Without a link, the page opens the last code typed in this browser.
 
@@ -480,6 +482,14 @@ After a dot come the fields, then the methods of the library, then every functio
 **Tests** run in a VS Code that they download, with a profile of its own, so they need no editor on the computer and change no settings. CI packages the extension, installs the package as a person does, and runs the tests against that, on Linux, macOS and Windows. There is no test framework: a test is a name and a function. If a run fails, the logs of VS Code are kept, and CI uploads them, because they say what the editor did when the tests can't.
 
 **Dependencies.** `vscode-languageclient` speaks the protocol on the editor's side, and is the only one that ships. `esbuild` puts it and our code into one file. The rest is for tests and packaging: `@vscode/test-electron`, `@vscode/vsce`, `typescript`, and `vscode-textmate` with `vscode-oniguruma`, the engine that VS Code itself colours with.
+
+### Releases
+
+`.github/workflows/release.yml` builds `nawia` on a machine of each system, puts the programs into archives with the licences of everything inside them, and packages the extension. Then it runs the install scripts on clean machines with exactly those files, and a program with what they installed. Only when all of that worked, and only if a person asked for it, it makes a draft of a release. A person publishes it.
+
+The install scripts are in `install/`, and are served next to the playground for a short address. Tools like `dist` write such scripts and the workflow for you. We looked at it: it publishes the release at the end by itself, and its scripts are many times longer than ours. These are short enough to read before you run them, and their errors say what to do, as those of the compiler. They check the download against its checksum, try the new program before it replaces an old one, and touch nothing but the folder of the program (and the PATH on Windows).
+
+The programs for Linux are built on the oldest Ubuntu that GitHub has, because a program needs a glibc at least as new as the one it was built with. The one for Windows has the C library inside, so it starts on a computer without Microsoft's package for it.
 
 ## 9. Names
 

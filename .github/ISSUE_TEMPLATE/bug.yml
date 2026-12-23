@@ -1,0 +1,24 @@
+name: Something is broken
+description: A crash, a wrong result, or a tool that doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The code
+      description: As little as possible that still shows it. A share link from the playground is fine too.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: What `nawia --version` says, and your system. For the playground, your browser.
+      placeholder: nawia 1.0.0 on macOS 27
+    validations:
+      required: true

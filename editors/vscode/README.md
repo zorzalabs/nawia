@@ -28,13 +28,19 @@ You can also [try Nawia in the browser](https://zorzalabs.github.io/nawia/) firs
 
 ## What you need
 
-The `nawia` program. With [Rust](https://rustup.rs) installed, this gets it:
+The `nawia` program. On macOS and Linux, this gets it:
 
 ```sh
-cargo install --git https://github.com/zorzalabs/nawia nawia
+curl -fsSL https://zorzalabs.github.io/nawia/install.sh | sh
 ```
 
-The extension looks for `nawia` where a terminal finds it, and then in `~/.cargo/bin`. If yours is somewhere else, say so in the setting `nawia.path`.
+On Windows, in PowerShell:
+
+```powershell
+irm https://zorzalabs.github.io/nawia/install.ps1 | iex
+```
+
+There are [other ways](https://github.com/zorzalabs/nawia#install) too. The extension looks for `nawia` where a terminal finds it, and then where these scripts and `cargo install` put it. If yours is somewhere else, say so in the setting `nawia.path`.
 
 Without `nawia` you still get the colours, and a message that says what is missing.
 

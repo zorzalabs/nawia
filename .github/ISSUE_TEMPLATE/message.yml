@@ -1,0 +1,25 @@
+name: A message that didn't help
+description: An error, warning or panic that was wrong, unclear, or pointed at the wrong place
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: The code
+      description: As little as possible that still shows it. A share link from the playground is fine too.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: What Nawia said
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would have helped you
+      description: What was the mistake in the end? What did you hope to read?
+    validations:
+      required: true

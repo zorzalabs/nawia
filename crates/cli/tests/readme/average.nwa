@@ -1,0 +1,7 @@
+fn average(numbers: Array<Int>) -> Int {
+  numbers.fold(0, fn(sum, n) { sum + n }) / numbers.length()
+}
+
+fn main() {
+  print(average([]))
+}

@@ -1,0 +1,11 @@
+fn describe(day: Int) -> String {
+  switch (day) {
+    6 => "Saturday",
+    7 => "Sunday",
+    _ => "a working day",
+  }
+}
+
+fn main() {
+  print(describe(6))
+}

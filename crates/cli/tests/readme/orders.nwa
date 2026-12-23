@@ -1,0 +1,29 @@
+struct Order { item: String, count: Int }
+
+enum Problem {
+  Unknown,
+  OnlyLeft(Int),
+}
+
+/// How many are left after an order.
+fn take(stock: Map<String, Int>, order: Order) -> Result<Int, Problem> {
+  let left = stock.get(order.item).ok_or(Unknown)?
+  if order.count > left { return Err(OnlyLeft(left)) }
+  Ok(left - order.count)
+}
+
+fn main() {
+  let stock = ["apple": 5, "pear": 1]
+  let orders = [
+    Order { item: "apple", count: 2 },
+    Order { item: "pear", count: 3 },
+    Order { item: "plum", count: 1 },
+  ]
+  for order in orders {
+    match stock.take(order) {
+      Ok(left) => print("{order.item}: fine, {left} left"),
+      Err(OnlyLeft(left)) => print("{order.item}: there is only {left}"),
+      Err(Unknown) => print("{order.item}: never heard of it"),
+    }
+  }
+}
