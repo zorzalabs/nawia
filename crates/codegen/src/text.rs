@@ -39,14 +39,11 @@ impl Builder<'_, '_> {
 
     fn text_of(&mut self, ty: &Type) {
         match ty {
+            Type::Int => self.int_text(0),
             // The runtime writes the digits to the free memory.
-            Type::Int | Type::Float => {
+            Type::Float => {
                 let scratch = self.context.module.scratch;
-                let runtime = &self.context.runtime;
-                let digits = match ty {
-                    Type::Int => runtime.int_text,
-                    _ => runtime.float_text,
-                };
+                let digits = self.context.runtime.float_text;
                 self.add_all([I::GlobalGet(scratch), I::LocalGet(0)]);
                 self.add_all([I::GlobalGet(scratch), I::Call(digits)]);
                 self.help(Helper::FromMemory);

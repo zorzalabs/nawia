@@ -14,6 +14,7 @@ use crate::maps::MapMethod;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Helper {
     // Strings, in `strings.rs`.
+    NewText,
     FromMemory,
     ToMemory,
     Concat,

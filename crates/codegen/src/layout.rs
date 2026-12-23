@@ -136,7 +136,8 @@ pub(crate) struct Layout<'p> {
     /// Text: its bytes in UTF-8.
     pub string: u32,
     /// Text that is still growing: bytes with room at the end, and how many of
-    /// them are used.
+    /// them are used. The third field is for the time between two uses, when
+    /// such objects wait in a list: it holds the next one.
     pub text: u32,
     /// What all arrays have in common: the flag and the length.
     pub any_array: u32,
@@ -166,7 +167,8 @@ impl<'p> Layout<'p> {
         layout.fill(layout.string, array(StorageType::I8));
         layout.text = layout.reserve(1);
         let bytes = field(reference(layout.string), true);
-        let fields = vec![bytes, field(ValType::I32, true)];
+        let next = field(reference(layout.text), true);
+        let fields = vec![bytes, field(ValType::I32, true), next];
         layout.fill(layout.text, structure(fields, true, None));
         layout.any_array = layout.reserve(1);
         let fields = vec![field(ValType::I32, true), field(ValType::I32, true)];

@@ -84,7 +84,8 @@ pub struct Options {
     /// structs that are copied because one side of a shared value changes,
     /// as the interpreter does, to find copies that nobody needed.
     /// `map_room` is the most keys that the rows of any map had room for, to
-    /// find maps that grow without need.
+    /// find maps that grow without need. `texts` counts the objects that were
+    /// made for text to grow in, to see that they are used again.
     pub measure: bool,
 }
 
@@ -102,6 +103,11 @@ pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> C
         module.export_global("map_room", global);
         global
     });
+    let texts = options.measure.then(|| {
+        let global = module.global(wasm_encoder::ValType::I32);
+        module.export_global("texts", global);
+        global
+    });
     let mut context = Context {
         program,
         messages: Messages::new(file, runtime.free_memory),
@@ -114,6 +120,8 @@ pub fn compile_with(program: &Program, file: &SourceFile, options: Options) -> C
         lends: Vec::new(),
         copied,
         map_room,
+        texts,
+        spare_texts: None,
         site: None,
         places: Vec::new(),
         runtime,
@@ -146,6 +154,13 @@ struct Context<'p> {
     copied: Option<u32>,
     /// The global with the largest room of a map, if somebody asked for it.
     map_room: Option<u32>,
+    /// The global that counts the objects for growing text, if somebody
+    /// asked for it.
+    texts: Option<u32>,
+    /// The globals for the objects for growing text that wait for their next
+    /// use, if the program builds text: the first one of the list, and how
+    /// many there are.
+    spare_texts: Option<(u32, u32)>,
     /// The global that says where the last call of a function value was, if
     /// the program needs it.
     site: Option<u32>,
@@ -247,6 +262,20 @@ impl<'p> Context<'p> {
             None => *self
                 .site
                 .insert(self.module.global(wasm_encoder::ValType::I32)),
+        }
+    }
+
+    /// The globals for the objects for growing text that nobody uses right
+    /// now: the one that was used last, which knows the one before it, and
+    /// how many there are.
+    fn spare_texts(&mut self) -> (u32, u32) {
+        match self.spare_texts {
+            Some(spare) => spare,
+            None => {
+                let first = self.module.global(layout::reference(self.layout.text));
+                let count = self.module.global(wasm_encoder::ValType::I32);
+                *self.spare_texts.insert((first, count))
+            }
         }
     }
 

@@ -6,7 +6,7 @@ use nawia_diagnostics::Span;
 use nawia_interp::panics;
 use nawia_types::Type;
 use nawia_types::tree::{BinaryOp, Expr, ExprKind};
-use wasm_encoder::{BlockType, Instruction as I, MemArg, MemArgTarget, ValType};
+use wasm_encoder::{BlockType, HeapType, Instruction as I, MemArg, MemArgTarget, ValType};
 
 use crate::function::{Builder, Flow, Use, field_get, field_set};
 use crate::helpers::{Helper, Shape};
@@ -23,6 +23,29 @@ const BYTE: MemArg = MemArg {
 /// The fields of text that is still growing.
 const BYTES: u32 = 0;
 const USED: u32 = 1;
+const NEXT: u32 = 2;
+
+/// How many bytes new text has room for.
+const FIRST_ROOM: i32 = 16;
+
+/// The most room that text may have to be kept for the next use. Text that
+/// grew bigger is given up, so that one long String doesn't hold on to its
+/// memory for the rest of the program.
+const KEPT_ROOM: i32 = 4096;
+
+/// How many texts are kept at most. More than one is in use at a time when
+/// the code inside of a `"{...}"` builds text too.
+const KEPT_TEXTS: i32 = 8;
+
+/// An Int that is being written as text, in variables.
+struct Digits {
+    /// 1 if it is below zero.
+    negative: u32,
+    /// The number without its sign.
+    magnitude: u32,
+    /// How many digits that has.
+    count: u32,
+}
 
 /// How text looks inside of another value, between quotes.
 const ESCAPES: [(u8, u8); 6] = [
@@ -46,12 +69,93 @@ impl Builder<'_, '_> {
         self.add(I::GlobalGet(self.context.module.scratch));
     }
 
-    /// Puts new text on the stack that can grow.
+    /// Puts new text on the stack that can grow. [`Helper::Finish`] makes a
+    /// String of it.
     pub fn new_text(&mut self) {
-        let layout = &self.context.layout;
-        let (string, text) = (layout.string, layout.text);
-        self.add_all([I::I32Const(16), I::ArrayNewDefault(string)]);
-        self.add_all([I::I32Const(0), I::StructNew(text)]);
+        self.help(Helper::NewText);
+    }
+
+    /// Makes sure that the text in the first parameter has room for as many
+    /// bytes more as the variable `extra` says. Mostly it has, so only the
+    /// growing is a call.
+    fn reserve(&mut self, extra: u32) {
+        let text = self.context.layout.text;
+        self.add_all([I::LocalGet(0), field_get(text, USED), I::LocalGet(extra)]);
+        self.add_all([I::I32Add, I::LocalGet(0), field_get(text, BYTES)]);
+        self.add_all([I::ArrayLen, I::I32GtU]);
+        self.open(I::If(BlockType::Empty));
+        self.add_all([I::LocalGet(0), I::LocalGet(extra)]);
+        self.help(Helper::Reserve);
+        self.close();
+    }
+
+    /// Takes the Int in the variable `value` apart, to write it as text.
+    fn digits_of(&mut self, value: u32) -> Digits {
+        let (negative, count) = (self.local(ValType::I32), self.local(ValType::I32));
+        let (magnitude, limit) = (self.local(ValType::I64), self.local(ValType::I64));
+        self.add_all([I::LocalGet(value), I::I64Const(0), I::I64LtS]);
+        self.add(I::LocalSet(negative));
+        // Without its sign, the smallest Int doesn't fit into an Int. So from
+        // here on the number counts as one without a sign, where it does.
+        self.add_all([I::I64Const(0), I::LocalGet(value), I::I64Sub]);
+        self.add_all([I::LocalGet(value), I::LocalGet(negative), I::Select]);
+        self.add(I::LocalSet(magnitude));
+        // One digit more for each power of ten that the number reaches. The
+        // largest one is 10 to the 19th, which still fits.
+        self.add_all([I::I32Const(1), I::LocalSet(count)]);
+        self.add_all([I::I64Const(10), I::LocalSet(limit)]);
+        let exit = self.open(I::Block(BlockType::Empty));
+        let round = self.open(I::Loop(BlockType::Empty));
+        self.add_all([I::LocalGet(magnitude), I::LocalGet(limit), I::I64LtU]);
+        self.add(I::BrIf(self.distance(exit)));
+        self.add_all([I::LocalGet(count), I::I32Const(1), I::I32Add]);
+        self.add(I::LocalSet(count));
+        self.add_all([I::LocalGet(limit), I::I64Const(10), I::I64Mul]);
+        self.add(I::LocalSet(limit));
+        self.add(I::Br(self.distance(round)));
+        self.close();
+        self.close();
+        Digits {
+            negative,
+            magnitude,
+            count,
+        }
+    }
+
+    /// Writes the digits of a number into `bytes`, so that they end right
+    /// before the position `end`. Both variables are used up. The last digit
+    /// comes first, because it is the one that a division gives.
+    fn write_digits(&mut self, bytes: u32, end: u32, magnitude: u32) {
+        let string = self.context.layout.string;
+        let round = self.open(I::Loop(BlockType::Empty));
+        self.add_all([I::LocalGet(bytes), I::LocalGet(end), I::I32Const(1)]);
+        self.add_all([I::I32Sub, I::LocalTee(end)]);
+        self.add_all([I::LocalGet(magnitude), I::I64Const(10), I::I64RemU]);
+        self.add_all([I::I32WrapI64, I::I32Const(b'0'.into()), I::I32Add]);
+        self.add(I::ArraySet(string));
+        self.add_all([I::LocalGet(magnitude), I::I64Const(10), I::I64DivU]);
+        self.add_all([I::LocalTee(magnitude), I::I64Const(0), I::I64Ne]);
+        self.add(I::BrIf(self.distance(round)));
+        self.close();
+    }
+
+    /// Puts the text of the Int in the variable `value` on the stack, as a
+    /// new String.
+    pub fn int_text(&mut self, value: u32) {
+        let string = self.context.layout.string;
+        let out = self.local(reference(string));
+        let end = self.local(ValType::I32);
+        let digits = self.digits_of(value);
+        self.add_all([I::LocalGet(digits.negative), I::LocalGet(digits.count)]);
+        self.add_all([I::I32Add, I::LocalTee(end)]);
+        self.add_all([I::ArrayNewDefault(string), I::LocalSet(out)]);
+        self.add(I::LocalGet(digits.negative));
+        self.open(I::If(BlockType::Empty));
+        self.add_all([I::LocalGet(out), I::I32Const(0)]);
+        self.add_all([I::I32Const(b'-'.into()), I::ArraySet(string)]);
+        self.close();
+        self.write_digits(out, end, digits.magnitude);
+        self.add(I::LocalGet(out));
     }
 
     /// `"a {b} c"`. Each value becomes text before the next one is worked out.
@@ -221,6 +325,7 @@ impl Builder<'_, '_> {
         let text = reference(layout.text);
         let int = ValType::I32;
         let (name, params, result) = match helper {
+            Helper::NewText => ("new text", vec![], Some(text)),
             Helper::FromMemory => ("String from memory", vec![int, int], Some(string)),
             Helper::ToMemory => ("String to memory", vec![string, int], Some(int)),
             Helper::Concat => ("String + String", vec![string, string], Some(string)),
@@ -272,6 +377,32 @@ impl Builder<'_, '_> {
             array_type_index_src: string,
         };
         match helper {
+            // Most text is short and soon done. So the object that the last
+            // one grew in is used again, and a program that builds a million
+            // Strings makes a million objects and not three million.
+            Helper::NewText => {
+                let (spare, count) = self.context.spare_texts();
+                let nothing = I::RefNull(HeapType::Concrete(text));
+                let kept = self.local(reference(text));
+                self.add_all([I::GlobalGet(spare), I::LocalTee(kept), I::RefIsNull]);
+                self.open(I::If(BlockType::Empty));
+                if let Some(texts) = self.context.texts {
+                    self.add_all([I::GlobalGet(texts), I::I32Const(1), I::I32Add]);
+                    self.add(I::GlobalSet(texts));
+                }
+                self.add_all([I::I32Const(FIRST_ROOM), I::ArrayNewDefault(string)]);
+                self.add_all([I::I32Const(0), nothing.clone(), I::StructNew(text)]);
+                self.add(I::Return);
+                self.close();
+                // The one that waited behind it is the first one now.
+                self.add_all([I::LocalGet(kept), field_get(text, NEXT)]);
+                self.add(I::GlobalSet(spare));
+                self.add_all([I::GlobalGet(count), I::I32Const(1), I::I32Sub]);
+                self.add(I::GlobalSet(count));
+                self.add_all([I::LocalGet(kept), nothing, field_set(text, NEXT)]);
+                self.add_all([I::LocalGet(kept), I::I32Const(0), field_set(text, USED)]);
+                self.add(I::LocalGet(kept));
+            }
             // (address, length)
             Helper::FromMemory => {
                 let out = self.local(reference(string));
@@ -409,8 +540,7 @@ impl Builder<'_, '_> {
             Helper::Append => {
                 let length = self.local(int);
                 self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalSet(length)]);
-                self.add_all([I::LocalGet(0), I::LocalGet(length)]);
-                self.help(Helper::Reserve);
+                self.reserve(length);
                 self.add_all([I::LocalGet(0), field_get(text, BYTES)]);
                 self.add_all([I::LocalGet(0), field_get(text, USED)]);
                 self.add_all([I::LocalGet(1), I::I32Const(0), I::LocalGet(length), copy]);
@@ -441,17 +571,29 @@ impl Builder<'_, '_> {
                 self.grow_text(1);
             }
             Helper::Finish => {
-                let out = self.local(reference(string));
-                // Often the bytes fill their object exactly.
+                let (spare, count) = self.context.spare_texts();
+                let (room, out) = (self.local(int), self.local(reference(string)));
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::ArrayLen]);
+                self.add_all([I::LocalTee(room), I::I32Const(KEPT_ROOM), I::I32GtU]);
+                self.open(I::If(BlockType::Empty));
+                // Long text is not kept, so if its bytes fill their object
+                // exactly, they are the String.
                 self.add_all([I::LocalGet(0), field_get(text, USED)]);
-                self.add_all([
-                    I::LocalGet(0),
-                    field_get(text, BYTES),
-                    I::ArrayLen,
-                    I::I32Eq,
-                ]);
+                self.add_all([I::LocalGet(room), I::I32Eq]);
                 self.open(I::If(BlockType::Empty));
                 self.add_all([I::LocalGet(0), field_get(text, BYTES), I::Return]);
+                self.close();
+                self.add(I::Else);
+                // The String gets a copy of the bytes, and the next text
+                // grows where this one did.
+                self.add_all([I::GlobalGet(count), I::I32Const(KEPT_TEXTS), I::I32LtS]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(0), I::GlobalGet(spare)]);
+                self.add(field_set(text, NEXT));
+                self.add_all([I::LocalGet(0), I::GlobalSet(spare)]);
+                self.add_all([I::GlobalGet(count), I::I32Const(1), I::I32Add]);
+                self.add(I::GlobalSet(count));
+                self.close();
                 self.close();
                 self.add_all([I::LocalGet(0), field_get(text, USED)]);
                 self.add_all([I::ArrayNewDefault(string), I::LocalTee(out), I::I32Const(0)]);
@@ -459,15 +601,30 @@ impl Builder<'_, '_> {
                 self.add_all([I::LocalGet(0), field_get(text, USED), copy]);
                 self.add(I::LocalGet(out));
             }
+            // The digits go straight into the text.
+            Helper::WriteInt => {
+                let (start, end) = (self.local(int), self.local(int));
+                let bytes = self.local(reference(string));
+                let digits = self.digits_of(1);
+                self.add_all([I::LocalGet(digits.negative), I::LocalGet(digits.count)]);
+                self.add_all([I::I32Add, I::LocalSet(end)]);
+                self.reserve(end);
+                self.add_all([I::LocalGet(0), field_get(text, BYTES), I::LocalSet(bytes)]);
+                self.add_all([I::LocalGet(0), field_get(text, USED), I::LocalSet(start)]);
+                self.add(I::LocalGet(digits.negative));
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(bytes), I::LocalGet(start)]);
+                self.add_all([I::I32Const(b'-'.into()), I::ArraySet(string)]);
+                self.close();
+                self.add_all([I::LocalGet(0), I::LocalGet(start), I::LocalGet(end)]);
+                self.add_all([I::I32Add, I::LocalTee(end), field_set(text, USED)]);
+                self.write_digits(bytes, end, digits.magnitude);
+            }
             // The runtime writes the digits to the free memory.
-            Helper::WriteInt | Helper::WriteFloat => {
+            Helper::WriteFloat => {
                 self.add_all([I::LocalGet(0), I::LocalGet(1)]);
                 self.scratch_address();
-                let runtime = &self.context.runtime;
-                self.add(I::Call(match helper {
-                    Helper::WriteInt => runtime.int_text,
-                    _ => runtime.float_text,
-                }));
+                self.add(I::Call(self.context.runtime.float_text));
                 self.help(Helper::AppendMemory);
             }
             Helper::WriteQuoted => {

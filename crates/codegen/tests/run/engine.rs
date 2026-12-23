@@ -84,6 +84,19 @@ pub fn map_room(source: &str) -> u32 {
     ran.map_room.expect("the module measures")
 }
 
+/// How many objects a compiled program made for text to grow in. The output
+/// has to be the same as in the interpreter.
+pub fn texts(source: &str) -> u32 {
+    let file = SourceFile::new("test.nwa", source);
+    let options = Options { measure: true };
+    let module = compile_with(&checked(&file), &file, options);
+    let ran = try_run(&module.module, Closed::Never);
+    let ran = ran.unwrap_or_else(|TooBig| panic!("{}\n{source}", TooBig.message()));
+    let (interpreted, _) = interpret(&file);
+    assert_eq!(ran.seen, interpreted, "compiled, interpreted\n{source}");
+    ran.texts.expect("the module measures")
+}
+
 /// How many items a program copied because one side of a shared value
 /// changed: as WebAssembly, and in the interpreter. The output has to be the
 /// same.
@@ -229,6 +242,7 @@ pub struct Ran {
     pub seen: Seen,
     pub copied: Option<u64>,
     pub map_room: Option<u32>,
+    pub texts: Option<u32>,
 }
 
 pub fn try_run(module: &[u8], closed: Closed) -> Result<Ran, TooBig> {
@@ -273,10 +287,13 @@ pub fn try_run(module: &[u8], closed: Closed) -> Result<Ran, TooBig> {
     let copied = copied.and_then(|global| global.get(&mut store).i64());
     let room = instance.get_global(&mut store, "map_room");
     let room = room.and_then(|global| global.get(&mut store).i32());
+    let texts = instance.get_global(&mut store, "texts");
+    let texts = texts.and_then(|global| global.get(&mut store).i32());
     Ok(Ran {
         seen: store.into_data().seen,
         copied: copied.map(|count| count as u64),
         map_room: room.map(|room| room as u32),
+        texts: texts.map(|texts| texts as u32),
     })
 }
 

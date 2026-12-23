@@ -48,8 +48,6 @@ pub(crate) struct Runtime {
     pub write_text: u32,
     /// `fail(start, length)`
     pub fail: u32,
-    /// `int_text(value, at)` gives the length.
-    pub int_text: u32,
     /// `float_text(value, at)` gives the length.
     pub float_text: u32,
     /// `is_int(start, length)`
@@ -145,7 +143,6 @@ impl Runtime {
             panic_text: export("panic_text"),
             write_text: export("write_text"),
             fail: export("fail"),
-            int_text: export("int_text"),
             float_text: export("float_text"),
             is_int: export("is_int"),
             parse_int: export("parse_int"),

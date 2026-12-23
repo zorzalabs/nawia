@@ -1,6 +1,6 @@
 //! Strings: joining, comparing, text of values, and the texts of panics.
 
-use crate::engine::{both, output, panic_message};
+use crate::engine::{both, output, panic_message, texts};
 
 #[test]
 fn literals_and_joining() {
@@ -98,6 +98,99 @@ fn long_text() {
     );
     let seen = output(source);
     assert_eq!(seen.len(), 10 * (1 << 14) + 1 + 5);
+}
+
+/// The compiled program writes the digits of an Int itself. So every number
+/// of digits is tried, and the largest and the smallest Int.
+#[test]
+fn ints_as_text() {
+    let mut numbers = vec![i64::MAX, i64::MIN, i64::MIN + 1];
+    let mut power: i64 = 1;
+    for _ in 0..19 {
+        numbers.extend([power - 1, power, power + 1, -power, 1 - power, -power - 1]);
+        power = power.saturating_mul(10);
+    }
+    let mut code = String::new();
+    let mut wanted = String::new();
+    for n in numbers {
+        code.push_str(&format!(
+            "  print(\"{{{n}}}|{{[{n}]}}|\" + ({n}).to_string())\n"
+        ));
+        wanted.push_str(&format!("{n}|[{n}]|{n}\n"));
+    }
+    assert_eq!(output(body!(code)), wanted);
+}
+
+/// Text grows in an object, and a String is made of it at the end. The next
+/// text uses the same object again. Without that, each `"{n}"` leaves two
+/// dead objects behind, and a program that builds many Strings is slow.
+#[test]
+fn text_grows_in_the_same_object_again() {
+    let source = body!(
+        r#"  var total = 0
+  for n in 0..20000 {
+    total += "w{n}".length() + "{n}: {n * 2} and {true}".length()
+  }
+  print(total)
+  print([1, 2, 3].to_string() + "{[1.5]}" + ["a", "b"].join(", "))"#
+    );
+    assert_eq!(texts(source), 1);
+}
+
+/// Code inside of a `"{...}"` can build text of its own, so several texts
+/// grow at the same time. Each of them is used again.
+#[test]
+fn texts_inside_of_texts_are_used_again() {
+    let source = r#"
+struct Money { cents: Int }
+
+fn to_string(money: Money) -> String {
+  "{money.cents / 100}.{money.cents % 100} zł"
+}
+
+fn label(money: Money) -> String {
+  "<{money}>"
+}
+
+fn main() {
+  var total = 0
+  for n in 0..5000 {
+    total += "{label(Money { cents: n })} and {Money { cents: n + 1 }}".length()
+  }
+  print(total)
+  print("{label(Money { cents: 1250 })} and {Money { cents: 99 }}")
+}
+"#;
+    assert_eq!(texts(source), 3);
+}
+
+/// Only a few texts wait for their next use, and only short ones. So what
+/// was needed once is not held for the rest of the program.
+#[test]
+fn long_and_deep_texts_are_not_kept() {
+    let deep = r#"
+fn nest(depth: Int) -> String {
+  if depth == 0 { "x" } else { "({nest(depth - 1)})" }
+}
+
+fn main() {
+  print(nest(50))
+  print(nest(50).length())
+}
+"#;
+    // 50 the first time. The second time 8 of them are still there.
+    assert_eq!(texts(deep), 50 + 42);
+    let long = body!(
+        r#"  var big = "0123456789"
+  for _ in 0..10 { big += big }
+  var total = 0
+  for _ in 0..100 {
+    total += "{big}{big}".length() + "{total}".length()
+  }
+  print(total)"#
+    );
+    // One for each long text, and one for all the short ones.
+    assert_eq!(texts(long), 101);
 }
 
 #[test]
