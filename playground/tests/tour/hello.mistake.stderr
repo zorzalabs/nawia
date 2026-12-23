@@ -1,0 +1,14 @@
+error[E0001]: this string never ends
+
+  main.nwa:4:9
+
+  4 |   print("Hello, world!)
+    |         ^ it starts here
+
+  A string has to end on the line where it starts. For a line break in the
+  text, write `\n`.
+
+  help: add the missing quote
+
+  4 |   print("Hello, world!")
+    |                       ~

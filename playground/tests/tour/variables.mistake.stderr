@@ -1,0 +1,14 @@
+error[E0207]: `bugs` can't change, because it was made with `let`
+
+  main.nwa:6:3
+
+  3 |   let bugs = 3
+    |       ---- it is declared here
+  ...
+  6 |   bugs -= 1
+    |   ^^^^ this would change it
+
+  help: to let it change, write `var`
+
+  3 |   var bugs = 3
+    |   ~~~

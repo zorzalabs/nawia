@@ -1,0 +1,18 @@
+error[E0310]: nobody looks at this Result
+
+  main.nwa:10:3
+
+  10 |   withdraw(balance, amount)
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Result<Int, BankError>
+
+  If it is an `Err`, the program would go on as if nothing had happened.
+
+  help: to return early if it is an `Err`, write `?`
+
+  10 |   let _ = withdraw(balance, amount)?
+     |   ~~~~~~~~                         ~
+
+  help: if it really doesn't matter, say so
+
+  10 |   let _ = withdraw(balance, amount)
+     |   ~~~~~~~~

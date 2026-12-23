@@ -14,6 +14,7 @@ import { nawia } from "./language";
 import { lines, styled, summary, type Message } from "./messages";
 import { decode, encode } from "./share";
 import type { Job, Report } from "./protocol";
+import { lessonIn, Tour } from "./tour";
 import welcome from "./welcome.nwa?raw";
 import "./style.css";
 
@@ -91,9 +92,13 @@ const extensions: Extension[] = [
     if (!update.docChanged) return;
     clearTimeout(checkTimer);
     checkTimer = window.setTimeout(checkNow, 250);
-    exampleSelect.value = nameOf(update.state.doc.toString());
+    const source = update.state.doc.toString();
+    exampleSelect.value = nameOf(source);
+    tour.changed(source);
+    // What someone writes is kept, but a lesson must not take its place.
+    if (tour.running) return;
     try {
-      localStorage.setItem(DRAFT, update.state.doc.toString());
+      localStorage.setItem(DRAFT, source);
     } catch {
       // A private window may have no storage. Then nothing is kept.
     }
@@ -119,6 +124,30 @@ function code(): string {
 function setCode(text: string) {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
 }
+
+/// The last code typed in this browser, or the program for a first visit.
+function draft(): string {
+  try {
+    return localStorage.getItem(DRAFT) ?? welcome;
+  } catch {
+    // No storage, so no draft.
+    return welcome;
+  }
+}
+
+/// Shows another program, and nothing of what the one before it printed.
+function open(source: string) {
+  stop();
+  setCode(source);
+  const hint = document.createElement("span");
+  hint.className = "hint";
+  hint.textContent = "Press Run to see what the program prints.";
+  output.replaceChildren(hint);
+  setStatus("", "");
+  checkNow();
+}
+
+const tour = new Tour({ code, show: open, leave: () => open(draft()) });
 
 // Messages.
 
@@ -164,7 +193,7 @@ function show(messages: Message[]) {
       item.className = `message ${message.severity}`;
       item.tabIndex = 0;
       item.title = "Show this place in the code";
-      item.append(rendered(message));
+      item.append(rendered(message), ...fixButtons(message));
       const go = () => {
         const from = clamp(message.main.from);
         view.dispatch({
@@ -203,6 +232,23 @@ function fixes(message: Message): Action[] {
         view.dispatch({ changes: help.edits.map((e) => ({ from: e.from, to: e.to, insert: e.insert })) });
       },
     }));
+}
+
+/// The same fixes as buttons below a message, where a finger finds them too.
+function fixButtons(message: Message): HTMLElement[] {
+  const actions = fixes(message);
+  return actions.map((action) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fix";
+    button.textContent = actions.length === 1 ? "Apply the fix" : `Apply: ${action.name}`;
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      action.apply(view, 0, 0);
+      checkNow();
+    });
+    return button;
+  });
 }
 
 // Running.
@@ -385,10 +431,9 @@ function fillExamples() {
   );
   exampleSelect.addEventListener("change", () => {
     const name = exampleSelect.value;
-    setCode(name === "welcome" ? welcome : examples[name]);
+    tour.end(true);
     history.replaceState(null, "", location.pathname + location.search);
-    output.replaceChildren();
-    setStatus("", "");
+    open(name === "welcome" ? welcome : examples[name]);
   });
 }
 
@@ -434,14 +479,9 @@ async function start() {
   runButton.disabled = true;
   formatButton.disabled = true;
   const [shared] = await Promise.all([decode(location.hash), init()]);
-  let draft: string | null = null;
-  try {
-    draft = localStorage.getItem(DRAFT);
-  } catch {
-    // No storage, so no draft.
-  }
-  if (shared.kind === "code") setCode(shared.code);
-  else setCode(draft ?? welcome);
+  const lesson = lessonIn(location.hash);
+  if (lesson) tour.start(lesson);
+  else setCode(shared.kind === "code" ? shared.code : draft());
   runButton.disabled = false;
   formatButton.disabled = false;
   setStatus("", "");
@@ -460,7 +500,10 @@ shareButton.addEventListener("click", share);
 // A link pasted into the address bar of an open playground changes only the
 // part after `#`, and the page doesn't load again.
 window.addEventListener("hashchange", async () => {
+  const lesson = lessonIn(location.hash);
+  if (lesson) return tour.start(lesson);
   const shared = await decode(location.hash);
+  if (shared.kind === "code") tour.end(true);
   if (shared.kind === "code" && shared.code !== code()) setCode(shared.code);
   if (shared.kind === "broken") {
     output.replaceChildren();

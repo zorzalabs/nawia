@@ -1,0 +1,10 @@
+fn main() {
+  var scores = [12, 7, 30]
+  scores.push(21)
+  print("{scores.length()} scores, sorted: {scores.sorted()}")
+
+  let before = scores
+  scores[0] = 99
+  print("before: {before}")
+  print("after:  {scores}")
+}

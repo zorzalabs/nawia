@@ -1,0 +1,21 @@
+fn main() {
+  for i in 1..=15 {
+    if i % 15 == 0 {
+      print("FizzBuzz")
+    } else if i % 3 == 0 {
+      print("Fizz")
+    } else if i % 5 == 0 {
+      print("Buzz")
+    } else {
+      print(i)
+    }
+  }
+
+  var n = 27
+  var steps = 0
+  whlie n != 1 {
+    n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+    steps += 1
+  }
+  print("27 needs {steps} steps to get to 1")
+}

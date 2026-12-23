@@ -1,0 +1,11 @@
+error[E0115]: closures are written with `fn`
+
+  main.nwa:4:32
+
+  4 |   let long = words.filter(word => word.length() > 3)
+    |                                ^^ this is how another language writes them
+
+  help: write it like this
+
+  4 |   let long = words.filter(fn(word) { word.length() > 3 })
+    |                           ~~~~~~~~ ~~                 ~~

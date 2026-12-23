@@ -1,0 +1,10 @@
+error[E0301]: this `if` should give an Int, but it has no `else`
+
+  main.nwa:3:3
+
+  2 | fn gcd(a: Int, b: Int) -> Int {
+    |                           --- `gcd` says it returns an Int
+  3 |   if b == 0 { a }
+    |   ^^ what if the condition is false?
+
+  help: add an `else { ... }` with a value for that case

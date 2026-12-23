@@ -1,0 +1,13 @@
+error[E0309]: a field of this Planet has no value
+
+  main.nwa:8:14
+
+  1 | struct Planet { name: String, moons: Int }
+    |        ------ it is declared here
+  ...
+  8 |   var mars = Planet { name: "Mars" }
+    |              ^^^^^^ missing: `moons`
+
+  Every field needs a value. If one can be missing, make it an `Option`.
+
+  help: add `moons: ...` between the braces

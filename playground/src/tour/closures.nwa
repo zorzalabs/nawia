@@ -1,0 +1,15 @@
+fn main() {
+  let words = ["owl", "raven", "fox", "wolf"]
+
+  let long = words.filter(fn(word) { word.length() > 3 })
+  print(long)
+
+  let loud = words
+    .map(fn(word) { word.to_upper() })
+    .join(", ")
+  print(loud)
+
+  var letters = 0
+  words.each(fn(word) { letters += word.length() })
+  print("{letters} letters")
+}

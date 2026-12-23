@@ -1,0 +1,11 @@
+fn main() {
+  let ages = ["Ada": 36, "Alan": 41]
+
+  match ages.get("Ada") {
+    Some(age) => print("Ada is {age}"),
+    None => print("Ada is not in the map"),
+  }
+
+  let age: Int = ages.get("Grace")
+  print("Grace is {age}")
+}

@@ -1,0 +1,13 @@
+error[E0304]: Array<Int> has no method called `lenght`
+
+  main.nwa:4:18
+
+  2 |   var scores = [12, 7, 30]
+  3 |   scores.push(21)
+  4 |   print("{scores.lenght()} scores, sorted: {scores.sorted()}")
+    |                  ^^^^^^ not a method of Array<Int>
+
+  help: did you mean `length`?
+
+  4 |   print("{scores.length()} scores, sorted: {scores.sorted()}")
+    |                  ~~~~~~

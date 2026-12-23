@@ -1,0 +1,9 @@
+fn main() {
+  let price = 12.5
+  let count = 3
+  print("{count} for {price * count.to_float()}")
+
+  let text = "40"
+  let number = text.parse_int().unwrap_or(0)
+  print(number + 2)
+}

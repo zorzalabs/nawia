@@ -1,0 +1,21 @@
+enum BankError { NotEnough(Int) }
+
+fn withdraw(balance: Int, amount: Int) -> Result<Int, BankError> {
+  if amount > balance { return Err(NotEnough(amount - balance)) }
+  Ok(balance - amount)
+}
+
+/// Each `?` takes the value out, or returns the error at once.
+fn pay_twice(balance: Int, amount: Int) -> Result<Int, BankError> {
+  withdraw(balance, amount)
+  withdraw(balance, amount)
+}
+
+fn main() {
+  for amount in [30, 70] {
+    match pay_twice(100, amount) {
+      Ok(left) => print("paid {amount} twice, {left} left"),
+      Err(NotEnough(missing)) => print("{missing} missing"),
+    }
+  }
+}

@@ -80,3 +80,19 @@ export function programs(): { name: string; source: string; stdout: string; stde
       return { name, source: read("nwa"), stdout: read("stdout"), stderr: read("stderr") };
     });
 }
+
+/// What the lessons of the tour print, and what their mistakes do. A test of
+/// the CLI writes these files.
+export function lesson(name: string) {
+  const read = (file: string) => readFileSync(`${root}/playground/${file}`, "utf8");
+  return {
+    code: read(`src/tour/${name}.nwa`),
+    mistake: read(`src/tour/${name}.mistake.nwa`),
+    stdout: read(`tests/tour/${name}.stdout`),
+    stderr: read(`tests/tour/${name}.mistake.stderr`),
+  };
+}
+
+export const lessonNames = readdirSync(`${root}/playground/src/tour`)
+  .filter((file) => file.endsWith(".nwa") && !file.endsWith(".mistake.nwa"))
+  .map((file) => file.replace(/\.nwa$/, ""));

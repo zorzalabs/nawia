@@ -1,0 +1,13 @@
+error[E0323]: `for (key, value)` works only on the entries of a map
+
+  main.nwa:8:8
+
+  8 |   for (word, count) in counts {
+    |        ^^^^^^^^^^^     ------ this is a Map<String, Int>
+    |        |
+    |        these two names stand for a key and its value
+
+  help: `entries` gives each key of a map with its value
+
+  8 |   for (word, count) in counts.entries() {
+    |                              ~~~~~~~~~~

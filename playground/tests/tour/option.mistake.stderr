@@ -1,0 +1,11 @@
+error[E0301]: this should be an Int, but it is an Option<Int>
+
+  main.nwa:9:18
+
+  9 |   let age: Int = ages.get("Grace")
+    |            ---   ^^^^^^^^^^^^^^^^^ this is an Option<Int>
+    |            |
+    |            the type Int is written here
+
+  help: there may be no value. Use `match` to handle both cases, or
+  `unwrap_or` to say what to use instead

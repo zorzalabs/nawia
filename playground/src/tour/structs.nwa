@@ -1,0 +1,13 @@
+struct Planet { name: String, moons: Int }
+
+fn describe(planet: Planet) -> String {
+  "{planet.name} has {planet.moons} moons"
+}
+
+fn main() {
+  var mars = Planet { name: "Mars", moons: 1 }
+  mars.moons += 1
+  print(describe(mars))
+  print(mars.describe())
+  print(mars)
+}

@@ -1,0 +1,11 @@
+error[E0128]: this looks like a misspelled `while`
+
+  main.nwa:16:3
+
+  16 |   whlie n != 1 {
+     |   ^^^^^ `whlie` has no meaning here
+
+  help: did you mean `while`?
+
+  16 |   while n != 1 {
+     |   ~~~~~

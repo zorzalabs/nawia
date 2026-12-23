@@ -1,0 +1,18 @@
+enum Shape {
+  Circle(Float),
+  Square(Float),
+  Rect(Float, Float),
+}
+
+fn area(shape: Shape) -> Float {
+  match shape {
+    Circle(r) => pi * r * r,
+    Square(side) => side * side,
+  }
+}
+
+fn main() {
+  for shape in [Circle(1.0), Square(2.0), Rect(3.0, 4.0)] {
+    print("{shape} has an area of {area(shape).to_fixed(2)}")
+  }
+}

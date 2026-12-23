@@ -1,0 +1,15 @@
+error[E0303]: `*` doesn't work on a Float and an Int
+
+  main.nwa:4:29
+
+  4 |   print("{count} for {price * count}")
+    |                       ----- ^ ----- this is an Int
+    |                       |
+    |                       this is a Float
+
+  Types never convert by themselves, not even numbers.
+
+  help: turn the Int into a Float
+
+  4 |   print("{count} for {price * count.to_float()}")
+    |                                    ~~~~~~~~~~~

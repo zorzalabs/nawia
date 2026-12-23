@@ -1,0 +1,5 @@
+// A program starts in `main`.
+
+fn main() {
+  print("Hello, world!")
+}

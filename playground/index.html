@@ -27,10 +27,26 @@
           <span class="hidden">Example</span>
           <select id="example"></select>
         </label>
+        <button id="tour" type="button" title="Learn Nawia in 13 short lessons" aria-pressed="false">Tour</button>
       </div>
       <button id="theme" class="quiet" type="button" title="Switch between light and dark">Dark</button>
     </header>
     <main>
+      <section id="lesson" class="lesson" aria-label="Lesson" hidden>
+        <div class="lesson-head">
+          <label>
+            <span class="hidden">Lesson</span>
+            <select id="lesson-list"></select>
+          </label>
+          <button id="lesson-close" class="quiet" type="button" title="Leave the tour, and go back to your program">Leave the tour</button>
+        </div>
+        <div id="lesson-text"></div>
+        <p class="mistake"><button id="mistake" type="button">Make the mistake</button> <span id="mistake-text"></span></p>
+        <div class="lesson-steps">
+          <button id="lesson-back" type="button">Back</button>
+          <button id="lesson-next" type="button">Next</button>
+        </div>
+      </section>
       <section class="editor" aria-label="Code">
         <div id="editor"></div>
       </section>

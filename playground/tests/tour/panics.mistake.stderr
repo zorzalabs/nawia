@@ -1,0 +1,8 @@
+panic: an Int can't be divided by zero
+
+  main.nwa:2:3
+
+  2 |   numbers.fold(0, fn(sum, n) { sum + n }) / numbers.length()
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 0 / 0
+
+  help: if this number can be zero, check it first

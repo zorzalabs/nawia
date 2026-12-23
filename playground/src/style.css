@@ -194,6 +194,21 @@ main {
   min-height: 0;
 }
 
+/* With a lesson, the first row is as high as the lesson needs, and the code
+   and its messages get all the rest. */
+body[data-tour] main {
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "lesson output"
+    "editor messages";
+}
+
+/* A long output scrolls, and doesn't make that row higher. */
+body[data-tour] .output {
+  height: 0;
+  min-height: 100%;
+}
+
 .editor {
   grid-area: editor;
   min-height: 0;
@@ -340,6 +355,87 @@ pre.rendered .line {
   color: var(--muted);
 }
 
+/* A fix that can be applied, below its message. */
+
+button.fix {
+  margin: 0.55rem 0.5rem 0 0;
+  border-color: var(--help);
+  background: transparent;
+  color: var(--help);
+}
+
+button.fix:hover {
+  background: color-mix(in srgb, var(--panel) 85%, var(--help));
+}
+
+/* The tour: a lesson above the code. */
+
+button[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.lesson {
+  grid-area: lesson;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 0.6rem 1rem 0.8rem;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.lesson[hidden] {
+  display: none;
+}
+
+.lesson-head,
+.lesson-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lesson-head button {
+  white-space: nowrap;
+}
+
+.lesson-head label {
+  min-width: 0;
+}
+
+.lesson-head select {
+  max-width: 100%;
+  font-weight: 650;
+}
+
+.lesson p {
+  max-width: 40rem;
+  margin: 0.6rem 0;
+}
+
+.lesson code {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper) 70%, var(--line));
+  font-family: var(--code);
+  font-size: 0.88em;
+}
+
+.lesson a {
+  color: var(--focus);
+}
+
+.lesson .mistake {
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--error);
+}
+
+#mistake {
+  margin-right: 0.35rem;
+  border-color: var(--error);
+  color: var(--error);
+}
+
 /* The editor. */
 
 .cm-editor {
@@ -480,6 +576,21 @@ pre.rendered .line {
 
   .bar {
     padding: 0.5rem 0.75rem;
+  }
+
+  .lesson {
+    max-height: none;
+    border-right: none;
+  }
+
+  /* The programs of the tour are short, and the message has to be near. */
+  body[data-tour] .editor {
+    height: 46vh;
+  }
+
+  body[data-tour] .output {
+    height: auto;
+    min-height: 0;
   }
 
   /* The name and the theme on the first row, the buttons on the second. */

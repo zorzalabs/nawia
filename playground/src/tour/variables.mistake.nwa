@@ -1,0 +1,8 @@
+fn main() {
+  let name = "Weles"
+  let bugs = 3
+  print("{name} has {bugs} bugs")
+
+  bugs -= 1
+  print("Now there are {bugs}, and {bugs * 7} next week")
+}

@@ -1,0 +1,14 @@
+error[E0401]: this `match` doesn't cover `Rect(_, _)`
+
+  main.nwa:8:3
+
+  8 |   match shape {
+    |   ^^^^^^^^^^^ what should happen in this case?
+
+  help: add the missing case. The `panic` is only there until you write the
+  code
+
+  10 |     Square(side) => side * side,
+     |                                 ~
+  11 |     Rect(_, _) => panic("not written yet"),
+     |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

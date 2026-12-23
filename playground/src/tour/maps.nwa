@@ -1,0 +1,11 @@
+fn main() {
+  let text = "the owl and the fox and the wolf"
+  var counts: Map<String, Int> = [:]
+  for word in text.split(" ") {
+    counts[word] = counts.get(word).unwrap_or(0) + 1
+  }
+
+  for (word, count) in counts.entries() {
+    print("{word}: {count}")
+  }
+}
