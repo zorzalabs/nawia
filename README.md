@@ -109,6 +109,8 @@ wasmtime life.wasm
 
 There are more programs in [examples](examples).
 
+`node bench/run.mjs` measures how fast programs run: in the interpreter, and as WebAssembly in wasmtime and in V8. It needs [Node](https://nodejs.org). The numbers and what they led to are in the [design](docs/DESIGN.md) under "Speed".
+
 To work on the VS Code extension, you also need [Node](https://nodejs.org). Its tests download a VS Code of their own, so they don't touch yours:
 
 ```sh

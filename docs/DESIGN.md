@@ -184,9 +184,9 @@ For the browsers, the playground has a page that does the same check with a real
 | Firefox 162.0.1 (Playwright's build, on Linux in CI) | 6.4 s |
 | WebKit 27.2 (Playwright's build) | 1.4 s |
 | Safari 27.3 on macOS 27.3 | 2.2 s |
-| wasmtime 51.0.1, the same program with `nawia run --wasm` | 8.7 s, using 15 MB |
+| wasmtime 52.0.1, the same program with `nawia run --wasm` | 8.4 s, using 16 MB |
 
-The tests of the playground run this check in Chromium, Firefox and WebKit in CI, and `tests/safari.ts` runs it in the real Safari. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
+The tests of the playground run this check in Chromium, Firefox and WebKit in CI, and `tests/safari.ts` runs it in the real Safari. One thing to watch: the wasmtime 51 API docs still call its copying collector unfinished, yet it is the default and passed this test. It was correct but had a fault that cost a lot of time, which 52 fixed (see "Speed" below). The programs we build don't depend on which collector runs them. Nawia values can form a cycle only through a closure that captures a `var` holding that same closure, so cycles are rare.
 
 We would reconsider if a target without WasmGC became important. Only `nawia-codegen` would change.
 
@@ -320,6 +320,64 @@ A function value is an object whose first field is a reference to code. That cod
 
 So unlike the interpreter (§7), a compiled program uses the call stack to compare or print a value that is nested very deeply, such as a list of a million `Node(1, Node(2, ...))`. If the stack runs out, the program stops with "calls are nested too deeply". Building, passing around and freeing such a value is fine.
 
+### Building text
+
+Interpolation, `join` and the text of a value (`print`, `to_string`) write into a text: an object with a byte array that doubles when it is full, and a count of the bytes in use. At the end the bytes are copied into a String of the exact length.
+
+A program that makes a million short Strings would make a million of these objects and arrays too, twice the garbage of the Strings themselves. So a text that is done goes on a list of spare ones, and the next one that is needed comes from there. A text inside a text (the `"{b}"` in `"a {f("{b}")}"`) takes a second one. The list holds at most 8 texts, and none with room for more than 4,096 bytes, so that one long text doesn't stay in memory for the rest of the run. A long text that is exactly full becomes the String as it is, without a copy.
+
+The digits of an `Int` are written into the text right by the program: it counts them, then fills them in from the back. Only `Float`s go through the runtime and the memory. Tests count the texts that a program makes, in the same way as the copies for copy on write.
+
+### Searching text
+
+`contains`, `index_of`, `split` and `replace` share one search. It looks first at the byte under the end of the text it looks for. If that byte is wrong, and the byte behind it is nowhere in that text at all, nothing can start before it, and the search jumps over the whole stretch. Which bytes are in the text is kept as 64 bits, one for each value of the lowest six bits of a byte. Two bytes can share a bit, which makes a jump shorter but never wrong. A test searches every short text in every text that is a bit longer, over letters of one, two and four bytes, and compares all results with the interpreter.
+
+### Speed
+
+**The rule:** a compiled program is never slower than the interpreter, and a typical one is clearly faster. `node bench/run.mjs` checks it. It runs every program in `bench/programs` and every example three ways: in the interpreter, as WebAssembly in wasmtime (`nawia run --wasm`), and as WebAssembly in V8, the engine of Chrome, through Node. A time is that of the whole process, with starting up and compiling, and the best of several runs. The output must be the same all three ways. If a program is slower when compiled, the command says so and ends with exit code 1. Programs that end in under 0.05 s are left out of the rule: there the time is that of starting up. It is a command and not a test, because times on a shared CI machine say little.
+
+Before and after the work on speed, on an Apple M1 in December 2026, in seconds:
+
+| Program | Interpreter | wasmtime before | wasmtime after | V8 before | V8 after | Module before | Module after |
+|---|---|---|---|---|---|---|---|
+| `arrays_kept` | 0.128 | 0.134 | 0.052 | 0.091 | 0.093 | 33.4 KB | 15.7 KB |
+| `closures` | 1.310 | 0.179 | 0.158 | 0.070 | 0.071 | 35.0 KB | 17.1 KB |
+| `copy_on_write` | 0.523 | 0.182 | 0.087 | 0.072 | 0.075 | 39.3 KB | 21.4 KB |
+| `maps` | 0.371 | 0.124 | 0.081 | 0.095 | 0.081 | 37.3 KB | 19.6 KB |
+| `numbers` | 1.255 | 0.085 | 0.068 | 0.065 | 0.066 | 34.9 KB | 34.8 KB |
+| `recursion` | 1.471 | 0.502 | 0.087 | 0.095 | 0.096 | 35.1 KB | 17.2 KB |
+| `strings_dropped` | 0.156 | 0.105 | 0.052 | 0.104 | 0.059 | 32.5 KB | 14.8 KB |
+| `strings_kept` | 0.166 | **0.855** | 0.083 | 0.150 | 0.085 | 33.2 KB | 15.5 KB |
+| `text` | 0.333 | 0.298 | 0.186 | 0.230 | 0.199 | 74.4 KB | 74.9 KB |
+| `text_search` | 0.154 | **0.892** | **0.294** | **0.564** | **0.297** | 36.1 KB | 18.5 KB |
+| `word_count` | 0.436 | **0.962** | 0.170 | 0.200 | 0.150 | 35.3 KB | 17.6 KB |
+| `examples/bank` | 0.003 | 0.034 | 0.010 | 0.030 | 0.031 | 38.6 KB | 20.9 KB |
+| `examples/fizzbuzz` | 0.002 | 0.026 | 0.007 | 0.032 | 0.030 | 31.8 KB | 14.0 KB |
+| `examples/json` | 0.004 | 0.060 | 0.019 | 0.032 | 0.032 | 85.0 KB | 85.2 KB |
+| `examples/life` | 0.006 | 0.033 | 0.010 | 0.031 | 0.031 | 39.8 KB | 22.1 KB |
+| `examples/primes` | 0.019 | 0.028 | 0.012 | 0.032 | 0.032 | 33.7 KB | 33.6 KB |
+| `examples/shapes` | 0.003 | 0.032 | 0.013 | 0.031 | 0.031 | 34.7 KB | 34.7 KB |
+
+Bold means slower than the interpreter. The examples end too soon to count: what they show is the start of the engine. Node takes 0.03 s for each of them, and nearly all of that is its own start.
+
+**The slow case** was a program that keeps many Strings alive, such as `xs.push("w{i}")` a million times. In wasmtime 51 it took 0.86 s, in the interpreter 0.17 s, and in V8 0.15 s. So it was not the code of the program. With wasmtime's collector turned off, the same module ran in 0.11 s. The cause was how the collector of wasmtime 51 chose between collecting and growing: it made its heap bigger only when a collection left it almost full. Each String that the program kept came with about twice its size in garbage, so every collection freed two thirds of the heap, which looked like enough. The heap stayed small, and the collector ran about 30 times before each doubling, each time copying everything that was alive. A million Strings took 320 collections, where a million arrays, which leave less garbage, took 24. V8 never had this fault. wasmtime 52 fixed it, so the fix here was to use 52, and the versions before it are ruled out in `Cargo.toml`. The same change made the `recursion` row more than four times as fast.
+
+What else changed, each with the row that shows it:
+
+- **Text is built in an object that is used again**, and the digits of an `Int` are written in place (see "Building text"). `strings_dropped` went from 0.104 s to 0.059 s in V8.
+- **The search jumps** (see "Searching text"). `text_search` went from 0.89 s to 0.29 s in wasmtime.
+- **wasmtime compiles on all cores.** That is its `parallel-compilation` feature. `nawia run --wasm` of `fizzbuzz` went from 27 ms to 11 ms, of `json` from 59 ms to 20 ms. It is in the command line tool only, where threads are allowed.
+- **A runtime without the printing of Floats** for programs that don't need it (see "Printing floats, and the runtime"). Most modules lost 18 KB, which is more than half.
+
+Looked at and left alone:
+
+- **The optimization level of wasmtime.** The default, for speed, is the best of the three. Without optimization almost every program runs a bit slower, and none starts faster by an amount that counts. Inlining between functions made every program slower, and it can take frames out of the stack that the message for nested calls counts.
+- **A cache for `nawia run --wasm`.** After the change above, a whole run of an example takes 7 to 19 ms, with starting the engine and compiling. A cache would need files, a rule for when they are stale, and either more dependencies or `unsafe` code to load compiled code. It is not worth that.
+- **The interpreter.** Variables are already slots with a number, not names. In a program that does little but call functions, about a fifth of the time goes into the list of arguments that each call makes. Passing them without a list would make the code that the spec is checked against harder to read, for a backend that is the slow one by design.
+- **Closures in wasmtime** take twice as long as in V8 (`closures`). The time is in the call through a reference, which is slower in wasmtime. The program has no cheaper way to call a function that it only knows as a value.
+
+**The one exception** is searching in a long text, the `text_search` row. A compiled program reads a String one byte at a time, and the engine checks every read against the length. The interpreter searches with the code of Rust's library, which looks at 16 bytes at once. WebAssembly has such instructions too, but only for linear memory, not for the arrays of the collector, and there is no fast way to move bytes from one to the other. The parts of that row, without building the page of 3.5 MB: 40 searches for a text that almost fits in many places take 0.02 s in the interpreter and 0.14 s in wasmtime; cutting the page up five times takes 0.04 to 0.08 s in the interpreter and 0.05 to 0.09 s compiled. Nawia programs can't read input, so a text of that size comes only from the program itself, and for texts of a few hundred bytes the difference is too small to measure. The program says in a comment that it is known to be slower and why, and the command prints that below the table and doesn't count it.
+
 ## 7. Interpreter and differential testing
 
 The interpreter is the reference: simple code that follows the spec line by line, slow but easy to trust.
@@ -431,6 +489,6 @@ Source files end in `.nwa`. Some old formats use it too (WindowBlinds animations
 
 ## 10. Dependencies
 
-Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. `serde_json`, in `nawia-lsp` only, reads and writes the JSON that editors speak. Reading JSON by hand is easy to get wrong, above all the escapes in strings. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
+Few, and each for a reason. In use: `unicode-width`, which knows how many columns a character takes in a terminal. Underlines need that, and the tables behind it are too big to write by hand. `wasm-encoder` writes the instructions and sections of modules. `libm` has the maths that must give the same digits everywhere (see §6). `wasm-bindgen`, in `nawia-wasm` only, makes the calls between JavaScript and the compiler, which would otherwise copy every String in and out of memory by hand. `serde_json`, in `nawia-lsp` only, reads and writes the JSON that editors speak. Reading JSON by hand is easy to get wrong, above all the escapes in strings. `wasmtime`, in the command line tool only, runs compiled programs for `nawia run --wasm`. It is big, but only with the engine inside can the tool turn a full stack into a message of Nawia. Its `parallel-compilation` feature brings `rayon` along, and makes the engine start in less than half the time (see "Speed" in §6). The tests of the backend use the same version with the same features, so cargo builds the engine once. Only for tests: `insta` (snapshots), `proptest` (random input), `wasmparser` (checking modules).
 
 The playground has its own few, from npm. CodeMirror is the editor: a good editor for code, with squiggles, tooltips and keys that also work on phones, is a project of its own. Vite makes the page, the worker and the compiler into static files for GitHub Pages. TypeScript checks the code of the page. Only for tests: Playwright, which drives three browser engines, and the types of Node.
