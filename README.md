@@ -220,6 +220,8 @@ Searching in very long texts is the one case where the interpreter wins. The [de
 
 Version 1 is small on purpose. It has no modules, no generics of your own, and no way to read input or files yet. The [end of the spec](docs/SPEC.md#11-not-in-version-1) has the whole list.
 
+Built with the help of Claude AI.
+
 ## License
 
 [MIT](LICENSE). A [Zorza Labs](https://github.com/zorzalabs) project.
