@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# `build.sh` compiles it, and the result is part of `nawia-codegen`.
+publish = false
 
 # Not the lints of the workspace: they forbid `unsafe`, and this crate reads and
 # writes the memory of a WebAssembly program. It is never part of the compiler.
