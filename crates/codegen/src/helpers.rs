@@ -34,6 +34,7 @@ pub(crate) enum Helper {
     Offset,
     StringSlice,
     MatchesAt,
+    Find,
     Contains,
     EndsWith,
     Chars,

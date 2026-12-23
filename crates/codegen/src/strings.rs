@@ -347,6 +347,7 @@ impl Builder<'_, '_> {
                 ("String.slice", vec![string, long, long, int], Some(string))
             }
             Helper::MatchesAt => ("String at a place", vec![string, string, int], Some(int)),
+            Helper::Find => ("find a String", vec![string, string, int], Some(int)),
             Helper::Contains => ("String.contains", vec![string, string], Some(int)),
             Helper::EndsWith => ("String.ends_with", vec![string, string], Some(int)),
             Helper::Chars => {

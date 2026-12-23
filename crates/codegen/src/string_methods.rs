@@ -94,22 +94,6 @@ impl Builder<'_, '_> {
         self.add_all([I::I32Const(0xc0), I::I32And, I::I32Const(0x80), I::I32Ne]);
     }
 
-    /// Puts 1 on the stack if the String in the second parameter is in the
-    /// first one at the position `at`, and 0 if not. `first` holds the first
-    /// byte of the second String. Most places are wrong from that byte on,
-    /// and then the search goes on without a call. There must be a byte at
-    /// the position.
-    pub fn found_at(&mut self, at: u32, first: u32) {
-        let string = self.context.layout.string;
-        self.add_all([I::LocalGet(0), I::LocalGet(at), I::ArrayGetU(string)]);
-        self.add_all([I::LocalGet(first), I::I32Eq]);
-        self.open(I::If(BlockType::Result(ValType::I32)));
-        self.add_all([I::LocalGet(0), I::LocalGet(1), I::LocalGet(at)]);
-        self.help(Helper::MatchesAt);
-        self.add_all([I::Else, I::I32Const(0)]);
-        self.close();
-    }
-
     /// The code of the functions for the methods. The String is the first
     /// parameter.
     pub fn string_method_body(&mut self, helper: &Helper) {
@@ -193,25 +177,138 @@ impl Builder<'_, '_> {
                 });
                 self.add(I::I32Const(1));
             }
-            // A character never starts in the middle of another one, so it
-            // is enough to compare bytes.
-            Helper::Contains => {
-                let (places, at, first) = (self.local(int), self.local(int), self.local(int));
-                // Nothing is in every text.
-                self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Eqz]);
-                give(self, 1);
-                self.add_all([I::LocalGet(1), I::I32Const(0), byte.clone()]);
-                self.add(I::LocalSet(first));
-                self.add_all([I::LocalGet(0), I::ArrayLen]);
-                self.add_all([I::LocalGet(1), I::ArrayLen, I::I32Sub]);
-                self.add_all([I::I32Const(1), I::I32Add, I::LocalTee(places)]);
-                self.add_all([I::I32Const(0), I::I32LeS]);
-                give(self, 0);
-                self.count_up(at, places, |code| {
-                    code.found_at(at, first);
-                    give(code, 1);
+            // (string, other, from): the position of the first byte at or
+            // behind `from` where `other` starts, or -1. A character never
+            // starts in the middle of another one, so it is enough to
+            // compare bytes.
+            //
+            // Looking at every place in turn is slow for a long text. So
+            // this looks at the byte under the end of `other` first. If it
+            // is the wrong one, and the byte behind it is in `other`
+            // nowhere at all, then nothing can start before that byte, and
+            // the search jumps over all of it. Which bytes are in `other` is
+            // kept as 64 bits: a byte sets the bit of its lowest six bits.
+            // Two bytes can share a bit, which only makes a jump shorter.
+            Helper::Find => {
+                let long = ValType::I64;
+                let (width, last_place, end) = (self.local(int), self.local(int), self.local(int));
+                let (last, shift, index) = (self.local(int), self.local(int), self.local(int));
+                let here = self.local(int);
+                let bit = self.local(long);
+                let at = 2;
+                // Nothing is found right where the search starts.
+                self.add_all([I::LocalGet(1), I::ArrayLen, I::LocalTee(width), I::I32Eqz]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(at), I::Return]);
+                self.close();
+                // The last place where `other` can start.
+                self.add_all([I::LocalGet(0), I::ArrayLen, I::LocalGet(width)]);
+                self.add_all([I::I32Sub, I::LocalTee(last_place)]);
+                self.add_all([I::LocalGet(at), I::I32LtS]);
+                give(self, -1);
+                self.add_all([I::LocalGet(width), I::I32Const(1), I::I32Sub]);
+                self.add(I::LocalSet(end));
+                self.add_all([I::LocalGet(1), I::LocalGet(end), byte.clone()]);
+                self.add(I::LocalSet(last));
+                // One byte: there is nothing to jump over.
+                self.add_all([I::LocalGet(end), I::I32Eqz]);
+                self.open(I::If(BlockType::Empty));
+                let round = self.open(I::Loop(BlockType::Empty));
+                self.add_all([I::LocalGet(0), I::LocalGet(at), byte.clone()]);
+                self.add_all([I::LocalGet(last), I::I32Eq]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(at), I::Return]);
+                self.close();
+                self.add_all([I::LocalGet(at), I::I32Const(1), I::I32Add]);
+                self.add_all([I::LocalTee(at), I::LocalGet(last_place), I::I32LeS]);
+                self.add(I::BrIf(self.distance(round)));
+                self.close();
+                self.add_all([I::I32Const(-1), I::Return]);
+                self.close();
+                // Sets the bit of the byte on the stack.
+                let note = |code: &mut Self| {
+                    code.add_all([I::I32Const(63), I::I32And, I::I64ExtendI32U]);
+                    code.add(I::LocalSet(bit));
+                    code.add_all([I::I64Const(1), I::LocalGet(bit), I::I64Shl]);
+                };
+                // Which bytes `other` has, and how far the search can go on
+                // when only its last byte fits: up to where that byte comes
+                // before in `other`.
+                let bits = self.local(long);
+                self.add_all([I::LocalGet(end), I::LocalSet(shift)]);
+                self.count_up(index, end, |code| {
+                    code.add_all([I::LocalGet(1), I::LocalGet(index), byte.clone()]);
+                    code.add(I::LocalTee(here));
+                    note(code);
+                    code.add_all([I::LocalGet(bits), I::I64Or, I::LocalSet(bits)]);
+                    code.add_all([I::LocalGet(here), I::LocalGet(last), I::I32Eq]);
+                    code.open(I::If(BlockType::Empty));
+                    code.add_all([I::LocalGet(end), I::LocalGet(index), I::I32Sub]);
+                    code.add_all([I::I32Const(1), I::I32Sub, I::LocalSet(shift)]);
+                    code.close();
                 });
-                self.add(I::I32Const(0));
+                self.add(I::LocalGet(last));
+                note(self);
+                self.add_all([I::LocalGet(bits), I::I64Or, I::LocalSet(bits)]);
+                // Leaves if this was the last place. If not, there is a byte
+                // behind the place where `other` would end, and 1 goes on the
+                // stack if `other` doesn't have it.
+                let exit = self.open(I::Block(BlockType::Empty));
+                let round = self.open(I::Loop(BlockType::Empty));
+                let foreign = |code: &mut Self| {
+                    code.add_all([I::LocalGet(at), I::LocalGet(last_place), I::I32GeS]);
+                    code.add(I::BrIf(code.distance(exit)));
+                    code.add_all([I::LocalGet(bits), I::LocalGet(0), I::LocalGet(at)]);
+                    code.add_all([I::LocalGet(width), I::I32Add, byte.clone()]);
+                    code.add_all([I::I32Const(63), I::I32And, I::I64ExtendI32U]);
+                    code.add_all([I::I64ShrU, I::I64Const(1), I::I64And, I::I64Eqz]);
+                };
+                let jump = |code: &mut Self, by: u32| {
+                    code.add_all([I::LocalGet(at), I::LocalGet(by), I::I32Add]);
+                    code.add(I::LocalSet(at));
+                };
+                self.add_all([I::LocalGet(0), I::LocalGet(at), I::LocalGet(end)]);
+                self.add_all([I::I32Add, byte.clone(), I::LocalGet(last), I::I32Eq]);
+                self.open(I::If(BlockType::Empty));
+                // The last byte fits. Do the others?
+                self.add_all([I::I32Const(0), I::LocalSet(index)]);
+                let wrong = self.open(I::Block(BlockType::Empty));
+                let next = self.open(I::Loop(BlockType::Empty));
+                self.add_all([I::LocalGet(index), I::LocalGet(end), I::I32GeU]);
+                self.open(I::If(BlockType::Empty));
+                self.add_all([I::LocalGet(at), I::Return]);
+                self.close();
+                self.add_all([I::LocalGet(0), I::LocalGet(at), I::LocalGet(index)]);
+                self.add_all([I::I32Add, byte.clone()]);
+                self.add_all([I::LocalGet(1), I::LocalGet(index), byte.clone()]);
+                self.add_all([I::I32Ne, I::BrIf(self.distance(wrong))]);
+                self.add_all([I::LocalGet(index), I::I32Const(1), I::I32Add]);
+                self.add_all([I::LocalSet(index), I::Br(self.distance(next))]);
+                self.close();
+                self.close();
+                foreign(self);
+                self.open(I::If(BlockType::Empty));
+                jump(self, width);
+                self.add(I::Else);
+                jump(self, shift);
+                self.close();
+                self.add(I::Else);
+                foreign(self);
+                self.open(I::If(BlockType::Empty));
+                jump(self, width);
+                self.close();
+                self.close();
+                self.add_all([I::LocalGet(at), I::I32Const(1), I::I32Add]);
+                self.add_all([I::LocalTee(at), I::LocalGet(last_place), I::I32LeS]);
+                self.add(I::BrIf(self.distance(round)));
+                self.close();
+                self.close();
+                self.add(I::I32Const(-1));
+            }
+            Helper::Contains => {
+                self.add_all([I::LocalGet(0), I::LocalGet(1), I::I32Const(0)]);
+                self.help(Helper::Find);
+                self.add_all([I::I32Const(0), I::I32GeS]);
             }
             Helper::EndsWith => {
                 self.add_all([I::LocalGet(0), I::LocalGet(1)]);

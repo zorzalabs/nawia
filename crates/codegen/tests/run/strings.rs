@@ -100,6 +100,67 @@ fn long_text() {
     assert_eq!(seen.len(), 10 * (1 << 14) + 1 + 5);
 }
 
+/// The compiled program has its own search for one text in another, which
+/// jumps over places that can't fit. So every short text is searched for in
+/// every text that is a bit longer: over two letters, where the same bytes
+/// come again and again, and over letters of one, two and four bytes.
+#[test]
+fn searching() {
+    let source = r#"
+// The text with this number: all texts of these letters have one.
+fn text(number: Int, letters: Array<String>) -> String {
+  var text = ""
+  var rest = number
+  while rest > 0 {
+    text += letters[(rest - 1) % letters.length()]
+    rest = (rest - 1) / letters.length()
+  }
+  text
+}
+
+fn search(letters: Array<String>, texts: Int, others: Int) -> Int {
+  var sum = 0
+  for number in 0..texts {
+    let all = text(number, letters)
+    for other_number in 0..others {
+      let other = text(other_number, letters)
+      if all.contains(other) { sum += 1 }
+      sum += all.index_of(other).unwrap_or(-7)
+      let pieces = all.split(other)
+      sum += pieces.length() * 3 + pieces.join("+").length()
+      sum += all.replace(other, "<>").length()
+      if all.starts_with(other) { sum += 5 }
+      if all.ends_with(other) { sum += 11 }
+      sum = sum * 31 % 1000000007
+    }
+  }
+  sum
+}
+
+fn main() {
+  print(search(["a", "b"], 400, 62))
+  print(search(["a", "ż", "💀"], 150, 40))
+  print(search(["ab", "c", "abc", "b"], 200, 40))
+  let line = "one, two,, three, , four,"
+  print(line.split(", "))
+  print(line.split(","))
+  print(line.replace(", ", "|"))
+  print(line.index_of("three"))
+  print("aaaa".split("aa"))
+  print("żółw i żółć".index_of("żółć"))
+  print("".split("x"))
+  print("".contains(""))
+  print("abc".index_of(""))
+}
+"#;
+    let wanted_end = "[\"one\", \"two,\", \"three\", \"\", \"four,\"]\n\
+                      [\"one\", \" two\", \"\", \" three\", \" \", \" four\", \"\"]\n\
+                      one|two,|three||four,\nSome(11)\n[\"\", \"\", \"\"]\nSome(7)\n\
+                      [\"\"]\ntrue\nSome(0)\n";
+    let seen = output(source);
+    assert!(seen.ends_with(wanted_end), "{seen}");
+}
+
 /// The compiled program writes the digits of an Int itself. So every number
 /// of digits is tried, and the largest and the smallest Int.
 #[test]
